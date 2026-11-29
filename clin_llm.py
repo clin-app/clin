@@ -198,7 +198,7 @@ def is_eponym_at(text: str, start: int) -> bool:
 
 _PARTICLES = {"de", "di", "da", "del", "della", "van", "von", "el", "al", "bin", "ben", "dos", "das", "le", "la",
               "lo", "der", "den", "ter", "ten", "zu", "du", "des", "do", "y", "e", "het", "i", "ó", "ní", "nic",
-              "uí", "mac", "mc", "an"}
+              "uí", "mac", "mc", "an", "und", "zur", "zum", "vom"}
 
 
 # Parole comuni e del linguaggio clinico che non sono mai nomi di persona, nemmeno con la maiuscola
@@ -224,6 +224,7 @@ _NOT_NAMES = frozenset("""
     richiesta motivo inviato inviata accompagnato accompagnata giunge riferisce nega sintomi parametri
     pressione arteriosa frequenza saturazione temperatura peso altezza linfonodi edemi polsi periferici
     arti occhi orecchie faringe tonsille
+    lettera referto relazione certificato verbale consulenza scheda cartella prescrizione modulo
     """.split())
 _NOT_NAME_SUFFIX = re.compile(r"(?i)^[^\W\d_]{3,}(?:zion[ei]|ment[oi]|ità|[ai]bil[ei]|patia|scopia|grafia|tomia|logia|algia)$")
 
@@ -241,11 +242,14 @@ def plausible_person(value: str) -> Optional[str]:
     if not tokens or len(value) < 2 or len(tokens) > 6 or re.search(r"\d", value):
         return None
     # una virgola sta solo in "ROSSI, MARIO" o "DE LUCA, ANNA MARIA": mai in una frase
-    if value.count(",") > 1 or ("," in value and len(tokens) > 4) or re.search(r"[;:.!?]\s", value):
+    # il punto dopo un'iniziale («K. Stargardt») non chiude una frase
+    if value.count(",") > 1 or ("," in value and len(tokens) > 4) \
+            or re.search(r"[;:.!?]\s", re.sub(r"(?<![^\W\d_])[^\W\d_]\.\s", "", value)):
         return None
     if any(not_a_name(t) for t in tokens):
         return None
-    if not all(t[0].isupper() or t.lower() in _PARTICLES or re.match(r"(?:h|n|t|bh|mb|gc|nd|ng|bp|dt)-?[^\W\d_]", t)
+    # scritture senza maiuscole (arabo, persiano, ebraico...): l'iniziale non puo' essere maiuscola
+    if not all(t[0].isupper() or (t[0].isalpha() and t[0].lower() == t[0].upper()) or t.lower() in _PARTICLES or re.match(r"(?:h|n|t|bh|mb|gc|nd|ng|bp|dt)-?[^\W\d_]", t)
                and t.lstrip("hntbmgcdp-")[:1].isupper()
                for t in tokens):
         return None
@@ -255,13 +259,13 @@ def plausible_person(value: str) -> Optional[str]:
 
 
 def entities(text: str) -> List[Tuple[str, str]]:
-    """Coppie (valore, tipo) con tipo PERSONA o INDIRIZZO, gia' verificate."""
-    if len(text.strip()) < MIN_CHARS:
-        return []
+    """Coppie (valore, tipo) gia' verificate: PERSONA, INDIRIZZO e, con CLINER, STRUTTURA, CARTELLA, ID, DOCUMENTO, TELEFONO, EMAIL."""
     key = hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
     if key in _cache:
         return _cache[key]
     eng = engine()
+    if len(text.strip()) < MIN_CHARS and eng != "esterno":   # nomi gia' trovati nel browser: valgono anche nelle celle brevi
+        return []
     if getattr(_local, "cache_only", False) and eng != "esterno":  # i nomi gia' calcolati restano disponibili
         return []
     if not eng:
@@ -274,7 +278,8 @@ def entities(text: str) -> List[Tuple[str, str]]:
         import clin_ner
         items = clin_ner.entities(text)
         norm = case_normalized(text)
-        if items is not None and norm != text:  # seconda lettura per i nomi in minuscolo o maiuscolo
+        # seconda lettura per i nomi in minuscolo o maiuscolo; CLINER legge gia' tutto in minuscolo, non serve
+        if items is not None and norm != text and not clin_ner.cliner_dir():
             items = items + original_case(clin_ner.entities(norm) or [], text)
         if items is not None:
             result = _verified(items, text)
@@ -298,6 +303,26 @@ def entities(text: str) -> List[Tuple[str, str]]:
     result = list(dict.fromkeys(found))
     _cache[key] = result
     return result
+
+
+def prime(texts) -> None:
+    """
+    Celle di testo di una tabella: passano dal modello a gruppi (una chiamata per cella sarebbe lenta) e
+    ogni cella riceve i nomi trovati che contiene, anche se e' piu' corta di MIN_CHARS.
+    """
+    if engine() in ("", "esterno") or getattr(_local, "cache_only", False):
+        return
+    key = lambda t: hashlib.sha256(t.encode("utf-8", "replace")).hexdigest()  # noqa: E731
+    todo = [t for t in dict.fromkeys(texts) if key(t) not in _cache]
+    group: List[str] = []
+    for i, t in enumerate(todo):
+        group.append(t)
+        if sum(map(len, group)) >= CHUNK_CHARS or i == len(todo) - 1:
+            block = "\n".join(group)
+            found = entities(block + " " * max(0, MIN_CHARS - len(block)))
+            for cell in group:
+                _cache[key(cell)] = [it for it in found if it[0] in cell]
+            group = []
 
 
 _WORD = re.compile(r"[^\W\d_]+(?:['’\-][^\W\d_]+)*")
@@ -339,9 +364,23 @@ def _role_words(value: str) -> bool:
     return any(rx.fullmatch(t) for t in toks) or (len(toks) >= 1 and toks[0].casefold() in {"la", "le", "il", "lo"})
 
 
+_PRODUCT_CODE = re.compile(r"(?i)(?<![^\W\d_])(?:PZN|LOT|lotto|lote|charge\w*|chargen\w*|serien\w*|serial\w*|s/n|matricola|batch|"
+                           r"REF|AIC|ATC|ICD\S*|OPS|DRG|LOINC|\w*schlüssel|artikel\w*|modell\w*|model\w*|n[°º.]?\s*de\s*s[ée]rie)"
+                           r"[\s.:\-–#°ºnNrRoO]*$")
+_GENERIC_PLACE = {w for w in """ospedale ospedaliera ospedaliero azienda clinica casa cura pronto soccorso reparto ambulatorio
+    day hospital medicina interna generale chirurgia cardiologia neurologia oncologia pediatria ortopedia urologia
+    terapia intensiva unita' unità operativa complessa struttura centro servizio dipartimento istituto presidio
+    krankenhaus klinik klinikum station abteilung notaufnahme hôpital hopital service centre hospitalier urgences
+    centro salud urgencias servicio hospitalario university universitario universitaria emergency department ward""".split()}
+
+
 def _verified(items, text: str) -> List[Tuple[str, str]]:
     """Le proposte del modello passano gli stessi controlli, qualunque sia il motore."""
     out = []
+    # un nome o un indirizzo non scavalca un a capo: GLiNER nel browser a volte allunga l'intervallo alla riga
+    # dopo («Piazza Cavour 108, 20121 Milano⏎063-9768074⏎N» si mangia la N di «N° ricovero»); riga per riga
+    # il risultato e' lo stesso del computer
+    items = [(piece, kind) for value, kind in items for piece in str(value).split("\n")]
     for value, kind in items:
         value = value.strip()
         if kind == "PERSONA":
@@ -351,7 +390,27 @@ def _verified(items, text: str) -> List[Tuple[str, str]]:
             else:
                 value = plausible_person(value) or ""
         elif kind == "INDIRIZZO":
-            value = value.strip(" .,;:") if re.search(r"\d", value) and len(value) >= 5 else ""
+            value = re.sub(r"^(?:in|a|ad|presso|al|allo|alla|ai|nel|nella|da|di)\s+", "", value.strip(" .,;:"))
+            value = value if re.search(r"\d", value) and len(value) >= 5 else ""   # «in Via Roma 3»: «in» resta
+        elif kind == "STRUTTURA":     # «Ospedale San Camillo di Trento» si', «ospedale» o «Pronto Soccorso» no
+            value = value.strip(" .,;:")
+            toks = value.split()
+            if len(toks) < 2 or len(value) < 6 or re.search(r"\d{3}", value) \
+                    or not any(t[0].isupper() and t.casefold() not in _GENERIC_PLACE for t in toks):
+                value = ""
+        elif kind in ("CARTELLA", "ID", "DOCUMENTO"):   # un codice: cifre dentro, niente frasi ne' valori di laboratorio
+            value = value.strip(" .,;:")
+            if any(_PRODUCT_CODE.search(text, max(0, m.start() - 30), m.start()) for m in re.finditer(re.escape(value), text)):
+                value = ""      # lotto, numero di serie, codice del farmaco: identifica un prodotto, non una persona
+            if sum(c.isalnum() for c in value) < 5 or not re.search(r"\d", value) or len(value.split()) > 3 \
+                    or re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|[\d.,]+\s*[^\W\d_]{1,5}(?:/[^\W\d_]+)?", value):
+                value = ""
+        elif kind == "TELEFONO":
+            value = value.strip(" .,;:")
+            if sum(c.isdigit() for c in value) < 6 or not re.fullmatch(r"[\d\s+\-./()]+", value):
+                value = ""
+        elif kind == "EMAIL":
+            value = value.strip(" .,;:") if re.fullmatch(r"\S+@\S+\.\S+", value.strip(" .,;:")) else ""
         else:
             value = ""
         if value and value in text:

@@ -32,8 +32,8 @@ Percorso: quello indicato dall'utente, altrimenti la cartella di lavoro corrente
 1. Eseguire `avvia` **senza leggere prima nessun originale**. In un solo passaggio:
    - la cartella (con le sottocartelle) diventa protetta: da qui in poi gli originali
      non si possono leggere, cercare o stampare;
-   - in `Clin_anonimizzati/` nascono le copie anonime, con la stessa struttura di
-     sottocartelle: PDF e foto con oscuramento irreversibile; Word, PowerPoint e testi
+   - in `Clin_anonimizzati/` nascono le copie anonime, con nomi neutri (`FILE-0001`,
+     sottocartelle `CART-0001`: il nome vero puo' contenere quello del paziente): PDF e foto con oscuramento irreversibile; Word, PowerPoint e testi
      con segnaposto (immagini e oggetti incorporati svuotati); Excel e CSV con
      pseudonimi (`PAZ-0001`, `ID-0001`); dataset SPSS, Stata e SAS convertiti in CSV;
    - l'output elenca i file su cui lavorare. I documenti non modificati dall'ultima
@@ -42,7 +42,9 @@ Percorso: quello indicato dall'utente, altrimenti la cartella di lavoro corrente
 2. Riferire all'utente l'esito in una riga (quanti file, eventuali avvisi o file non
    elaborati) e che la protezione e' attiva.
 3. Lavorare **solo** sui file in `Clin_anonimizzati/`: lettura, pandas, statistiche,
-   grafici. Lo stesso paziente ha lo stesso pseudonimo in tutti i file e in tutte le
+   grafici. Non elencare gli originali (`ls`, `find`, Glob fuori da `Clin_anonimizzati/`:
+   negati); che cosa sia ogni file si capisce dal contenuto. Nei risultati citare i file
+   con il loro codice (`FILE-0003`): all'utente torna il nome vero. Lo stesso paziente ha lo stesso pseudonimo in tutti i file e in tutte le
    sessioni, quindi i fogli restano collegabili (merge, join, conteggi per paziente).
 4. Salvare i risultati nella cartella di lavoro, lasciando segnaposto e pseudonimi
    cosi' come sono. A fine risposta Clin ne crea in locale una copia con i dati reali

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import socketserver
 import subprocess
@@ -33,6 +34,19 @@ LABELS = ["person", "address"]
 THRESHOLD = 0.5
 CHUNK, OVERLAP = 1500, 100
 IDLE_SECONDS = 30 * 60
+
+# CLINER: il modello addestrato da Clin sui documenti clinici (GLiNER2, esportato in ONNX con
+# tools/export_gliner2_onnx.py). Se la sua cartella c'e', il servizio usa quello; altrimenti il modello di prima.
+CLINER_LABELS = ["person", "address", "date_of_birth", "phone_number", "email", "national_id_number",
+                 "medical_record_number", "document_number", "iban", "healthcare_facility"]
+CLINER_WIDTH = 8
+# cio' che l'app prende da CLINER (date di nascita e IBAN restano alle regole, che ne verificano la forma)
+CLINER_KINDS = {"person": "PERSONA", "address": "INDIRIZZO", "healthcare_facility": "STRUTTURA",
+                "medical_record_number": "CARTELLA", "national_id_number": "ID", "document_number": "DOCUMENTO",
+                "phone_number": "TELEFONO", "email": "EMAIL"}
+CLINER_SINGLE = 0.95
+_WORD = re.compile(r"(?:https?://[^\s]+|www\.[^\s]+)|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|@[a-z0-9_]+"
+                   r"|\w+(?:[-_]\w+)*|\S", re.IGNORECASE)
 
 
 def data_dir() -> Path:
@@ -54,6 +68,50 @@ def socket_path() -> Path:
     return d / "ner.sock"
 
 
+def cliner_dir() -> Optional[Path]:
+    p = Path(os.path.expanduser(os.environ.get("CLIN_MODELLO_NER") or str(data_dir() / "modelli" / "cliner")))
+    return p if (p / "model.onnx").exists() else None
+
+
+def cliner_inputs(tokenizer, text: str):
+    """Come gliner2.processor e extension/ner.js: parole minuscole, tokenizzate una alla volta."""
+    import numpy as np
+    if not text.endswith((".", "!", "?")):
+        text += "."
+    words = [(m.group().lower(), m.start(), m.end()) for m in _WORD.finditer(text)]
+    ids: List[int] = []
+    schema_pos, text_pos = [], []
+    piece = lambda t: tokenizer.encode(t, add_special_tokens=False).ids
+    for t in ["(", "[P]", "entities", "("] + [x for lab in CLINER_LABELS for x in ("[E]", lab)] + [")", ")", "[SEP_TEXT]"]:
+        if t in ("[P]", "[E]"):
+            schema_pos.append(len(ids))
+        ids += piece(t)
+    for w, _, _ in words:
+        text_pos.append(len(ids))
+        ids += piece(w)
+    return words, {"input_ids": np.array([ids], dtype=np.int64), "attention_mask": np.ones((1, len(ids)), dtype=np.int64),
+                   "text_positions": np.array(text_pos, dtype=np.int64), "schema_positions": np.array(schema_pos, dtype=np.int64)}
+
+
+def cliner_decode(text: str, words, scores, count, threshold: float = THRESHOLD) -> List[Tuple[str, int, int]]:
+    """(etichetta, inizio, fine): per ogni etichetta vince l'intervallo piu' sicuro tra quelli che si toccano."""
+    import numpy as np
+    out = []
+    if int(np.argmax(count)) <= 0:          # il modello dice: nessun dato in questo testo
+        return out
+    for f, lab in enumerate(CLINER_LABELS):
+        cand = sorted(((float(scores[f, s, w]), words[s][1], words[s + w][2])
+                       for s, w in zip(*np.where(scores[f] >= threshold)) if s + w < len(words)
+                       # una parola sola come persona solo se il modello e' sicuro: «riassumi in tre punti» no, «sentita maria» si'
+                       and not (lab == "person" and w == 0 and scores[f, s, w] < CLINER_SINGLE)), reverse=True)
+        kept: List[Tuple[int, int]] = []
+        for _, a, b in cand:
+            if a < len(text) and not any(a < y and x < b for x, y in kept):   # il punto aggiunto in fondo non e' nel testo
+                kept.append((a, b))
+        out += [(lab, a, b) for a, b in kept]
+    return sorted(out, key=lambda e: e[1])
+
+
 def env_python() -> Path:
     return data_dir() / "ner" / "bin" / "python"
 
@@ -66,9 +124,16 @@ def installed() -> bool:
 # Servizio
 # --------------------------------------------------------------------------
 def serve() -> None:
-    from gliner import GLiNER
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
-    model = GLiNER.from_pretrained(MODEL)
+    cliner = cliner_dir()
+    if cliner:
+        import onnxruntime
+        from tokenizers import Tokenizer
+        session = onnxruntime.InferenceSession(str(cliner / "model.onnx"), providers=["CPUExecutionProvider"])
+        tokenizer = Tokenizer.from_file(str(cliner / "tokenizer.json"))
+    else:
+        from gliner import GLiNER
+        model = GLiNER.from_pretrained(MODEL)
     last = [time.time()]
     lock = threading.Lock()
 
@@ -89,6 +154,12 @@ def serve() -> None:
     def predict(text: str) -> List[dict]:
         out = []
         for chunk in _chunks(text):
+            if cliner:
+                words, x = cliner_inputs(tokenizer, chunk)
+                if words:
+                    out += [{"testo": chunk[a:b], "tipo": CLINER_KINDS[lab]}
+                            for lab, a, b in cliner_decode(chunk, words, *session.run(None, x)) if lab in CLINER_KINDS]
+                continue
             for e in model.predict_entities(chunk, LABELS, threshold=THRESHOLD):
                 out.append({"testo": e["text"], "tipo": "PERSONA" if e["label"] == "person" else "INDIRIZZO"})
         return out

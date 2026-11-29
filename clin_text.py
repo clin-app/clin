@@ -129,6 +129,10 @@ def use_book(book) -> None:
     _BOOK, _BOOK_AT = book, clin_settings.book_path()
 
 
+_BIRTH_RX = re.compile(r"(?i)\b(?:nat[oa]|born|n\.)\b[^\n\d]{0,40}?(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}|\d{4}-\d{2}-\d{2})"
+                       r"|\b(?:data\s+di\s+nascita|date\s+of\s+birth|dob)\s*[:.]?\s*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}|\d{4}-\d{2}-\d{2})")
+
+
 class _Registry:
     """Assegna segnaposto stabili; riconduce le parti di un nome alla persona.
 
@@ -139,6 +143,9 @@ class _Registry:
     «Esposito Luca», la figlia «Elena Rossi» non e' il paziente «Mario Rossi»).
     Una parola sola («Rossi») si attribuisce solo se appartiene a una persona sola.
     """
+
+    ident_hint: Optional[str] = None   # codice fiscale della pagina PDF in lavorazione (vedi `link`)
+    birth_hint: Optional[str] = None   # e la sua data di nascita
 
     def __init__(self, names: Sequence[str]):
         self.by_value: Dict[Tuple[str, str], str] = {}
@@ -273,16 +280,34 @@ class _Registry:
         if not ae.DATE_SHIFT:
             return text
         book = agent_book()
+        # un solo paziente e un solo codice fiscale nel testo (o nella pagina del PDF, `ident_hint`): il codice
+        # fiscale distingue due omonimi
+        here = {m.group(0) for m in _PLACEHOLDER_RX.finditer(text)} & set(self.mapping)
+        ids = {self.mapping[p] for p in here if self._kind_of(p) == "ID"}
+        pats = {self.mapping[p] for p in here if self._kind_of(p) == "PAZIENTE"}
+        one = len(pats) == 1
+        ident = next(iter(ids)) if len(ids) == 1 and one else self.ident_hint
+        # data di nascita: nel testo della copia e' gia' spostata, si riporta indietro per confrontarla
+        from tabular_engine import birth_key
+        births = {birth_key(m.group(1) or m.group(2), ae.DATE_SHIFT) for m in _BIRTH_RX.finditer(text)} - {None}
+        birth = next(iter(births)) if len(births) == 1 and one else self.birth_hint
 
         def code(m: "re.Match") -> str:
             ph = m.group(0)
             prefix = _BOOK_PREFIX.get(self._kind_of(ph))
+            if not prefix and self._kind_of(ph) == "PERSONA" and ph in self.mapping:
+                # citato senza etichetta («la sig.ra Giulia Bianchi»), ma e' un paziente gia' noto: il suo PAZ
+                name = self.group_of.get(_norm(self.mapping[ph])) or self.mapping[ph]
+                code = book.find("PAZ", name) and book.person(name, ident, birth, new_ok=False)
+                if code:
+                    self.mapping[code] = name
+                    return code
             if not prefix or ph not in self.mapping:
                 return ph
             name = self.mapping[ph]
             if prefix in ("PAZ", "MED"):
                 name = self.group_of.get(_norm(name)) or name
-            c = book.get("", 0, prefix, name)
+            c = book.person(name, ident, birth) if prefix == "PAZ" else book.get("", 0, prefix, name)
             self.mapping[c] = name   # anche `clin ripristina` e la guardia lo riconducono
             return c
         return _PLACEHOLDER_RX.sub(code, text)
@@ -697,6 +722,11 @@ def redact_docx_file(
                     )
                 elif fn == "docProps/app.xml":
                     data = re.sub(rb"(<(?:Company|Manager)(?:\s[^>]*)?>)[^<]*", rb"\1", data)
+                elif fn in ("_rels/.rels", "[Content_Types].xml"):
+                    # le parti tolte (miniatura, proprieta' personalizzate) non vanno piu' citate:
+                    # un riferimento a una parte che manca rende il file illeggibile
+                    data = re.sub(rb'<(?:Relationship|Override)\b[^>]*"/?docProps/(?:thumbnail[^"]*|custom\.xml)"[^>]*/>',
+                                  b"", data)
                 zout.writestr(item, data)
     return dict(reg.mapping), counts, names
 

@@ -278,6 +278,31 @@ def _cell_to_text(value) -> str:
 # --------------------------------------------------------------------------
 # Pianificazione (anteprima)
 # --------------------------------------------------------------------------
+def birth_key(value, back_days: int = 0) -> Optional[str]:
+    """Data di nascita come AAAA-MM-GG (da una data di Excel, «13/08/1977», «1977-08-13», «nata il 13.8.1977»);
+    `back_days`: giorni da togliere (data gia' spostata nel testo di una copia). None se non e' una data vera."""
+    from datetime import date, timedelta
+    d = None
+    if hasattr(value, "year") and hasattr(value, "month"):
+        d = date(value.year, value.month, value.day)
+    else:
+        v = str(value or "")
+        m = re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})", v)
+        n = re.search(r"(?<!\d)(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})(?!\d)", v)
+        try:
+            d = date(int(m[1]), int(m[2]), int(m[3])) if m else date(int(n[3]), int(n[2]), int(n[1])) if n else None
+        except ValueError:
+            return None
+    if d is None:
+        return None
+    if back_days:
+        d -= timedelta(days=back_days)
+    return d.isoformat() if 1850 <= d.year <= 2099 else None
+
+
+_OCR_BROKEN = re.compile(r"(?<!\S)[l1|][a-zà-ÿ]")
+
+
 class _PseudonymBook:
     """
     Assegna pseudonimi stabili, uno spazio di numerazione per prefisso (tipo di
@@ -290,19 +315,99 @@ class _PseudonymBook:
                  originals: Optional[Dict[str, str]] = None):
         self._maps: Dict[str, Dict[str, str]] = maps or {}
         self.originals: Dict[str, str] = originals or {}  # codice -> valore com'era scritto
+        self.parts: Dict[str, Dict[str, str]] = {}  # PAZ con Cognome e Nome in colonne separate: le due parti
+        self.idents: Dict[str, str] = {}  # codice fiscale (o altro ID) -> PAZ: distingue gli omonimi
+        self.births: Dict[str, str] = {}  # PAZ -> data di nascita (AAAA-MM-GG): distingue gli omonimi senza CF
 
     def get(self, sheet: str, col: int, prefix: str, value: str) -> str:
-        if re.fullmatch(r"(?:PAZ|ID|IDC|MED|OPE|PER|DOC|STR)-\d{4,}", value.strip()):
+        if re.fullmatch(r"(?:PAZ|ID|IDC|MED|OPE|PER|DOC|STR|FILE|CART)-\d{4,}", value.strip()):
             return value.strip()   # gia' un codice di Clin (copia ripassata): resta lo stesso, non uno nuovo
         table = self._maps.setdefault(prefix, {})
+        key = self._key(prefix, value)
+        found = self.find(prefix, value)
+        if found:
+            self.seen(found, value)
+            return found
+        table[key] = f"{prefix}-{len(table) + 1:04d}"
+        self.originals.setdefault(table[key], " ".join(value.split()))
+        return table[key]
+
+    def seen(self, code: str, value: str) -> None:
+        """«Lo lacono» (OCR) e poi «Lo Iacono»: si tiene la forma giusta, una parola non inizia con «l» minuscola."""
+        if _OCR_BROKEN.search(self.originals.get(code, "")) and not _OCR_BROKEN.search(value):
+            self.originals[code] = " ".join(value.split())
+
+    def person(self, value: str, ident: Optional[str] = None, birth=None, new_ok: bool = True) -> str:
+        """PAZ del paziente `value`. Con il codice fiscale (`ident`) o la data di nascita (`birth`) due omonimi
+        restano distinti: il codice fiscale gia' visto da' sempre il suo PAZ (anche scritto con un altro nome);
+        un PAZ con lo stesso nome ma un altro codice fiscale o un'altra data di nascita e' un'altra persona.
+        Senza nessuno dei due, o se non c'e' modo di scegliere, si prende il primo PAZ di quel nome.
+        `new_ok=False`: mai un PAZ nuovo (persona citata nel testo, che puo' essere un parente omonimo)."""
+        ident = re.sub(r"\W", "", str(ident or "")).upper()
+        ident = ident if len(ident) >= 6 else ""
+        birth = birth_key(birth) or ""
+        if ident and ident in self.idents and not new_ok and self.idents[ident] not in self._candidates(value):
+            ident = ""   # il codice fiscale della pagina e' di un altro: questa e' una persona solo citata
+        if ident and ident in self.idents:
+            code = self.idents[ident]
+        else:
+            cands = self._candidates(value)
+            with_cf = set(self.idents.values())
+            fit = [c for c in cands if not (ident and c in with_cf)
+                   and not (birth and self.births.get(c, birth) != birth)]
+            same_birth = [c for c in fit if birth and self.births.get(c) == birth]
+            code = (same_birth or fit or ([] if new_ok else cands) or [None])[0]
+            if code:
+                self.seen(code, value)
+            elif cands:   # omonimo: stesso nome, altro codice fiscale o altra data di nascita
+                table = self._maps.setdefault("PAZ", {})
+                code = f"PAZ-{len(table) + 1:04d}"
+                table[f"{self._key('PAZ', value)} #{ident or birth}"] = code
+                self.originals.setdefault(code, " ".join(value.split()))
+            else:
+                code = self.get("", 0, "PAZ", value)
+        if new_ok:   # una persona solo citata non si prende il codice fiscale o la nascita della pagina
+            if ident:
+                self.idents.setdefault(ident, code)
+            if birth:
+                self.births.setdefault(code, birth)
+        return code
+
+    def _candidates(self, value: str) -> List[str]:
+        """PAZ gia' dati a questo nome, omonimi compresi (e lo stesso nome letto male dall'OCR)."""
+        table = self._maps.get("PAZ", {})
+        key = self._key("PAZ", value)
+        norm = key.translate(self._OCR_SAME)
+        out = []
+        for k, code in table.items():
+            base = k.split(" #")[0]
+            if base == key or (len(key) >= 8 and len(base) == len(key) and base.translate(self._OCR_SAME) == norm):
+                out.append(code)
+        return list(dict.fromkeys(out))
+
+    _OCR_SAME = str.maketrans("l1|0", "iiio")   # lettere che l'OCR scambia: «lacono» per «Iacono»
+
+    @staticmethod
+    def _key(prefix: str, value: str) -> str:
         key = " ".join(value.split()).casefold()
         if prefix == "PAZ":
             # "ROSSI MARIO", "Mario Rossi" e Cognome|Nome separati: stessa persona
             key = " ".join(sorted(key.split()))
-        if key not in table:
-            table[key] = f"{prefix}-{len(table) + 1:04d}"
-        self.originals.setdefault(table[key], " ".join(value.split()))
-        return table[key]
+        return key
+
+    def find(self, prefix: str, value: str) -> Optional[str]:
+        """Codice gia' dato a questo valore, o None. Per le persone vale anche lo stesso nome letto dall'OCR con
+        una I scambiata per l (o 0 per O): altrimenti lettera e scansione dello stesso paziente non si collegano."""
+        table = self._maps.get(prefix, {})
+        key = self._key(prefix, value)
+        if key in table:
+            return table[key]
+        if prefix in ("PAZ", "MED", "OPE", "PER") and len(key) >= 8:
+            norm = key.translate(self._OCR_SAME)
+            for k, code in table.items():
+                if len(k) == len(key) and k.translate(self._OCR_SAME) == norm:
+                    return code
+        return None
 
     def count(self) -> int:
         return sum(len(t) for t in self._maps.values())
@@ -323,7 +428,15 @@ class _PseudonymBook:
                     mine.pop(used[code], None)
                 mine[key] = code
         for code, original in other.originals.items():
-            self.originals[code] = original
+            mine = self.originals.get(code)
+            if not (mine and _OCR_BROKEN.search(original) and not _OCR_BROKEN.search(mine)):
+                self.originals[code] = original   # resta la forma giusta, non quella letta male dall'OCR
+        for code, parts in other.parts.items():
+            self.parts.setdefault(code, parts)
+        for ident, code in other.idents.items():
+            self.idents.setdefault(ident, code)
+        for code, birth in other.births.items():
+            self.births.setdefault(code, birth)
 
     @classmethod
     def load(cls, path: Path) -> "_PseudonymBook":
@@ -336,14 +449,19 @@ class _PseudonymBook:
         except (OSError, ValueError):
             return cls()
         if "codici" in data:
-            return cls(data["codici"], data.get("originali", {}))
+            book = cls(data["codici"], data.get("originali", {}))
+            book.parts = data.get("parti", {})
+            book.idents = data.get("identita", {})
+            book.births = data.get("nascite", {})
+            return book
         return cls(data)  # formato precedente: solo i codici
 
     def save(self, path: Path) -> None:
         """Scrive la tabella (contiene i valori originali): permessi 600."""
         import json
         import clin_settings
-        clin_settings.write_private(Path(path), json.dumps({"codici": self._maps, "originali": self.originals},
+        clin_settings.write_private(Path(path), json.dumps({"codici": self._maps, "originali": self.originals, "parti": self.parts,
+                                                            "identita": self.idents, "nascite": self.births},
                                                            ensure_ascii=False))
 
 
@@ -351,6 +469,16 @@ class _PseudonymBook:
 _CATEGORY_PREFIX = {"Nome paziente": "PAZ", "ID ufficiali": "ID", "Identificativi clinici": "IDC",
                     "Medici": "MED", "Personale sanitario": "OPE", "Persone": "PER",
                     "Documenti": "DOC", "Struttura sanitaria": "STR"}
+
+
+_SURNAME_HEAD = re.compile(r"(?i)\s*(?:cognome|surname|last\s*name|family\s*name|nachname|apellidos?|nom)\s*")
+_GIVEN_HEAD = re.compile(r"(?i)\s*(?:nome|first\s*name|given\s*name|vorname|pr[ée]nom|nombre)\s*")
+
+
+def name_part(header: str) -> Optional[str]:
+    """«cognome» o «nome» se l'intestazione e' quella di una sola parte del nominativo."""
+    h = str(header or "")
+    return "cognome" if _SURNAME_HEAD.fullmatch(h) else "nome" if _GIVEN_HEAD.fullmatch(h) else None
 
 
 def _prefix_from_header(header: str, col: int) -> str:
@@ -568,8 +696,7 @@ def _apply_auto(
     Applica il rilevamento automatico ad una cella.
     Restituisce (nuovo_valore, categoria) oppure (None, None) se nulla cambia.
     """
-    # shortcut: celle senza modello locale (una chiamata per cella sarebbe lenta);
-    # i nominativi arrivano dalle colonne riconosciute. Da rivedere per note lunghe.
+    # i nomi nelle frasi li ha gia' cercati il modello locale, a gruppi di celle (clin_llm.prime in plan_sheet)
     with clin_llm.cache_only():
         matches = find_matches(value, settings.level, settings.explicit, settings.keep_labels,
                                derived_targets=derived)
@@ -615,6 +742,9 @@ def _apply_auto(
     if new_value == value:
         return None, None
     return new_value, used_categories[0]
+
+
+_SENTENCE = re.compile(r"[^\W\d_]{2,}\W+[^\W\d_]{2,}")   # almeno due parole: puo' contenere un nome
 
 
 def plan_sheet(
@@ -686,6 +816,17 @@ def plan_sheet(
     sheet.detected = list(derived)  # per ripulire anche il nome del file
 
     person_cols = [c for c, p in header_prefix.items() if p == "PAZ"]
+    id_cols = [c for c, p in header_prefix.items() if p == "ID"]
+    birth_cols = [c for c, cat in header_cats.items() if cat == "Data di nascita" and c < len(header)
+                  and not re.search(r"(?i)luogo|comune|citt|place", str(header[c]))]
+    row_code: Dict[int, str] = {}   # PAZ della riga: codice fiscale e data di nascita distinguono gli omonimi
+    if person_cols and (id_cols or birth_cols):
+        for idx, row in enumerate(sheet.rows[first_data_row:], start=first_data_row):
+            full = " ".join(str(row[k]) for k in person_cols if k < len(row) and row[k] is not None)
+            ident = row[id_cols[0]] if id_cols and id_cols[0] < len(row) else None
+            birth = row[birth_cols[0]] if birth_cols and birth_cols[0] < len(row) else None
+            if full.strip():
+                row_code[idx] = book.person(full, ident, birth)
     # nome del paziente -> suo PAZ: nelle note «Rossi chiede…» diventa «PAZ-0001 chiede…»
     codes: Dict[str, str] = {}
     row_patient: Dict[int, Tuple[str, str]] = {}
@@ -695,7 +836,7 @@ def plan_sheet(
             full = " ".join(str(row[k]) for k in person_cols if k < len(row) and row[k] is not None)
             if not full.strip():
                 continue
-            code = book.get(sheet.name, person_cols[0], "PAZ", full)
+            code = row_code.get(idx) or book.get(sheet.name, person_cols[0], "PAZ", full)
             nfull = _norm(full)
             row_patient[idx] = (nfull, code)
             if len(nfull.split()) >= 2:
@@ -707,6 +848,7 @@ def plan_sheet(
                  if c not in explicit_cols and _AGE_HEADER.fullmatch(_norm_header(h))}
                 if cap_age else set())
 
+    free: List[tuple] = []   # celle di testo libero: prima tutte al modello locale, poi le sostituzioni
     for r, row in enumerate(sheet.rows):
         if max_rows is not None and r >= max_rows:
             break
@@ -752,8 +894,12 @@ def plan_sheet(
                 if prefix == "PAZ" and len(person_cols) > 1 and c in person_cols:
                     # Cognome e Nome in colonne separate: un solo codice per la persona
                     value = " ".join(str(row[k]) for k in person_cols if k < len(row) and row[k] is not None)
-                plans[(r, c)] = CellPlan(book.get(sheet.name, c, prefix, value),
-                                         "Pseudonimo", mode)
+                    kind = name_part(header[c] if c < len(header) else "")
+                    if kind:   # per riportare «Rossi» nella colonna Cognome di un risultato, non «Rossi Mario»
+                        book.parts.setdefault(row_code.get(r) or book.get(sheet.name, c, prefix, value), {})[kind] = \
+                            " ".join(str(row[c]).split())
+                code = row_code.get(r) if prefix == "PAZ" and c in person_cols else None
+                plans[(r, c)] = CellPlan(code or book.get(sheet.name, c, prefix, value), "Pseudonimo", mode)
                 continue
             if c in age_cols:
                 try:
@@ -766,9 +912,19 @@ def plan_sheet(
             if moved:  # cella che e' per intero una data: spostata, non oscurata
                 plans[(r, c)] = CellPlan(moved, DATE_SHIFTED, mode)
                 continue
-            new_value, category = _apply_auto(value, settings, derived, row_codes)
-            if new_value is not None:
-                plans[(r, c)] = CellPlan(new_value, category or "Personalizzati", mode)
+            free.append((r, c, value, row_codes, mode))
+
+    clin_llm.prime(v for _, _, v, _, _ in free if _SENTENCE.search(v))
+    # un nome trovato in una cella vale in tutto il foglio: lo stesso nome, in un'altra frase, puo' sfuggire al modello
+    with clin_llm.cache_only():
+        found = {t for _, _, v, _, _ in free for t, kind in clin_llm.entities(v) if kind == "PERSONA"}
+    if found - set(derived) and settings.level >= CATEGORY_LEVELS["Ricorrenze nominativo"]:
+        derived = sorted(set(derived) | found, key=len, reverse=True)
+        sheet.detected = list(derived)
+    for r, c, value, row_codes, mode in free:
+        new_value, category = _apply_auto(value, settings, derived, row_codes)
+        if new_value is not None:
+            plans[(r, c)] = CellPlan(new_value, category or "Personalizzati", mode)
 
     return plans
 

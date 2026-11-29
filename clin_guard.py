@@ -447,6 +447,34 @@ def _command_of(tool_input: dict) -> str:
     return str(cmd)
 
 
+_LIST_CMDS = {"ls", "find", "tree", "du", "stat", "file", "mdls", "fd", "exa", "eza", "lsd"}
+NAMES_DENIED = ("Clin: i nomi dei documenti originali (e delle loro cartelle) possono contenere quelli dei "
+                "pazienti e non si elencano. Elencare Clin_anonimizzati/, dove ogni file ha un nome neutro "
+                "(FILE-0001) e il contenuto e' gia' anonimo.")
+
+
+def named_entries(folder: Path) -> bool:
+    """Vero se elencare la cartella mostrerebbe i nomi di documenti originali (o di cartelle che ne
+    contengono). Nessun riconoscimento dei nomi: in una cartella protetta non si elencano mai."""
+    return (folder.is_dir() and not is_anonymized(folder / "x") and protected_root(folder) is not None
+            and _contains_protected(folder))
+
+
+def _listing_reason(words: List[str], cwd: str) -> str:
+    """`ls`, `find`, `tree`... su una cartella protetta mostrerebbero i nomi originali dei file."""
+    name = Path(words[0]).name
+    if name not in _LIST_CMDS:
+        return ""
+    args = [w for w in words[1:] if not w.startswith("-")]
+    if name == "find":
+        args = [a for a in args if not re.match(r"^[(!)]|^\\[()]", a)][:1] if args else []
+    for t in args or ["."]:
+        p = _abs(t.strip("'\""), cwd)
+        if p.is_dir() and named_entries(p):
+            return NAMES_DENIED
+    return ""
+
+
 def bash_reason(command: str, cwd: str) -> str:
     res = results_dir_for(cwd)
     if res is not None and (res.name in command or str(res) in command):
@@ -476,6 +504,10 @@ def bash_reason(command: str, cwd: str) -> str:
                 return RESULTS_DENIED
             if in_data_dir(cand):
                 return DATA_DENIED
+    for words in _segments(command):
+        reason = _listing_reason(words, cwd)
+        if reason:
+            return reason
     risky = risky_paths(command, cwd)
     if not risky:
         return ""
@@ -495,6 +527,9 @@ def on_grep(data: dict) -> None:
     ti = data.get("tool_input") or {}
     cwd = data.get("cwd", "")
     target = _abs(ti.get("path") or cwd or ".", cwd)
+    fixed = re.split(r"[*?\[{]", ti.get("pattern") or "", maxsplit=1)[0]
+    if "/" in fixed:   # «Clin_anonimizzati/**/*.pdf»: conta la cartella fissa del modello
+        target = _abs(str(target / fixed.rsplit("/", 1)[0]), cwd)
     if in_data_dir(target):
         _deny(DATA_DENIED)
         return
@@ -515,6 +550,22 @@ def on_grep(data: dict) -> None:
     if bad:
         _deny("Clin: la ricerca toccherebbe documenti originali con dati di pazienti. "
               "Restringere la ricerca (glob) ai file non clinici o cercare in Clin_anonimizzati/.")
+
+
+def on_glob(data: dict) -> None:
+    """Glob e LS restituiscono i nomi dei file: sugli originali mostrerebbero i nominativi."""
+    ti = data.get("tool_input") or {}
+    cwd = data.get("cwd", "")
+    target = _abs(ti.get("path") or cwd or ".", cwd)
+    fixed = re.split(r"[*?\[{]", ti.get("pattern") or "", maxsplit=1)[0]
+    if "/" in fixed:   # «Clin_anonimizzati/**/*.pdf»: conta la cartella fissa del modello
+        target = _abs(str(target / fixed.rsplit("/", 1)[0]), cwd)
+    if in_data_dir(target):
+        _deny(DATA_DENIED)
+    elif in_results(target, cwd):
+        _deny(RESULTS_DENIED)
+    elif named_entries(target):
+        _deny(NAMES_DENIED)
 
 
 def _contains_protected(folder: Path, limit: int = 5000) -> bool:
@@ -770,6 +821,8 @@ def main() -> int:
         ("PreToolUse", "Read"): on_read,
         ("PreToolUse", "Bash"): on_bash,
         ("PreToolUse", "Grep"): on_grep,
+        ("PreToolUse", "Glob"): on_glob,
+        ("PreToolUse", "LS"): on_glob,
         ("PostToolUse", "Bash"): on_bash_output,
         ("UserPromptSubmit", None): on_prompt,
     }
