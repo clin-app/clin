@@ -127,11 +127,15 @@ def serve() -> None:
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
     cliner = cliner_dir()
     if cliner:
-        import onnxruntime
-        from tokenizers import Tokenizer
-        session = onnxruntime.InferenceSession(str(cliner / "model.onnx"), providers=["CPUExecutionProvider"])
-        tokenizer = Tokenizer.from_file(str(cliner / "tokenizer.json"))
-    else:
+        try:
+            import onnxruntime
+            from tokenizers import Tokenizer
+            session = onnxruntime.InferenceSession(str(cliner / "model.onnx"), providers=["CPUExecutionProvider"])
+            tokenizer = Tokenizer.from_file(str(cliner / "tokenizer.json"))
+        except Exception as exc:    # pacchetto mancante o file rovinato: meglio il modello di prima che nessuno
+            print(f"CLINER non caricato ({exc.__class__.__name__}: {exc}): uso {MODEL}. Rimedio: clin.py ner installa", flush=True)
+            cliner = None
+    if not cliner:
         from gliner import GLiNER
         model = GLiNER.from_pretrained(MODEL)
     last = [time.time()]
@@ -261,7 +265,8 @@ def install(python: str = sys.executable) -> str:
     data_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
     if not env_python().exists():
         subprocess.run([python, "-m", "venv", str(env)], check=True)
-    subprocess.run([str(env_python()), "-m", "pip", "install", "-q", "--disable-pip-version-check", "gliner", "protobuf"],
+    subprocess.run([str(env_python()), "-m", "pip", "install", "-q", "--disable-pip-version-check", "gliner", "protobuf",
+                    "onnxruntime", "tokenizers"],      # gli ultimi due servono a CLINER
                    check=True)
     # primo avvio: scarica il modello (una volta sola) e verifica che risponda
     if not ensure_running(wait=900):
