@@ -244,7 +244,7 @@ Per chi usa le chat IA nel browser (per esempio sul PC del reparto), l'estension
   ed eseguito con onnxruntime-web: nomi, indirizzi, strutture sanitarie, numeri di
   cartella, codici, telefoni ed email. `tools/prova_cliner.py` verifica in Chromium
   che il browser dia gli stessi risultati di Python. Su documenti clinici mai visti
-  (MultiGraSCCo, italiano) Clin con CLINER trova l'88% dei dati personali, contro il
+  (MultiGraSCCo, italiano) Clin con CLINER trova il 90% dei dati personali, contro il
   78% con il modello precedente;
 - nessuna richiesta di rete nel pacchetto completo: motore (Pyodide, pdf.js,
   Tesseract, GLiNER) dentro l'estensione. Il pacchetto per il Chrome Web Store
