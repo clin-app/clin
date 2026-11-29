@@ -243,3 +243,42 @@ canvas { width: 100%; height: auto; border-radius: var(--r-sm); background: var(
 @media (hover: none) { .btn:hover { background: var(--bg); } .btn-dark:hover { background: var(--ink); } .btn-accent:hover { background: var(--lime); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (min-width: 980px) { #result { min-height: calc(100vh - 470px); } }
+
+/* ------------------------------------------------ revisione sul testo */
+#result .ph { font: inherit; padding: 0 5px; border: 0; border-radius: 6px; background: var(--lime); color: var(--ink); }
+#result button.ph { cursor: pointer; }
+#result button.ph:hover, #result button.ph:focus-visible { background: var(--lime-2); outline: 2px solid var(--ink); outline-offset: 1px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips:empty { display: none; }
+.chip { font: inherit; font-size: 14px; min-height: 36px; padding: 4px 12px; border: 0; border-radius: 999px; background: var(--soft); color: var(--ink); cursor: pointer; }
+.chip small { margin-right: 6px; color: var(--ink-2); }
+#selb { position: fixed; z-index: 30; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 600 15px var(--sans); cursor: pointer; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+
+/* ------------------------------------------------ scheda Ricerca */
+.st-mode { border: 0; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
+.st-mode legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--ink-2); }
+.st-mode label { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-sm); background: var(--bg); cursor: pointer; }
+.st-mode label:has(input:checked) { box-shadow: inset 0 0 0 2px var(--ink); }
+.st-mode input { margin-top: 4px; accent-color: var(--ink); }
+.st-mode span { font-size: 14px; color: var(--ink-2); }
+.st-mode b { display: block; font-size: 16px; font-weight: 600; color: var(--ink); }
+.st-key { display: grid; gap: 10px; margin-bottom: 14px; }
+.st-key p { margin: 0; }
+.st-pass { display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); }
+.st-pass input, .st-cols select { font: inherit; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+#st-list { display: grid; gap: 10px; margin: 14px 0; }
+#st-list:empty { display: none; }
+.st-file { padding: 12px 14px; border-radius: var(--r-sm); background: var(--bg); }
+.st-name { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.st-x { flex: none; width: 36px; height: 36px; border: 0; border-radius: 999px; background: var(--soft); font: inherit; font-size: 18px; cursor: pointer; }
+.st-sheet { margin: 10px 0 0; font-size: 13px; color: var(--ink-2); }
+.st-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 10px; }
+.st-cols label { display: grid; gap: 4px; font-size: 14px; min-width: 0; }
+.st-cols span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-cols select { width: 100%; }
+.st-files { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.st-files li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.st-files span { overflow-wrap: anywhere; }
+.st-files .btn { flex: none; }
+.st-warn p { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #fdf1df; color: var(--warn); font-size: 14px; }
+@media (max-width: 440px) { .seg .n { display: none; } }   /* tre schede: sul telefono senza numeri, il logo resta libero */

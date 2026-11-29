@@ -12,7 +12,7 @@ Cosa fa:
    all'indirizzo https://clin-app.github.io/clin/app/;
 2. compila l'estensione per il Chrome Web Store (extension/build.py --store, senza
    model.onnx, scaricato una sola volta al primo avvio con verifica SHA-256);
-3. compila l'estensione completa (con GLiNER ONNX incluso, nessuna richiesta di rete);
+3. compila l'estensione completa (con il modello CLINER incluso, nessuna richiesta di rete);
 4. se la versione di extension/manifest.json non ha ancora una release, crea la release
    vX.Y.Z su clin-app/clin con due allegati dal nome fisso:
      clin-estensione.zip           estensione completa da installare in modalita' sviluppatore
@@ -21,8 +21,8 @@ Cosa fa:
    sempre l'ultima versione senza modificare i link.
 
 Dopo l'esecuzione: commit e push di docs/app (e delle altre modifiche) su main.
-Il modello GLiNER ONNX va esportato una volta in ~/.clin/modelli/gliner-onnx
-con tools/export_gliner_onnx.py.
+Il modello si indica con CLIN_MODELLO_ONNX: i file di CLINER dalla release modello-cliner-v1
+(o esportati con tools/export_gliner2_onnx.py).
 """
 import json
 import os
@@ -62,7 +62,7 @@ def main():
     run(sys.executable, "extension/build.py")
     shutil.move(EXT / "clin-estensione.zip", OUT / "clin-estensione.zip")
     if not (EXT / "dist" / "vendor" / "gliner" / "model" / "model.onnx").exists():
-        sys.exit("Modello GLiNER assente: esportarlo con tools/export_gliner_onnx.py prima di pubblicare.")
+        sys.exit("Modello assente: indicare la cartella di CLINER con CLIN_MODELLO_ONNX prima di pubblicare.")
 
     # plugin per Claude Code: ramo `plugin` con i soli file necessari (da inviare dopo il push di main)
     run(sys.executable, "tools/plugin_branch.py")
@@ -83,8 +83,8 @@ def main():
     notes.write_text(f"""Estensione **Clin {version}** per Chrome ed Edge.
 
 ### Download
-- **`clin-estensione.zip`**: estensione completa, con motore Python locale (Pyodide), lettura PDF/OCR e modello **GLiNER ONNX** inclusi. Nessuna richiesta di rete.
-- `clin-estensione-webstore.zip`: pacchetto per il Chrome Web Store (il modello GLiNER si scarica una sola volta al primo avvio, con verifica SHA-256).
+- **`clin-estensione.zip`**: estensione completa, con motore Python locale (Pyodide), lettura PDF/OCR e modello **CLINER** inclusi. Nessuna richiesta di rete.
+- `clin-estensione-webstore.zip`: pacchetto per il Chrome Web Store (il modello CLINER si scarica una sola volta al primo avvio, con verifica SHA-256).
 
 ### Installazione in modalita' sviluppatore
 1. Scaricare `clin-estensione.zip` ed estrarlo in una cartella stabile (es. Documenti/Clin-estensione).

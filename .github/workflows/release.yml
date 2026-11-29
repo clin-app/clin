@@ -22,21 +22,21 @@ jobs:
           python-version: "3.12"
       - name: PySide6 (icone dell'app web dal logo)
         run: python -m pip install --quiet "PySide6-Essentials==6.11.1"
-      - name: Modello GLiNER (release modello-gliner-v1, impronte verificate)
+      - name: Modello CLINER (release modello-cliner-v1, impronte verificate)
         run: |
           set -euo pipefail
-          d="$RUNNER_TEMP/gliner-onnx"
+          d="$RUNNER_TEMP/cliner-onnx"
           mkdir -p "$d"
-          base=https://github.com/clin-app/clin/releases/download/modello-gliner-v1
-          for f in model.onnx tokenizer.json tokenizer_config.json gliner_config.json; do
+          base=https://github.com/clin-app/clin/releases/download/modello-cliner-v1
+          for f in model.onnx tokenizer.json tokenizer_config.json gliner2_config.json; do
             curl -fsSL --retry 3 -o "$d/$f" "$base/$f"
           done
           cd "$d"
           shasum -a 256 -c <<'EOF'
-          559ae3e5c5303b008796a4543b315a66812c9458f4c8196bc91de291c2db716e  model.onnx
-          c5b8041501fcdee792b9b112dd592861f04391a24633a73fd9f05aaaf6e8eff1  tokenizer.json
-          c12b7b3bab6cd638f70b203daf1438bf7fedbeab4728a1e155728af9a5a55687  tokenizer_config.json
-          5e77904c4332c4477097c726b8f9dd7029c351e1ed010da0253be524f046c09b  gliner_config.json
+          b27fef2f55b1d7483652619ba1070d786b51c8b98d369b0789321665985c21b5  model.onnx
+          f6df10ec83bea993035b2dd7c39345a3d4fcf23421c2adb6cb4ffc1e6d1bc4b5  tokenizer.json
+          ab84e8318d586902fe9eb64234524ddf938de745d12164ff07ec9a1f39402220  tokenizer_config.json
+          ee8595a4d77ce0b7141f6fa0acd051e4d189c3bbf4f7e2e584128a72957a5f64  gliner2_config.json
           EOF
           echo "CLIN_MODELLO_ONNX=$d" >> "$GITHUB_ENV"
       - name: Compila e pubblica

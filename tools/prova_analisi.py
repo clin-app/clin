@@ -26,6 +26,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
         "ottobre", "novembre", "dicembre"]
 GIORNI = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
@@ -163,8 +164,9 @@ def run(mode: str, base: Path, n: int, seed: int = 7) -> dict:
                                                        "motore": "ollama"}))
     out = subprocess.run(clin + ["avvia", str(study)], env=env, capture_output=True, text=True, check=True).stdout
     copies = study / "Clin_anonimizzati"
-    reg = next(copies.glob("registro*.xlsx"))
-    fu = next(copies.glob("follow_up*.csv"))
+    from clin_mcp import copy_of   # le copie hanno nomi neutri (FILE-0001): si trovano dall'indice
+    reg = copy_of(study, next(study.glob("registro*.xlsx")))
+    fu = copy_of(study, next(study.glob("follow_up*.csv")))
     leak = [w for w in COGNOMI + NOMI if w in reg.read_bytes().decode("latin-1") or w in fu.read_text()]
     analyse(reg, fu, study / "analisi")                      # l'agente: lavora solo sulle copie
     subprocess.run(clin + ["risultati", str(study)], env=env, capture_output=True, text=True, check=True)

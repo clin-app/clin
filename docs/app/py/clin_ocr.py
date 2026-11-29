@@ -52,7 +52,7 @@ def available() -> bool:
 # non supera piu' i controlli. Nel testo letto con l'OCR si oscura per
 # prudenza ogni sequenza che somiglia a un identificativo.
 _OCR_CODE = re.compile(r"\b[A-Za-z0-9]{10,}\b")
-_OCR_DATE = re.compile(r"\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}")
+_OCR_DATE = re.compile(r"\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}-\d{1,2}-\d{1,2}")   # anche 2023-12-14
 _OCR_NUMBER = re.compile(r"(?<![\d,.])\+?\d[\d \-./]{5,}\d(?![\d,])")
 
 
@@ -83,6 +83,23 @@ def legibility(words: Sequence[tuple]) -> int:
         if _WORDLIKE.fullmatch(tok) and (not tok[0].isalpha() or 0.2 <= sum(c in _VOWELS for c in tok) / len(tok) <= 0.75):
             score += len(tok)
     return score
+
+
+def ocr_name_variants(text: str, names: Sequence[str]) -> List[str]:
+    """Parole del testo OCR che sono quasi un nome gia' noto nel documento: una firma a mano sopra il nome
+    stampato, o un timbro, fanno leggere «Bonettl» o «B0netti» al posto di «Bonetti», e il confronto esatto
+    non lo ritrova piu'. Solo parole con l'iniziale maiuscola e lunghe almeno 5 lettere, simili all'80%."""
+    from difflib import SequenceMatcher
+    known = {t for n in names for t in re.findall(r"[^\W\d_]{5,}", n)}
+    found = []
+    for tok in set(re.findall(r"\b[A-ZÀ-Ö][\wÀ-ÿ'’]{4,}\b", text)):
+        if tok in known:
+            continue
+        for k in known:
+            if abs(len(k) - len(tok)) <= 2 and SequenceMatcher(None, tok.casefold(), k.casefold()).ratio() >= 0.8:
+                found.append(tok)
+                break
+    return found
 
 
 def visual_lines(words: Sequence[tuple]) -> List[tuple]:

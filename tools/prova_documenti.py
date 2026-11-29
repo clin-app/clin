@@ -92,8 +92,8 @@ def main() -> int:
         copies = study / "Clin_anonimizzati"
         print(f"{'copia':<22}{'date spostate':<16}{'date vere':<12}{'dati personali':<16}contenuto clinico")
         for name in ("lettera.txt", "lettera.docx", "lettera.pdf", "lettera_scansione.pdf"):
-            found = sorted(copies.glob(Path(name).stem.split("_")[0] + "*" + Path(name).suffix))
-            copy = next((c for c in found if ("scansione" in c.name) == ("scansione" in name)), None)
+            from clin_mcp import copy_of   # le copie hanno nomi neutri (FILE-0001): si trovano dall'indice
+            copy = copy_of(study, study / name)
             text = " ".join(text_of(copy).split()) if copy else ""
             moved = sum(1 for v in EXPECTED.values() if v in text)
             real = REAL_DATE.findall(text)
@@ -107,7 +107,7 @@ def main() -> int:
                   f"{', '.join(leaks) or 'nessuno':<16}{'(immagine)' if scan else f'{clinical} su {len(CLINICAL)}'}"
                   f"{'' if good else '   <-- DA VERIFICARE'}")
         # l'agente: legge la copia di testo, calcola la degenza, scrive la relazione
-        copy = " ".join(text_of(next(copies.glob("lettera*.txt"))).split())
+        copy = " ".join(text_of(copy_of(study, study / "lettera.txt")).split())
         a, b = re.search(r"dal (\d\d/\d\d/\d{4}) al (\d\d/\d\d/\d{4})", copy).groups()
         d1, d2 = (dt.datetime.strptime(x, "%d/%m/%Y").date() for x in (a, b))
         giorni = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]

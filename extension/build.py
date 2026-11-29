@@ -1,9 +1,10 @@
 """
 Costruisce l'estensione per Chrome/Edge in extension/dist e il pacchetto
 extension/clin-estensione.zip da caricare sul Chrome Web Store.
-Motore, pdf.js e OCR vengono presi dall'app web gia' compilata (web/build.py).
+Motore, pdf.js e OCR vengono presi dall'app web, ricompilata qui ogni volta (web/build.py): cosi' l'estensione
+ha sempre lo stesso motore del computer, mai una copia rimasta indietro.
 
-    python3 web/build.py && python3 extension/build.py
+    python3 extension/build.py
 """
 import shutil
 import subprocess
@@ -13,7 +14,7 @@ from pathlib import Path
 EXT = Path(__file__).resolve().parent
 WEB = EXT.parent / "web" / "dist"
 DIST = EXT / "dist"
-FILES = ["manifest.json", "background.js", "content.js", "offscreen.html", "offscreen.js", "ner.js", "popup.html"]
+FILES = ["manifest.json", "background.js", "content.js", "offscreen.html", "offscreen.js", "ner.js", "ponte.js", "popup.html"]
 
 import hashlib
 import os
@@ -48,15 +49,17 @@ def fetch(name, url, sha):
     return path
 
 
-if not (WEB / "vendor" / "pyodide").exists():
-    sys.exit("Prima: python3 web/build.py")
+subprocess.run([sys.executable, str(EXT.parent / "web" / "build.py")], check=True)
+for f in ("anonymize_engine.py", "clin_text.py", "clin_llm.py", "tabular_engine.py", "clin_ocr.py"):
+    assert (WEB / "py" / f).read_bytes() == (EXT.parent / f).read_bytes(), f"motore dell'estensione diverso: {f}"
 shutil.rmtree(DIST, ignore_errors=True)
 DIST.mkdir()
 for f in FILES:
     shutil.copy2(EXT / f, DIST / f)
 shutil.copytree(WEB / "vendor", DIST / "vendor")
 shutil.copytree(WEB / "py", DIST / "py")
-shutil.copy2(WEB / "ocr-orient.js", DIST / "ocr-orient.js")  # orientamento delle foto, lo stesso dell'app web
+shutil.copy2(WEB / "ocr-orient.js", DIST / "ocr-orient.js")
+shutil.copy2(WEB / "firme.js", DIST / "firme.js")  # firme a mano e timbri, lo stesso motore dell'app web
 ner = DIST / "vendor" / "gliner"
 ner.mkdir(parents=True)
 for name, (url, sha) in NER_VENDOR.items():

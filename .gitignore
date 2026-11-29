@@ -29,3 +29,6 @@ extension/.vendor-cache/
 
 # Pacchetti generati da tools/pubblica.py
 release/
+
+# Addestramento del modello: ambiente, dati generati, pesi (pesanti, rigenerabili)
+addestramento/lavoro/

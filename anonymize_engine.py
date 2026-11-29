@@ -22,6 +22,7 @@ Punti chiave dell'implementazione:
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -309,6 +310,9 @@ ORIGIN_PATTERNS = [
 
 # 7. Medici refertatori e firme
 DOCTOR_PATTERNS = [
+    # chi firma in chiusura, senza titolo: "Distinti saluti\n\nPaolo Neri", "In fede\nMaria Bianchi"
+    r'(?i:distinti\s+saluti|cordiali\s+saluti|saluti\s+cordiali|i\s+migliori\s+saluti|in\s+fede)[.,!]?[ \t]*\n'
+    r'(?:[ \t]*\n){0,2}[ \t]*(?P<v>' + _CAP_NAME + r')[ \t]*(?=\n|$)',
     r'\b(?i:Dott\.ssa|Dott\.?|Dr\.ssa|Dr\.?|Prof\.ssa|Prof\.?|Dott\.re|Inf\.)\s+(?P<v>' + _CAP_NAME + r')',
     # "Dr. med.", "Prof. Dr.", "lek. med.", "dr n. med.", "Dra.", "Pr", "MUDr.", "dr." (NL)
     r'\b(?i:Dr\.?\s*med\.?(?:\s*dent\.?)?|Prof\.?\s*Dr\.?(?:\s*med\.?)?|PD\s*Dr\.?|lek\.\s*med\.|lek\.|dr\s*n\.\s*med\.|dr\s*hab\.|'
@@ -801,10 +805,38 @@ class _PageIndex:
 _CLIN_CODE_RX = re.compile(r"\b(?:PAZ|ID|IDC|MED|OPE|PER|DOC|STR)-\d{4,}\b|\[[A-Z_]+_\d+\]")
 
 
+# Microrganismi (genere e specie): non sono mai nomi di persona, anche se un modello li scambia per tali
+# («Chlamydophila pneumoniae», «Moraxella catarrhalis»). Generi clinici noti e suffissi tipici dei generi;
+# "-ella" solo nell'elenco, perche' e' anche la desinenza di nomi propri (Antonella, Graziella).
+_GENERA = (
+    "Abiotrophia Achromobacter Acinetobacter Actinomyces Aeromonas Alcaligenes Anaplasma Ascaris Aspergillus "
+    "Babesia Bacillus Bacteroides Bartonella Bifidobacterium Blastomyces Bordetella Borrelia Brucella Burkholderia "
+    "Campylobacter Candida Capnocytophaga Chlamydia Chlamydophila Chryseobacterium Citrobacter Clostridioides "
+    "Clostridium Coccidioides Corynebacterium Coxiella Cryptococcus Cryptosporidium Cutibacterium Echinococcus "
+    "Ehrlichia Eikenella Elizabethkingia Entamoeba Enterobacter Enterobius Enterococcus Epidermophyton Escherichia "
+    "Francisella Fusarium Fusobacterium Gardnerella Gemella Giardia Granulicatella Haemophilus Helicobacter "
+    "Histoplasma Kingella Klebsiella Lactobacillus Legionella Leishmania Leptospira Listeria Malassezia Microsporum "
+    "Moraxella Morganella Mucor Mycobacterium Mycoplasma Neisseria Nocardia Pasteurella Pediococcus Plasmodium "
+    "Pneumocystis Prevotella Propionibacterium Proteus Providencia Pseudomonas Ralstonia Rhizopus Rickettsia Rothia "
+    "Salmonella Scedosporium Schistosoma Serratia Shigella Sphingomonas Sporothrix Staphylococcus "
+    "Stenotrophomonas Streptococcus Strongyloides Taenia Toxocara Toxoplasma Treponema Trichomonas Trichophyton "
+    "Tropheryma Trypanosoma Ureaplasma Veillonella Vibrio Yersinia"
+).split()
+_MICROBE_RX = re.compile(
+    # generi che sono anche nomi di persona («Candida Rossi»): solo con la specie («Candida albicans»)
+    r"\b(?:Candida|Gemella|Rothia|CANDIDA)\s+(?:spp?\.|[a-z]{4,}|[A-Z]{4,})\b"
+    r"|\b(?:(?i:" + "|".join(g for g in _GENERA if g not in ("Candida", "Gemella", "Rothia"))
+    + r")|[A-Z][a-z]+(?:coccus|cocci|bacter|bacterium|bacillus|monas|plasma|"
+    r"myces|virus|phila|philus|sporum))\b(?:\s+(?:spp?\.|[a-z]{3,}|[A-Z]{4,}\b))?"
+    r"|\b[A-Z]\.\s?[a-z]{4,}\b(?=\s*(?:[,;.)]|$|\s(?:resistente|sensibile|positiv|negativ|isolat|ESBL|KPC|MRSA)))"   # "K. pneumoniae"
+)
+
+
 def _protected_spans(text: str, whitelist: Sequence[str]) -> List[Tuple[int, int]]:
     """Intervalli di caratteri da non oscurare mai (whitelist)."""
     # codici e segnaposto di Clin: un documento gia' pseudonimizzato ripassato resta identico
     spans: List[Tuple[int, int]] = [m.span() for m in _CLIN_CODE_RX.finditer(text)]
+    spans += [m.span() for m in _MICROBE_RX.finditer(text)]
     for term in whitelist:
         term = term.strip()
         if not term:
@@ -921,6 +953,11 @@ class TextMatch:
     text: str = ""
 
 
+# tipi proposti dal modello locale (clin_llm.entities) -> categoria di Clin
+_MODEL_CATEGORIES = {"PERSONA": "Persone", "STRUTTURA": "Struttura sanitaria", "CARTELLA": "Identificativi clinici",
+                     "ID": "ID ufficiali", "DOCUMENTO": "Documenti"}
+
+
 def find_matches(
     text: str,
     sensitivity_level: int = 5,
@@ -1005,6 +1042,12 @@ def find_matches(
                         end = nl
                 if category in ("Nome paziente", "Persone", "Medici", "Personale sanitario") and has_value:
                     end = _trim_name_end(text, v_start, end)
+                    for sm in _SENTENCE_END.finditer(text, v_start + 1, end):
+                        # «infermiera Giulia Conti. Glicemia 180»: il nome finisce col punto, non «Dott. Rossi» o «G. Rossi»
+                        word = re.search(r"[^\W\d_]+$", text[v_start:sm.start()])
+                        if word and len(word.group(0)) >= 3 and word.group(0).lower() not in _TITLE_TOKENS:
+                            end = sm.start()
+                            break
                     if end <= v_start:
                         continue
                 elif has_value:
@@ -1046,7 +1089,7 @@ def find_matches(
 
     # --- Modello linguistico locale: nomi e indirizzi senza etichetta -----
     for value, kind in clin_llm.entities(text):
-        category = "Persone" if kind == "PERSONA" else "Contatti"
+        category = _MODEL_CATEGORIES.get(kind, "Contatti")
         for rx in _target_regexes([value], case_sensitive_short=True):
             for m in rx.finditer(text):
                 if category == "Persone" and clin_llm.is_eponym_at(text, m.start()):
@@ -1298,7 +1341,9 @@ def _target_regexes(targets: Sequence[str], case_sensitive_short: bool = False) 
         if case_sensitive_short and (len(target) <= 4 or " " not in target):
             # "Neri" (cognome) si', "capelli neri" no
             forms = dict.fromkeys([target, target[:1].upper() + target[1:].lower(), target.upper()])
-            pattern = r"(?<![\w'’])(?:" + "|".join(re.escape(f) for f in forms) + r")(?![\w'’])"
+            # dopo il nome: niente lettere ne' apostrofi, salvo il genitivo inglese ("Jonathan's")
+            pattern = (r"(?<![\w'’])(?:" + "|".join(re.escape(f) for f in forms)
+                       + r")(?!\w|['’](?![sS]\b))")
             flags = 0
         try:
             out.append(re.compile(pattern, flags))
@@ -1394,7 +1439,9 @@ def analyze_page(
         stripped = line_text.strip()
         if len(stripped) < 4:
             continue
-        if _PROPER_NAME_LINE.match(stripped) and stripped not in HOSPITAL_KEYWORDS:
+        # titoli come «LETTERA DI DIMISSIONE» hanno la forma di un nome, ma non lo sono
+        if (_PROPER_NAME_LINE.match(stripped) and stripped not in HOSPITAL_KEYWORDS
+                and not any(clin_llm.not_a_name(t) for t in stripped.split())):
             add(start, end, "Persone", 4)
 
     return detections
@@ -1499,6 +1546,24 @@ def _redact_offpage_text(page: "fitz.Page") -> bool:
 # None: le date vengono oscurate o sostituite da un segnaposto, come nell'applicazione e nell'estensione.
 DATE_SHIFT: Optional[int] = None
 DATE_CATEGORIES = ("Date", "Data di nascita")
+# Registro dei segnaposto (clin_text._Registry) per le copie degli agenti: ogni dato coperto nel PDF porta il suo
+# codice (PAZ-0001, ID-0001, MED-0001...), visibile e come testo, cosi' l'agente collega il documento agli altri
+# file e i risultati si riconducono ai dati veri. None: riquadri pieni, come nell'app.
+LABEL_REGISTRY = None
+_LABEL_PRIORITY = {"Nome paziente": 0, "ID ufficiali": 1, "Medici": 2, "Identificativi clinici": 3,
+                   "Personale sanitario": 4, "Contatti": 5, "Persone": 8, "Ricorrenze nominativo": 9}
+
+
+def _pdf_label(det: "Detection") -> Optional[str]:
+    """Codice da scrivere al posto di un dato non di data (solo copie per gli agenti), o None."""
+    reg = LABEL_REGISTRY
+    if reg is None or not DATE_SHIFT or det.category in DATE_CATEGORIES:
+        return None
+    from clin_text import _PLACEHOLDER
+    value = " ".join(det.text.split())
+    if not value:
+        return None
+    return reg.link(reg.get(_PLACEHOLDER.get(det.category, "DATO"), value, link=det.category != "Persone"))
 
 
 def _pdf_date(det: "Detection"):
@@ -1514,13 +1579,26 @@ def _pdf_date(det: "Detection"):
     return det.text[:hit[0]] + hit[2]   # cio' che segue la data (luogo di nascita) non viene riscritto
 
 
+def _ident_hint(detections: list) -> None:
+    """Un solo codice fiscale (o una sola data di nascita) nella pagina: e' del paziente della pagina, e
+    distingue due omonimi."""
+    if LABEL_REGISTRY is not None:
+        ids = {re.sub(r"\W", "", d.text.split(":")[-1]).upper() for d in detections if d.category == "ID ufficiali"}
+        LABEL_REGISTRY.ident_hint = next(iter(ids)) if len(ids) == 1 else None
+        from tabular_engine import birth_key
+        births = {birth_key(d.text) for d in detections if d.category == "Data di nascita"} - {None}
+        LABEL_REGISTRY.birth_hint = next(iter(births)) if len(births) == 1 else None
+
+
 def _date_plan(detections: list) -> list:
     """(rilevazione, testo) per ogni rilevazione: testo della data spostata, "" se gia' spostata,
     None se va oscurata, False se non va toccata perche' sta dentro una data gia' riscritta
     ("novembre 2023" dentro "4 novembre 2023", oppure "02/11" scambiato per un recapito)."""
     plan, taken, written = [], [], []
-    for det in sorted(detections, key=lambda d: -len(d.text)):
+    for det in sorted(detections, key=lambda d: (-len(d.text), _LABEL_PRIORITY.get(d.category, 6))):
         moved = _pdf_date(det)
+        if moved is None:
+            moved = _pdf_label(det)
         if moved:
             ok = [fitz.Rect(r) for r in det.rects if not (r.is_empty or r.is_infinite)]
             if ok and any((ok[0] & t).get_area() > 0.3 * ok[0].get_area() for t in taken):
@@ -1657,6 +1735,9 @@ def anonymize_document(
             collect_document_names(doc, sensitivity_level, whitelist_words, ocr_pages)
             if propagate_names else []
         )
+        page_names: set = set()
+        if LABEL_REGISTRY is not None:   # «Bianchi» da solo e' la stessa persona di «Giulia Bianchi»
+            LABEL_REGISTRY.add_names(derived)
 
         for page in doc:
             if should_cancel and should_cancel():
@@ -1668,18 +1749,38 @@ def anonymize_document(
                 ocr_text = " ".join(w[4] for w in ocr_pages[page.number])
                 detections = analyze_page(
                     page, sensitivity_level=sensitivity_level,
-                    explicit_targets=list(explicit_targets or []) + clin_ocr.ocr_suspects(ocr_text),
+                    explicit_targets=list(explicit_targets or []) + clin_ocr.ocr_suspects(ocr_text)
+                    + clin_ocr.ocr_name_variants(ocr_text, derived),
                     whitelist_words=whitelist_words,
                     keep_labels=keep_labels, derived_targets=derived,
                     words=ocr_pages[page.number],
                 )
+                _ident_hint(detections)
                 dates = _date_plan(detections)
                 rects = [r for d, moved in dates if moved != "" and moved is not False for r in d.rects
                          if not (r.is_empty or r.is_infinite)]
+                if remove_images and "Immagini e loghi" not in excluded_categories():
+                    # firme a mano e timbri a colori: pixel, come i loghi, coperti con il resto
+                    import clin_firme
+                    signs = clin_firme.raster_signatures(page, ocr_pages[page.number], derived)
+                    rects += signs
+                    if signs:
+                        result.per_category["Firme e timbri"] = result.per_category.get("Firme e timbri", 0) + len(signs)
                 for det in detections:
                     result.per_category[det.category] = result.per_category.get(det.category, 0) + 1
+                    if det.category in _NAME_CATEGORIES:   # anche per ripulire il nome del file
+                        page_names.add(det.text.split(":")[-1])
                 result.redactions += len(rects)
                 clin_ocr.replace_with_redacted_image(page, rects, fill_color)
+                if LABEL_REGISTRY is not None:
+                    # copie per gli agenti: le parole lette restano cercabili come testo invisibile (non quelle
+                    # coperte, che hanno gia' il loro codice); senza, una scansione non si puo' analizzare
+                    for w in ocr_pages[page.number]:
+                        r = fitz.Rect(w[:4])
+                        if r.is_empty or any(r.intersects(c) for c in rects):
+                            continue
+                        h = r.height
+                        page.insert_text((r.x0, r.y1 - h * 0.2), w[4], fontsize=max(4.0, h * 0.8), render_mode=3)
                 pending: list = []
                 for det, moved in dates:   # le date tornano leggibili, spostate, sopra il riquadro
                     ok = [r for r in det.rects if not (r.is_empty or r.is_infinite)]
@@ -1705,6 +1806,12 @@ def anonymize_document(
                     result.per_category["Immagini e loghi"] = (
                         result.per_category.get("Immagini e loghi", 0) + n_img
                     )
+                # firme disegnate (tablet, editor PDF): annotazioni a inchiostro e tratti a mano libera
+                import clin_firme
+                n_sign = clin_firme.remove_vector_signatures(page)
+                if n_sign:
+                    result.redactions += n_sign
+                    result.per_category["Firme e timbri"] = result.per_category.get("Firme e timbri", 0) + n_sign
 
             detections = analyze_page(
                 page,
@@ -1716,6 +1823,7 @@ def anonymize_document(
             )
 
             pending = []
+            _ident_hint(detections)
             for det, moved in _date_plan(detections):
                 ok = [r for r in det.rects if not (r.is_empty or r.is_infinite)]
                 if moved == "" or moved is False:
@@ -1728,6 +1836,8 @@ def anonymize_document(
                         page.add_redact_annot(rect, fill=fill_color)
                         result.redactions += 1
                 result.per_category[det.category] = result.per_category.get(det.category, 0) + 1
+                if det.category in _NAME_CATEGORIES:   # anche per ripulire il nome del file
+                    page_names.add(det.text.split(":")[-1])
 
             if _redact_offpage_text(page):
                 result.warnings.append(
@@ -1767,7 +1877,9 @@ def anonymize_document(
                    " (per leggerle installare l'OCR: python3 scripts/fetch_ocr_model.py)")
             )
 
-        result.detected_names = list(derived)
+        result.detected_names = list(dict.fromkeys(list(derived) + sorted(page_names)))
+        if LABEL_REGISTRY is not None:
+            LABEL_REGISTRY.ident_hint = LABEL_REGISTRY.birth_hint = None   # valgono solo per questo PDF
         residual = _residual_check(output_path, sensitivity_level, explicit_targets,
                                    whitelist_words, derived)
         if residual:
@@ -1846,12 +1958,70 @@ def _group_lines(words: list) -> List[list]:
     return list(lines.values())
 
 
+# Parole che nei nomi di file e cartelle non sono nominativi: tipi di documento, reparti, esami, lavoro di
+# ricerca. Una sequenza di due o piu' parole fuori da questo elenco (e dalle parole cliniche di clin_llm) e'
+# trattata come un nome: «Mario_Rossi_cartella_clinica», «ESPOSITO ANNA», «paziente bianchi giulia».
+_FILE_WORDS = frozenset("""
+    cartella cartelle clinica clinico cliniche clinici documento documenti doc file scansione scansioni scan
+    copia copie originale bozza definitivo definitiva nuovo nuova vecchio vecchia finale versione rev
+    lettera lettere dimissione dimissioni referto referti relazione relazioni nota note verbale certificato
+    consulenza consulenze consenso informato modulo scheda schede prescrizione ricetta impegnativa diario
+    esame esami esito esiti laboratorio analisi emocromo emocoltura emocolture coltura colture urinocoltura
+    tampone biopsia istologico istologia citologico radiologia radiologico rx tac tc rm rmn eco ecografia
+    ecocardio ecocardiogramma ecg holter spirometria endoscopia colonscopia gastroscopia angiografia
+    coronarografia intervento operatorio operazione anestesia ambulatorio ambulatoriale visita visite controllo
+    follow up fu baseline ricovero ricoveri ingresso uscita accesso pronto soccorso ps triage day hospital
+    reparto medicina chirurgia generale interna cardiologia neurologia ortopedia pediatria ginecologia
+    ostetricia urologia oncologia ematologia nefrologia pneumologia geriatria psichiatria dermatologia
+    oculistica otorino rianimazione terapia intensiva utic uti semintensiva infettivi malattie
+    studio studi coorte registro registri dati dataset database db export estrazione elenco lista tabella
+    tabelle foglio fogli riepilogo sintesi report reports risultati risultato statistica statistiche
+    arruolati arruolamento screening criteri protocollo trial pazienti paziente casi caso controlli gruppo
+    braccio randomizzazione eventi esposizione outcome mortalità mortalita sopravvivenza
+    gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre
+    anno anni mese mesi settimana giorno trimestre semestre
+    the of and patient patients letter discharge report notes note data record records summary
+    visit exam results final draft copy new old scan
+    """.split())
+_CLINICAL_WORD = re.compile(r"^[^\W\d_]{4,}(?:ite|osi|oma|omi|emia|ectomia|plastica|scopio|grafo|gramma|terapia)$")
+_PATH_PARTICLES = {"de", "di", "da", "del", "della", "lo", "la", "le", "li", "van", "von", "el", "al", "dos", "mc"}
+
+
+def path_names(text: str, content: str = "") -> List[str]:
+    """Nominativi nel nome di un file o di una cartella. `content`: testo del documento gia' anonimizzato;
+    una parola che vi compare come parola comune («polmonite») non e' un nome."""
+    import clin_llm
+    seen_in = set(re.findall(r"[^\W\d_]+", content.casefold())) if content else set()
+    toks = list(re.finditer(r"[^\W\d_]+(?:['’][^\W\d_]+)?", text))
+
+    def name_like(m):
+        w = m.group(0)
+        f = w.casefold()
+        acronym = w.isupper() and len(w) <= 4 and sum(c in "AEIOU" for c in w) / len(w) < 0.4   # ECG, SDO, BPCO
+        return not (len(w) < 2 or f in _FILE_WORDS or clin_llm.not_a_name(w) or w in _GENERA or acronym
+                    or f.capitalize() in _GENERA or _CLINICAL_WORD.match(f) or f in seen_in)
+    out, run = [], []
+    for m in toks + [None]:
+        if m is not None and (name_like(m) or (run and m.group(0).casefold() in _PATH_PARTICLES)):
+            run.append(m)
+            continue
+        while run and run[-1].group(0).casefold() in _PATH_PARTICLES:
+            run.pop()
+        if sum(1 for r in run if r.group(0).casefold() not in _PATH_PARTICLES) >= 2:
+            out.append(text[run[0].start():run[-1].end()])
+        run = []
+    return out
+
+
+_NAME_CATEGORIES = ("Nome paziente", "Persone", "Medici", "Personale sanitario", "Ricorrenze nominativo")
+
+
 def safe_output_stem(stem: str, level: int, names: Sequence[str] = (),
                      explicit_targets: Optional[Sequence[str]] = None) -> str:
     """
-    Ripulisce il nome del file: "ROSSI_MARIO_referto_12-03-2024" diventa
-    "ANON_ANON_referto_ANON". Il nome del file viaggia con il documento
-    (email, chat, caricamenti) e spesso contiene il nominativo.
+    Ripulisce il nome di un file o di una cartella: "ROSSI_MARIO_referto_12-03-2024" diventa
+    "ANON_referto_ANON". Il nome del file viaggia con il documento (email, chat, caricamenti) e
+    spesso contiene il nominativo, anche quando il documento non lo riporta.
     """
     spaced = stem.replace("_", " ")  # 1:1, cosi' gli indici restano validi
     # date e ID nel nome file si riconoscono anche senza etichetta
@@ -1863,6 +2033,17 @@ def safe_output_stem(stem: str, level: int, names: Sequence[str] = (),
     for tok in {t for n in names for t in re.findall(r"[^\W\d_]{3,}", n)}:
         spans += [(m.start(), m.end()) for m in
                   re.finditer(r"(?<![^\W\d_])" + re.escape(tok) + r"(?![^\W\d_])", spaced, re.IGNORECASE)]
+    # letto con l'OCR il nome puo' avere una lettera sbagliata («lacono» per «Iacono»): basta somigliare
+    from difflib import SequenceMatcher
+    known = {t.casefold() for n in names for t in re.findall(r"[^\W\d_]{5,}", n)}
+    for m in re.finditer(r"[^\W\d_]{5,}", spaced):
+        w = m.group(0).casefold()
+        if any(abs(len(k) - len(w)) <= 1 and SequenceMatcher(None, w, k).ratio() >= 0.8 for k in known):
+            spans.append((m.start(), m.end()))
+    # nominativi scritti solo nel nome del file: «Mario_Rossi_cartella_clinica», «ESPOSITO ANNA»
+    people = [(m.start(), m.end()) for n in path_names(stem)
+              for m in re.finditer(re.escape(n), stem)]
+    spans += people
     if not spans:
         return stem
     merged: List[Tuple[int, int]] = []
@@ -1956,6 +2137,7 @@ def process_batch_files(
     table_settings=None,
     propagate_names: bool = True,
     anonymize_filenames: bool = True,
+    name_for: Optional[Callable[[Path], str]] = None,
 ) -> Tuple[int, int]:
     """
     Elabora un elenco di documenti. Restituisce `(file_elaborati, redazioni)`.
@@ -1984,6 +2166,17 @@ def process_batch_files(
         out_path = output_dir / f"{src_path.stem}{suffix}{out_ext}"
         if not overwrite:
             out_path = _unique_path(out_path)
+        file_targets = explicit_targets
+        if anonymize_filenames:
+            # il nome del file non compare mai tra le copie, nemmeno durante l'elaborazione
+            out_path = output_dir / f".clin-{os.getpid()}-{idx}{out_ext}"
+            # «Mario_Rossi_cartella_clinica.pdf»: Mario Rossi va tolto anche dal documento, se c'e'
+            own = path_names(src_path.stem) + path_names(src_path.parent.name)
+            words = [re.split(r"[\s_\-.]+", n) for n in own]
+            extra = {" ".join(w) for w in words} | {" ".join(reversed(w)) for w in words} | {
+                t for w in words for t in w if len(t) >= 4 and t.casefold() not in _PATH_PARTICLES}
+            if extra:
+                file_targets = list(explicit_targets or []) + sorted(extra)
 
         if out_path.resolve() == src_path.resolve():
             res = FileResult(input_path=src_path,
@@ -1994,7 +2187,7 @@ def process_batch_files(
                 out_path,
                 sensitivity_level=sensitivity_level,
                 remove_images=remove_images,
-                explicit_targets=explicit_targets,
+                explicit_targets=file_targets,
                 whitelist_words=whitelist_words,
                 fill_color=fill_color,
                 keep_labels=keep_labels,
@@ -2019,7 +2212,7 @@ def process_batch_files(
                 reg = getattr(table_settings, "registry", None) if table_settings else None
                 res = anonymize_prose_document(
                     src_path, out_path, sensitivity_level=sensitivity_level,
-                    explicit_targets=explicit_targets, whitelist_words=whitelist_words,
+                    explicit_targets=file_targets, whitelist_words=whitelist_words,
                     registry=reg,
                 )
             else:
@@ -2027,15 +2220,21 @@ def process_batch_files(
                                  error=f"Formato non supportato: {ext}")
 
         if anonymize_filenames and res.ok and res.output_path and res.output_path.exists():
-            clean = safe_output_stem(src_path.stem, sensitivity_level,
-                                     res.detected_names, explicit_targets)
-            if clean != src_path.stem:
-                target = _unique_path(output_dir / f"{clean}{suffix}{out_ext}")
+            # copie per gli agenti: ogni file riceve un nome neutro (FILE-0001), senza decidere se il nome vero
+            # sia sensibile; altrove si toglie dal nome cio' che vi si riconosce
+            clean = name_for(src_path) if name_for else safe_output_stem(
+                src_path.stem, sensitivity_level, res.detected_names, explicit_targets)
+            target = output_dir / f"{clean}{suffix}{out_ext}"
+            if clean != src_path.stem or not overwrite:
+                target = _unique_path(target)
+            if res.output_path != target:
                 try:
                     res.output_path.rename(target)
                     res.output_path = target
                 except OSError as exc:
                     res.warnings.append(f"Nome del file non ripulito: {exc}")
+        elif anonymize_filenames and out_path.name.startswith(".clin-"):
+            out_path.unlink(missing_ok=True)   # elaborazione fallita: niente file a meta'
         res.detected_names = []
 
         collected.results.append(res)

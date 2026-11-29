@@ -9,7 +9,7 @@
   <link rel="preload" href="fonts/AlbertSans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css?v=20261123a">
   <link rel="stylesheet" href="clin.css?v=20261125b">
-  <link rel="stylesheet" href="guida.css?v=20261125a">
+  <link rel="stylesheet" href="guida.css?v=20261128a">
 </head>
 <body>
 
@@ -29,7 +29,7 @@
       <span class="eyebrow">Per gli addetti ai lavori</span>
       <h1>Guida tecnica di <span class="clin">/Clin</span></h1>
       <p class="lede">Come <span class="clin">/Clin</span> riconosce e sostituisce i dati personali, come si integra negli agenti e nei sistemi dell’ospedale, che cosa garantisce e dove si ferma. Per IT, DPO, ricercatori e sviluppatori.</p>
-      <div class="doc-meta"><span>Versione 2.3</span><span>Licenza AGPL-3.0</span><span>Elaborazione locale</span></div>
+      <div class="doc-meta"><span>Versione 2.4</span><span>Licenza AGPL-3.0</span><span>Elaborazione locale</span></div>
     </div>
 
     <!-- ===================================================== 1 -->
@@ -39,7 +39,7 @@
       <h3 id="componenti">Componenti</h3>
       <ul>
         <li><b>Motore</b> (Python): regole per i dati strutturati (codici, date, recapiti, etichette come «Paziente:»), riconoscimento dei nomi dal contesto, scrittura delle copie.</li>
-        <li><b>Modello locale per i nomi</b>, facoltativo: <a href="https://github.com/urchade/GLiNER">GLiNER</a>, specializzato in dati personali, oppure un modello via <a href="https://ollama.com">Ollama</a>. Trova i nomi citati senza alcuna etichetta.</li>
+        <li><b>Modello locale per i nomi</b>, facoltativo: <a href="https://github.com/urchade/GLiNER">GLiNER</a>, specializzato in dati personali, oppure un modello via <a href="https://ollama.com">Ollama</a>. Trova i nomi citati senza alcuna etichetta. Dalla versione 2.4 l’estensione usa CLINER, lo stesso tipo di modello addestrato su corpora clinici pubblici (strumenti in <code>addestramento/</code>): oltre a nomi e indirizzi trova strutture, numeri di cartella, codici, telefoni ed email. Sul computer sostituisce GLiNER quando la sua cartella è presente tra i dati di Clin.</li>
         <li><b>OCR</b>: Tesseract con il modello italiano, per scansioni e fotografie.</li>
         <li><b>Tabelle di corrispondenza</b>: collegano ogni etichetta o codice al dato originale. Restano nella cartella dati di <span class="clin">/Clin</span> e servono solo per il ritorno ai dati reali.</li>
       </ul>
@@ -58,23 +58,33 @@
 
     <!-- ===================================================== nel browser -->
     <section id="browser">
-      <h2>Nel browser e nella chat</h2>
+      <h2>App, browser e chat</h2>
       <h3 id="app-browser">App nel browser</h3>
       <p>Lo stesso motore di <span class="clin">/Clin</span>, compilato per il browser (Python in WebAssembly), con lettura dei PDF e OCR inclusi nella pagina. Si usa senza installazione, anche sul telefono, dove si aggiunge alla schermata Home e funziona senza rete.</p>
       <ul>
         <li><b>Nessuna connessione verso altri siti</b>: la pagina dichiara una politica di sicurezza che consente richieste solo verso sé stessa; i documenti non lasciano il dispositivo.</li>
+        <li><b>Correzione sul testo</b>: toccare un segnaposto lascia quel dato in chiaro, selezionare una parola la copre ovunque compaia; le scelte restano elencate sotto il testo e si annullano con un tocco.</li>
+        <li><b>Modello tramite l’estensione</b>: da sola la pagina usa le regole; se sul computer è installata l’estensione, chiede i nomi senza etichetta al suo modello locale. I testi passano dalla pagina all’estensione, mai alla rete.</li>
+        <li><b>Scheda Ricerca</b>: tabelle (Excel, CSV) e documenti pronti per uno studio. Per ogni colonna: automatico, codice, togli o mantieni. Lo stesso paziente riceve lo stesso codice in tutti i file e i calcoli clinici restano giusti. Uscita pseudonimizzata (file chiave cifrato con parola d’ordine, AES-GCM) o anonima (nessuna chiave). Avviso sulle righe ancora riconoscibili per età, sesso, luogo; rapporto senza dati personali per comitato etico e DPO.</li>
         <li><b>Tabella delle etichette</b> solo nella scheda del browser (nell’app installata sul telefono, nel dispositivo), con scadenza dopo 12 ore.</li>
         <li><b>Più documenti insieme</b>: PDF, Word, foto e testi copiati ricevono le stesse etichette, così la risposta dell’IA si riconduce in un passaggio.</li>
         <li>Le date diventano etichette ([DATA_1]); le foto vengono coperte direttamente sui pixel e si possono condividere così.</li>
       </ul>
+      <h3 id="app-desktop">App desktop</h3>
+      <ul>
+        <li><b>Copie</b> in <code>PDF_Anonimizzati/</code>, accanto ai documenti scelti o trascinati, salvo un’altra cartella indicata dall’utente; senza documenti la partenza è la cartella Documenti.</li>
+        <li><b>Correzioni a mano sull’anteprima</b>: un clic su una parola, oppure un rettangolo tracciato trascinando per prendere più parole insieme (nome e cognome, un indirizzo), anche sulle pagine scansionate; poi «Rimuovi sempre» o «Mantieni invariata».</li>
+        <li><b>Clin.app</b> su macOS usa i pacchetti dell’ambiente in cui è installato <span class="clin">/Clin</span>; dopo un aggiornamento si ricrea ripetendo l’installazione.</li>
+      </ul>
       <h3 id="estensione">Estensione per Chrome ed Edge</h3>
       <p>Si attiva solo sulle pagine di ChatGPT, Claude, Gemini, Copilot e Mistral. Ferma ciò che si incolla o si trascina nella chat (testo, PDF, Word, PowerPoint, Excel, foto), lo anonimizza sul computer e mostra una finestra di controllo prima dell’invio.</p>
       <ul>
-        <li><b>Tutto dentro l’estensione</b>: motore, lettura dei PDF, OCR e modello per i nomi (GLiNER, eseguito nel browser). Dopo l’installazione non fa richieste di rete; la versione per il Chrome Web Store scarica il modello una sola volta, con verifica dell’impronta SHA-256.</li>
+        <li><b>Tutto dentro l’estensione</b>: motore, lettura dei PDF, OCR e modello per i dati personali (CLINER, eseguito nel browser). Dopo l’installazione non fa richieste di rete; la versione per il Chrome Web Store scarica il modello una sola volta, con verifica dell’impronta SHA-256.</li>
         <li><b>Finestra di controllo</b>: anteprima del documento coperto e dati trovati per tipo, ciascuno con un interruttore; una parola sfuggita si aggiunge a mano. Un testo breve senza dati personali passa senza domande.</li>
         <li><b>Al sito arriva</b> lo stesso tipo di file, con i dati sostituiti: nei PDF ridisegnati c’è anche un livello di testo già anonimizzato.</li>
         <li><b>Risposta con i nomi veri</b> in un pannello che la pagina della chat non può leggere.</li>
         <li>Senza estensione, un file trascinato nella chat raggiunge subito il fornitore, prima di qualsiasi anonimizzazione.</li>
+        <li><b>Stesso risultato dell’app e della skill</b>: stesso motore (gli stessi file Python, eseguiti con Pyodide), stesso modello GLiNER e stessa soglia. La build dell’estensione ricompila ogni volta il motore e si ferma se non è identico a quello del computer. Prova: <code>tools/confronto_estensione.py</code> (150 referti sintetici: stessi 1660 dati tolti, testi identici) e <code>tools/confronto_file.py</code> (gli stessi referti come PDF e come scansioni, riletti con l’OCR).</li>
       </ul>
     </section>
 
@@ -86,18 +96,27 @@
       <table>
         <thead><tr><th>Categoria</th><th>Esempi</th></tr></thead>
         <tbody>
-          <tr><td>Persone</td><td>pazienti, familiari, medici, operatori, firmatari; anche senza titolo né etichetta</td></tr>
+          <tr><td>Persone</td><td>pazienti, familiari, medici, operatori, firmatari; anche senza titolo né etichetta, nel genitivo inglese («Jonathan’s») e in chiusura dopo i saluti («Distinti saluti / Paolo Neri»)</td></tr>
           <tr><td>Identificativi</td><td>codice fiscale (anche omocodico), tessera sanitaria, STP/ENI, documenti</td></tr>
           <tr><td>Codici clinici</td><td>nosologico, cartella, ricovero, episodio, ricetta, referto, campione, letto</td></tr>
           <tr><td>Recapiti e luoghi</td><td>telefoni, email, indirizzi, CAP e comune, luogo di nascita</td></tr>
           <tr><td>Date ed età</td><td>date in ogni formato, anche senza anno («dal 01/11»); età dai 90 anni come «90+»</td></tr>
           <tr><td>Altro</td><td>IBAN, firme digitali, strutture, metadati, immagini incorporate</td></tr>
+          <tr><td>Firme e timbri</td><td>firme a mano e timbri come i loghi: immagini incorporate, firme disegnate e annotazioni a inchiostro nei PDF, inchiostro nelle scansioni e nelle foto</td></tr>
         </tbody>
       </table>
-      <p>Restano invariati termini clinici ed eponimi («morbo di Parkinson»), farmaci, dosi e vie, valori ed esami, germi, MIC e S/I/R, punteggi, codici ICD, ATC e LOINC, durate. Documenti in 40 lingue europee, con date, codici, titoli e indirizzi nei formati nazionali.</p>
+      <p>Restano invariati termini clinici ed eponimi («morbo di Parkinson»), farmaci, dosi e vie, valori ed esami, microrganismi con genere e specie anche in maiuscolo o abbreviati («Chlamydophila pneumoniae», «K. pneumoniae»; un genere che è anche un nome di persona, come Candida, resta protetto solo con la specie), MIC e S/I/R, punteggi, codici ICD, ATC e LOINC, durate. Documenti in 40 lingue europee, con date, codici, titoli e indirizzi nei formati nazionali.</p>
       <h3 id="scansioni">Scansioni e fotografie</h3>
-      <p>Le pagine senza testo e le immagini passano dall’OCR. Se la prima lettura è poco affidabile, l’immagine viene riletta ruotata di 90°, 180° e 270° e si tiene la versione più leggibile (foto scattate di lato, documenti capovolti). Le parole vengono raggruppate in righe in base alla loro posizione, così etichetta e valore di un modulo restano insieme. Le foto piccole vengono ingrandite prima della lettura. Quando la lettura resta incerta, <span class="clin">/Clin</span> lo segnala.</p>
+      <p>Le pagine senza testo e le immagini passano dall’OCR. Se la prima lettura è poco affidabile, l’immagine viene riletta ruotata di 90°, 180° e 270° e si tiene la versione più leggibile (foto scattate di lato, documenti capovolti). Le parole vengono raggruppate in righe in base alla loro posizione, così etichetta e valore di un modulo restano insieme. Le foto piccole vengono ingrandite prima della lettura. Una firma a mano o un timbro sopra un nome stampato fanno leggere lettere sbagliate («Bonettl» per «Bonetti»): una parola molto simile a un nome già presente nel documento viene coperta anch’essa. Quando la lettura resta incerta, <span class="clin">/Clin</span> lo segnala.</p>
       <div class="callout"><b>Da sapere.</b> Un nome scritto a mano o molto sfocato può sfuggire all’OCR: le pagine scansionate vanno sempre ricontrollate.</div>
+      <h3 id="firme">Firme e timbri</h3>
+      <p>Una firma identifica chi l’ha fatta anche quando il nome stampato è già coperto, quindi si toglie come un logo:</p>
+      <ul>
+        <li><b>Immagine incorporata</b> nel PDF: tolta con le altre immagini.</li>
+        <li><b>Firma disegnata</b> (tablet, editor PDF): le annotazioni a inchiostro vengono sempre tolte; i tratti a mano libera (molte curve, senza riempimento) se stanno vicino a un indizio di firma. Il testo resta.</li>
+        <li><b>Scansioni e foto</b>: l’inchiostro che l’OCR non legge come testo stampato, con la forma e la densità di una firma, viene coperto se è a inchiostro colorato (penna blu, timbri) oppure vicino a «Firma», «Il medico», «Dott.», «Distinti saluti» o a un nome.</li>
+      </ul>
+      <p>La condizione dell’indizio evita di cancellare grafici e tracciati (un ECG scansionato, una curva di crescita). Lo stesso motore gira nell’app, nell’estensione e negli agenti.</p>
       <h3 id="controllo-categorie">Categorie lasciate in chiaro</h3>
       <p>Per esigenze precise (per esempio il nome della struttura in uno studio multicentrico) una categoria si può lasciare in chiaro dall’app (Aiuto › Cosa rimuovere) o con <code>clin impostazioni categorie</code>. Senza intervento si rimuove tutto.</p>
     </section>
@@ -118,6 +137,21 @@
       <p>Nei percorsi per gli agenti e per la ricerca le date non diventano etichette: vengono spostate in avanti di un intervallo fisso che conserva giorno, mese e giorno della settimana. Intervalli, giorni di terapia, età, stagioni e analisi di sopravvivenza danno gli stessi risultati dei dati reali; nei risultati le date tornano vere. In alternativa si può usare uno spostamento casuale e segreto (<code>clin impostazioni date_calendario no</code>). Nell’app e nell’estensione le date diventano etichette.</p>
       <h3 id="ritorno">Ritorno ai dati reali</h3>
       <p>Solo in locale, con le tabelle di corrispondenza: <code>clin ripristina</code> (testo negli appunti), <code>clin risultati CARTELLA</code> (file prodotti), <code>clin originale PAZ-0147</code> (un singolo codice). Un’etichetta inesistente resta visibile, invece di essere attribuita alla persona sbagliata.</p>
+      <h3 id="ricostruzione">Analisi ricostruibili</h3>
+      <p>Un agente che lavora solo sulle copie deve arrivare agli stessi risultati che avrebbe ottenuto sugli originali. Per questo, nelle copie per gli agenti:</p>
+      <ul>
+        <li>nei PDF il dato coperto non è un riquadro nero muto: al suo posto c’è il codice (<code>PAZ-0001</code>, <code>MED-0002</code>) o la data spostata, scritti e leggibili come testo, così lettere, referti ed export si collegano;</li>
+        <li>le scansioni ricevono un livello di testo invisibile, già anonimo, con le parole lette dall’OCR: l’agente le legge senza dover fare l’OCR;</li>
+        <li>ogni copia e ogni sottocartella ha un nome neutro (<code>FILE-0001</code>, <code>CART-0001</code>), senza cercare di capire quali nomi siano sensibili: «Rossi Mario/cartella_clinica.pdf» diventa «CART-0001/FILE-0005». I codici sono stabili tra le sessioni; nei risultati <code>FILE-0005</code> torna il nome vero del file. Un nominativo scritto nel nome del file («Mario_Rossi_…») viene tolto anche dal documento;</li>
+        <li>i fogli di calcolo si trattano per primi: il nome del registro dà il codice, e lo stesso codice compare nelle lettere che citano quel paziente;</li>
+        <li>le colonne «Cognome» e «Nome» separate ricevono lo stesso codice; nel risultato ogni colonna torna alla sua parte («Rossi», «Mario») e «PAZ-0001 PAZ-0001» (le due colonne unite) torna al nominativo una volta sola;</li>
+        <li>omonimi: decide prima il codice fiscale, poi la data di nascita, poi il nome. Due «Mario Rossi» con codice fiscale o data di nascita diversi ricevono due codici; un referto con il solo nome e la data di nascita va a quello nato quel giorno; un codice fiscale già visto dà sempre lo stesso codice, anche con il nome scritto in un altro modo. Stesso cognome («Mario Rossi», «Luca Rossi») o stesso nome («Mario Rossi», «Mario Bianchi») sono persone diverse. Una persona solo citata in una lettera («il figlio Luca Rossi») non prende il codice fiscale del paziente. Un documento con il solo nome, senza codice fiscale né data di nascita, riceve il primo codice di quel nome;</li>
+        <li>un nome letto dall’OCR con una lettera scambiata («Lo lacono» per «Lo Iacono», 0 per O) resta lo stesso paziente, e nel risultato torna la forma giusta;</li>
+        <li>il codice torna sempre nella forma della tabella condivisa, uguale in ogni file;</li>
+        <li>i file Word tolgono miniatura e proprietà personalizzate anche dai riferimenti interni, così restano apribili da qualunque programma.</li>
+      </ul>
+      <p>I risultati ricondotti finiscono in <code>Clin_risultati/</code>, con lo stesso percorso relativo del file dell’agente (<code>analisi/riepilogo.csv</code> → <code>Clin_risultati/analisi/riepilogo.csv</code>). Un risultato che non contiene né codici né date spostate (un conteggio) resta dove l’agente l’ha scritto, perché non ha niente da ricondurre.</p>
+      <p>Prova: <code>python3 tools/prova_ricostruzione.py</code> esegue undici scenari con dati inventati, dal CSV singolo ai ricoveri ripetuti con 29 febbraio ed età oltre i 90 anni, fino a uno studio con tre «Mario Rossi», due «Anna Conti», stesso cognome e stesso nome, con PDF, scansioni, Word ed Excel; la stessa analisi gira sugli originali e sulle copie, e il risultato ricondotto deve coincidere campo per campo.</p>
     </section>
 
     <!-- ===================================================== 4 -->
@@ -136,7 +170,7 @@
         </tbody>
       </table>
       <h3 id="colonne">Colonne dei fogli</h3>
-      <p>Le colonne si riconoscono dall’intestazione (paziente, medico, familiare, codice fiscale, nosologico, ricetta, campione, nascita, residenza, recapiti...) e, con il modello locale, dal contenuto. Le colonne cliniche restano intatte; nelle celle di testo libero si cercano nomi, recapiti e codici come in un referto.</p>
+      <p>Le colonne si riconoscono dall’intestazione (paziente, medico, familiare, codice fiscale, nosologico, ricetta, campione, nascita, residenza, recapiti...) e, con il modello locale, dal contenuto. Le colonne cliniche restano intatte; nelle celle di testo libero si cercano nomi, recapiti e codici come in un referto: il modello locale legge tutte le celle di testo, a gruppi, e un nome trovato in una cella viene tolto da tutto il foglio (app, comando, plugin ed estensione allo stesso modo).</p>
       <h3 id="schema">Schema delle colonne</h3>
       <p>Per gli export ripetuti il ruolo di ogni colonna si dichiara una volta in <code>clin-colonne.json</code>, nella cartella degli export:</p>
 <pre><code>{
@@ -163,6 +197,7 @@
         <tbody>
           <tr><td>Lettura di un originale</td><td>L’agente riceve la copia con le etichette; se l’anonimizzazione non riesce, la lettura viene negata</td></tr>
           <tr><td>Comandi sugli originali</td><td><code>cat</code>, <code>head</code>, ricerche, script che li aprono: negati</td></tr>
+          <tr><td>Elenchi degli originali</td><td><code>ls</code>, <code>find</code>, <code>tree</code>, Glob su una cartella con documenti originali: negati, perché i nomi dei file possono contenere quelli dei pazienti; si elenca <code>Clin_anonimizzati/</code></td></tr>
           <tr><td>Output dei comandi</td><td>Ripulito dai dati personali (Claude Code)</td></tr>
           <tr><td>Messaggio dell’utente</td><td>Fermato se contiene codice fiscale, telefono o simili (Claude Code, Codex)</td></tr>
           <tr><td>Fine della risposta</td><td>I file prodotti vengono ricondotti ai dati reali in <code>Clin_risultati/</code>, invisibile all’agente</td></tr>

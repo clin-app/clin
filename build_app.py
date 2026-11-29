@@ -69,12 +69,18 @@ def build(dest_dir: Path) -> Path:
     render_icns(PROJECT / "assets" / "logo.svg", res / f"{APP_NAME}.icns")
     shutil.copy2(framework_python(), macos / "clin-python")
 
+    # la copia dell'eseguibile sta fuori dall'ambiente virtuale e non ne vedrebbe i pacchetti (PyMuPDF,
+    # PySide6...): glieli indica PYTHONPATH. Si parte dalla cartella Inizio, non da quella nascosta del programma.
+    import sysconfig
+    paths = sysconfig.get_paths()
+    site = os.pathsep.join(dict.fromkeys([paths["purelib"], paths["platlib"]]))
     launcher = macos / APP_NAME
     launcher.write_text(
         "#!/bin/bash\n"
         'HERE="$(cd "$(dirname "$0")" && pwd)"\n'
-        f'cd "{PROJECT}"\n'
-        f'exec "$HERE/clin-python" "{PROJECT / "clin_gui.py"}" \n'
+        f'export PYTHONPATH="{site}${{PYTHONPATH:+:$PYTHONPATH}}"\n'
+        'cd "$HOME"\n'
+        f'exec "$HERE/clin-python" "{PROJECT / "clin_gui.py"}"\n'
     )
     launcher.chmod(0o755)
 

@@ -311,7 +311,7 @@ def protect_claude_code(base: Optional[Path]) -> str:
     data = _load_json(path)
     hooks = data.setdefault("hooks", {})
     cmd = _guard_command()
-    _merge_event(hooks, "PreToolUse", {"matcher": "Read|Bash|Grep",
+    _merge_event(hooks, "PreToolUse", {"matcher": "Read|Bash|Grep|Glob|LS",
                                        "hooks": [{"type": "command", "command": cmd, "timeout": 900}]})
     _merge_event(hooks, "PostToolUse", {"matcher": "Bash",
                                         "hooks": [{"type": "command", "command": cmd, "timeout": 120}]})

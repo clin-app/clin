@@ -32,18 +32,42 @@ MAX_BYTES = 20 * 1024 * 1024
 RESULTS_MARKER = ".clin-risultati"
 
 
+_PARTS: Dict[str, Dict[str, str]] = {}  # PAZ -> {"cognome": .., "nome": ..}, letti all'inizio di `reidentify`
+
+
 def _tables() -> tuple:
     """(segnaposto -> originale, pseudonimo -> originale) dalle tabelle locali."""
     import clin
     seg = clin.load_mapping()
     pseudo: Dict[str, str] = {}
+    _PARTS.clear()
     try:
         import clin_settings
         data = json.loads(clin_settings.read_private(clin_settings.book_path()))
         pseudo = dict(data.get("originali", {}))
+        _PARTS.update(data.get("parti", {}))
     except (OSError, ValueError):
         pass
     return seg, pseudo
+
+
+def _name_columns(rows: List[list]) -> bool:
+    """Colonne «Cognome» e «Nome» di un risultato con dentro il codice della persona: ognuna riceve la sua
+    parte («Rossi», «Mario») e non il nominativo intero. Lavora sul posto; vero se ha cambiato qualcosa."""
+    if not _PARTS or not rows:
+        return False
+    from tabular_engine import name_part
+    changed = False
+    for c, title in enumerate(rows[0]):
+        kind = name_part(title) if isinstance(title, str) else None
+        if not kind:
+            continue
+        for row in rows[1:]:
+            if c < len(row) and isinstance(row[c], str):
+                part = _PARTS.get(row[c].strip(), {}).get(kind)
+                if part:
+                    row[c], changed = part, True
+    return changed
 
 
 # Date traslate dei fogli (anni 2100-2299): al ritorno si sottraggono gli stessi giorni.
@@ -285,13 +309,20 @@ def _to_restore(text: str) -> bool:
     return bool(PLACEHOLDER.search(text) or (_DAYS and re.search(_Y, text)))
 
 
+_REPEATED = re.compile(r"\b((?:PAZ|MED|OPE|PER)-\d{4,})(?:[ \t]+\1\b)+")
+
+
 def restore(text: str, seg: Dict[str, str], pseudo: Dict[str, str]) -> str:
     """Un'unica passata per segnaposto e pseudonimi: nessun valore ripristinato viene riletto."""
     from clin_text import restore_text
-    merged = dict(pseudo or {})
-    merged.update(seg or {})
+    # i codici (PAZ-0001) tornano come li ha la tabella condivisa, uguali in ogni file: la tabella dei
+    # segnaposto ha la forma letta in un documento («Mario Rossi» in una lettera, «ROSSI MARIO» nel registro)
+    merged = dict(seg or {})
+    merged.update(pseudo or {})
     if _DAYS:  # prima le date: quelle dentro i valori reali rimessi dopo non vanno toccate
         text = unshift_dates(text, _DAYS)
+    # «PAZ-0001 PAZ-0001»: l'agente ha unito Cognome e Nome, che nella copia hanno lo stesso codice
+    text = _REPEATED.sub(r"\1", text)
     return restore_text(text, merged) if merged else text
 
 
@@ -431,14 +462,13 @@ def restore_file(src: Path, dst: Path, seg: Dict[str, str], pseudo: Dict[str, st
         try:
             changed = False
             for ws in wb.worksheets:
-                if _DAYS == CALENDAR_SHIFT:
-                    grid = [[c.value for c in row] for row in ws.iter_rows()]
-                    if _year_columns(grid):
-                        changed = True
-                        for row, values in zip(ws.iter_rows(), grid):
-                            for cell, value in zip(row, values):
-                                if cell.value != value:
-                                    cell.value = value
+                grid = [[c.value for c in row] for row in ws.iter_rows()]
+                if _year_columns(grid) | _name_columns(grid):
+                    changed = True
+                    for row, values in zip(ws.iter_rows(), grid):
+                        for cell, value in zip(row, values):
+                            if cell.value != value:
+                                cell.value = value
                 for row in ws.iter_rows():
                     for cell in row:
                         if isinstance(cell.value, str) and _to_restore(cell.value):
@@ -471,13 +501,13 @@ def restore_file(src: Path, dst: Path, seg: Dict[str, str], pseudo: Dict[str, st
     if not _to_restore(text):
         return False
     original = text
-    if _DAYS == CALENDAR_SHIFT and src.suffix.lower() in (".csv", ".tsv"):
+    if src.suffix.lower() in (".csv", ".tsv"):
         import csv
         import io
         try:
             dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|")
             rows = list(csv.reader(io.StringIO(text), dialect))
-            if _year_columns(rows):
+            if _year_columns(rows) | _name_columns(rows):
                 buf = io.StringIO()
                 csv.writer(buf, dialect).writerows(rows)
                 text = buf.getvalue()

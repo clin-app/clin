@@ -1,0 +1,117 @@
+"""CLINER: dai punteggi del modello ai dati (clin_ner.cliner_decode), senza caricare il modello."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import clin_ner  # noqa: E402
+
+try:
+    import numpy as np
+except ImportError:  # il servizio ha il suo ambiente; qui il test si salta
+    np = None
+
+
+@unittest.skipIf(np is None, "numpy non installato")
+class TestDecodifica(unittest.TestCase):
+    def decode(self, text, marks, count=1):
+        """marks: (etichetta, parola iniziale, larghezza - 1, punteggio)."""
+        text_dot = text + "."
+        words = [(m.group().lower(), m.start(), m.end()) for m in clin_ner._WORD.finditer(text_dot)]
+        scores = np.zeros((len(clin_ner.CLINER_LABELS), len(words), clin_ner.CLINER_WIDTH), dtype=np.float32)
+        for lab, s, w, v in marks:
+            scores[clin_ner.CLINER_LABELS.index(lab), s, w] = v
+        c = np.zeros(20, dtype=np.float32)
+        c[count] = 1
+        return [(lab, text[a:b]) for lab, a, b in clin_ner.cliner_decode(text, words, scores, c)]
+
+    def test_intervalli_e_sovrapposizioni(self):
+        got = self.decode("Sentita Noemi Carbone in Via Roma 3", [("person", 1, 1, .9), ("person", 2, 0, .99), ("address", 4, 2, .8)])
+        self.assertEqual(got, [("person", "Carbone"), ("address", "Via Roma 3")])   # vince l'intervallo piu' sicuro
+
+    def test_parola_sola_poco_sicura(self):
+        self.assertEqual(self.decode("riassumi in tre punti", [("person", 0, 0, .73)]), [])
+        self.assertEqual(self.decode("sentita maria ieri", [("person", 1, 0, .99)]), [("person", "maria")])
+
+    def test_conteggio_zero_e_punto_aggiunto(self):
+        self.assertEqual(self.decode("Noemi Carbone", [("person", 0, 1, .9)], count=0), [])
+        self.assertEqual(self.decode("Noemi Carbone", [("person", 0, 1, .9), ("address", 2, 0, .9)]), [("person", "Noemi Carbone")])
+
+
+class TestVerifica(unittest.TestCase):
+    """Proposte del modello accettate o scartate da clin_llm._verified (nomi e codici inventati)."""
+
+    def ok(self, value, kind, text=None):
+        import clin_llm
+        return bool(clin_llm._verified([(value, kind)], text or f"Testo con {value} dentro."))
+
+    def test_nomi(self):
+        self.assertTrue(self.ok("K. Stargardt", "PERSONA"))            # iniziale puntata
+        self.assertTrue(self.ok("سامر دروبي", "PERSONA"))               # scrittura senza maiuscole
+        self.assertFalse(self.ok("riferisce dolore. Poi", "PERSONA"))
+
+    def test_altri_tipi_di_cliner(self):
+        self.assertTrue(self.ok("Ospedale San Camillo di Trento", "STRUTTURA"))
+        self.assertFalse(self.ok("Pronto Soccorso", "STRUTTURA"))
+        self.assertTrue(self.ok("2024/118734", "CARTELLA"))
+        self.assertFalse(self.ok("180 mg/dl", "CARTELLA"))
+        self.assertFalse(self.ok("12/03/2024", "ID"))
+        self.assertFalse(self.ok("9746354959101", "CARTELLA", "Bezeichnung: 8ZXUPU, Chargennummer: 9746354959101) technisch"))
+        self.assertFalse(self.ok("0206815", "CARTELLA", "20 IR s.c. (Serien-Nr. 0206815) Mirtazapin"))
+        self.assertFalse(self.ok("20248888", "CARTELLA", "1x wöchentlich (PZN 20248888)"))
+        self.assertFalse(self.ok("4471902", "CARTELLA", "Protesi d'anca, lotto n. 4471902, impiantata"))
+        self.assertTrue(self.ok("4471902", "CARTELLA", "Cartella clinica n. 4471902 del ricovero"))
+        self.assertTrue(self.ok("347 5521890", "TELEFONO"))
+        self.assertFalse(self.ok("13,5", "TELEFONO"))
+        self.assertTrue(self.ok("noemi.carbone@esempio.it", "EMAIL"))
+
+
+class TestRicerca(unittest.TestCase):
+    """Scheda Ricerca dell'app web: scelte per colonna, uscita anonima, righe riconoscibili (dati inventati)."""
+
+    def setUp(self):
+        import csv, os, tempfile
+        os.environ.setdefault("CLIN_DATI", tempfile.mkdtemp())
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "web"))
+        import clin_web
+        self.web, self.dir = clin_web, Path(tempfile.mkdtemp())
+        rows = [["Cognome", "Nome", "Eta", "Sesso", "CAP", "Data ricovero", "Note", "Emoglobina"],
+                ["Tedeschi", "Bruno", "76", "M", "40121", "03/02/2025", "Telefonata alla figlia Noemi Carbone", "12,1"],
+                ["Marchetti", "Enea", "65", "M", "40121", "10/02/2025", "Nessuna", "13,0"],
+                ["Tedeschi", "Bruno", "76", "M", "40121", "20/03/2025", "Controllo", "12,8"]]
+        with open(self.dir / "in.csv", "w", newline="", encoding="utf-8") as fh:
+            csv.writer(fh).writerows(rows)
+
+    def run_table(self, **opts):
+        import json
+        r = json.loads(self.web.redact_table(str(self.dir / "in.csv"), str(self.dir / "out.csv"), "{}", "{}", json.dumps(opts)))
+        return r, (self.dir / "out.csv").read_text(encoding="utf-8-sig")
+
+    def test_colonne_e_date(self):
+        import json
+        cols = json.loads(self.web.table_columns(str(self.dir / "in.csv")))[0]["colonne"]
+        self.assertEqual([c["auto"] for c in cols[:2]], ["pseudo", "pseudo"])
+        r, out = self.run_table(giorni=40, colonne={"in": {"4": "keep", "7": "all"}})
+        self.assertNotIn("Tedeschi", out)
+        self.assertEqual(out.count("PAZ-0001"), 4)            # stesso paziente, stesso codice in tutte le righe
+        self.assertIn("40121", out)                           # colonna mantenuta per scelta
+        self.assertNotIn("12,1", out)                         # colonna tolta per scelta
+        self.assertIn("15/03/2025", out)                      # 03/02 + 40 giorni: gli intervalli restano esatti
+        self.assertIn("[PERSONA_1]", out)
+        self.assertIn("PAZ-0001", r["mapping"])
+
+    def test_anonimo_senza_segnaposto(self):
+        r, out = self.run_table(giorni=40, anonimo=True)
+        self.assertNotIn("Carbone", out)
+        self.assertNotIn("[PERSONA", out)                     # coperto e basta: niente da ripristinare
+
+    def test_righe_riconoscibili(self):
+        import json
+        self.run_table(giorni=40, colonne={"in": {"4": "keep"}})
+        u = json.loads(self.web.table_uniqueness(str(self.dir / "out.csv")))[0]
+        self.assertEqual((u["righe"], u["uniche"]), (3, 1))
+        self.assertEqual(u["colonne"], ["Eta", "Sesso", "CAP"])
+
+
+if __name__ == "__main__":
+    unittest.main()

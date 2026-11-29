@@ -1,18 +1,36 @@
-// Clin - GLiNER nel browser: lo stesso modello del servizio locale su computer
-// (urchade/gliner_multi_pii-v1, esportato in ONNX), eseguito con onnxruntime-web in WebAssembly.
+// Clin - modello per i nomi nel browser, lo stesso del servizio locale su computer, eseguito con
+// onnxruntime-web in WebAssembly. Due modelli possibili, secondo cio' che la build ha messo in vendor/gliner/model:
+//   CLINER (gliner2_config.json): GLiNER2 addestrato da Clin sui documenti clinici, tools/export_gliner2_onnx.py
+//   GLiNER (gliner_config.json):  urchade/gliner_multi_pii-v1, tools/export_gliner_onnx.py
 // Trova i nomi e gli indirizzi senza etichetta ("Elira Shehu, 45enne, giunge in PS").
 // Se model.onnx e' incluso nell'estensione (build locale/GitHub) non fa alcuna richiesta di rete;
 // nella build per il Chrome Web Store lo scarica una sola volta da GitHub Releases, ne verifica
 // l'impronta SHA-256 e lo salva nella Cache API del browser per funzionare poi 100% offline.
 
 const BASE = new URL("vendor/gliner/", location.href).href;
-const CACHE_NAME = "clin-gliner-v1";
-const REMOTE_URL = "https://github.com/clin-app/clin/releases/download/modello-gliner-v1/model.onnx";
-const REMOTE_SHA256 = "559ae3e5c5303b008796a4543b315a66812c9458f4c8196bc91de291c2db716e";
+// modello da scaricare una volta sola quando non e' incluso (build per il Chrome Web Store), secondo quale
+// dei due la build ha previsto; impronta SHA-256 verificata prima di usarlo
+const REMOTES = {
+  gliner: { cache: "clin-gliner-v1", url: "https://github.com/clin-app/clin/releases/download/modello-gliner-v1/model.onnx",
+            sha: "559ae3e5c5303b008796a4543b315a66812c9458f4c8196bc91de291c2db716e" },
+  cliner: { cache: "clin-cliner-v1", url: "https://github.com/clin-app/clin/releases/download/modello-cliner-v1/model.onnx",
+            sha: "b27fef2f55b1d7483652619ba1070d786b51c8b98d369b0789321665985c21b5" },
+};
+const remote = async () => REMOTES[(await cliner()) ? "cliner" : "gliner"];
 const LABELS = ["person", "address"];
 const CHUNK = 1200, OVERLAP = 120;   // caratteri: il modello legge al massimo 384 token per volta
 
-let model = null, loading = null, localOk = null, tokenizerOk = null;
+let model = null, loading = null, localOk = null, tokenizerOk = null, clinerCfg;
+
+// CLINER: etichette e larghezza massima scritte dall'esportazione; null se il modello incluso e' GLiNER
+async function cliner() {
+  if (clinerCfg !== undefined) return clinerCfg;
+  try {
+    const r = await fetch(BASE + "model/gliner2_config.json");
+    clinerCfg = r.ok ? await r.json() : null;
+  } catch (_) { clinerCfg = null; }
+  return clinerCfg;
+}
 let downloading = null, downloadProgress = 0, downloadError = "";
 
 async function hasLocalModel() {
@@ -26,14 +44,16 @@ async function hasTokenizer() {
   if (tokenizerOk !== null) return tokenizerOk;
   try { tokenizerOk = (await fetch(BASE + "model/tokenizer.json", { method: "HEAD" })).ok; }
   catch (_) { tokenizerOk = false; }
+
   return tokenizerOk;
 }
 
 async function getCachedResponse() {
   if (typeof caches === "undefined") return null;
   try {
-    const cache = await caches.open(CACHE_NAME);
-    return (await cache.match(REMOTE_URL)) || null;
+    const { cache: name, url } = await remote();
+    const cache = await caches.open(name);
+    return (await cache.match(url)) || null;
   } catch (_) {
     return null;
   }
@@ -50,6 +70,7 @@ function startDownload() {
   downloadError = "";
   downloading = (async () => {
     try {
+      const { url: REMOTE_URL, sha: REMOTE_SHA256, cache: CACHE_NAME } = await remote();
       const resp = await fetch(REMOTE_URL, { credentials: "omit", cache: "no-store" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status} scaricando model.onnx`);
       const total = Number(resp.headers.get("content-length")) || 0;
@@ -127,7 +148,7 @@ async function load(preloadedBytes = null) {
     const modelSource = await resolveModelSource(preloadedBytes);
     if (!modelSource) throw new Error("model.onnx non disponibile");
     const { Gliner } = await import("./vendor/gliner/gliner.mjs");
-    const { env } = await import("./vendor/gliner/transformers.min.js");
+    const { env, AutoTokenizer } = await import("./vendor/gliner/transformers.min.js");
     env.allowRemoteModels = false;      // il tokenizer si legge solo dall'estensione
     env.allowLocalModels = true;
     env.localModelPath = BASE;
@@ -137,6 +158,14 @@ async function load(preloadedBytes = null) {
     const threads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
     ort.env.wasm.numThreads = threads;
     ort.env.wasm.proxy = false;
+    const cfg = await cliner();
+    if (cfg) {
+      ort.env.wasm.wasmPaths = BASE;
+      const session = await ort.InferenceSession.create(modelSource, { executionProviders: ["wasm"] });
+      const tokenizer = await AutoTokenizer.from_pretrained("model");
+      model = { cliner: clinerModel(ort, session, tokenizer, cfg) };
+      return model;
+    }
     const g = new Gliner({
       tokenizerPath: "model",
       onnxSettings: { modelPath: modelSource, executionProvider: "wasm", wasmPaths: BASE, multiThread: false },
@@ -148,6 +177,76 @@ async function load(preloadedBytes = null) {
     return g;
   })();
   try { return await loading; } catch (err) { loading = null; throw err; }
+}
+
+// Stessa preparazione di clin_ner.cliner_inputs (Python): parole minuscole, tokenizzate una alla volta;
+// schema «( [P] entities ( [E] etichetta ... ) ) [SEP_TEXT]» davanti al testo.
+const CLINER_WORD = /(?:https?:\/\/[^\s]+|www\.[^\s]+)|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|@[a-z0-9_]+|[\p{L}\p{N}_]+(?:[-_][\p{L}\p{N}_]+)*|\S/giu;
+function clinerModel(ort, session, tokenizer, cfg) {
+  const pieces = new Map();
+  const piece = (t) => {
+    let ids = pieces.get(t);
+    if (!ids) {
+      // lo spazio davanti fa da inizio di parola («▁»), come nel tokenizer Python; i segnaposto [P] [E] no
+      ids = tokenizer.encode(/^\[[A-Z_]+\]$/.test(t) ? t : " " + t, null, { add_special_tokens: false });
+      if (pieces.size > 50000) pieces.clear();
+      pieces.set(t, ids);
+    }
+    return ids;
+  };
+  const head = ["(", "[P]", "entities", "(", ...cfg.labels.flatMap((l) => ["[E]", l]), ")", ")", "[SEP_TEXT]"];
+  const i64 = (a, dims) => new ort.Tensor("int64", BigInt64Array.from(a, BigInt), dims);
+  function inputs(text) {
+    if (!/[.!?]$/.test(text)) text += ".";
+    const words = [...text.matchAll(CLINER_WORD)].map((m) => [m[0].toLowerCase(), m.index, m.index + m[0].length]);
+    const ids = [], schema = [], pos = [];
+    for (const t of head) {
+      if (t === "[P]" || t === "[E]") schema.push(ids.length);
+      ids.push(...piece(t));
+    }
+    for (const [w] of words) {
+      pos.push(ids.length);
+      ids.push(...piece(w));
+    }
+    return { words, ids, schema, pos };
+  }
+  // [[etichetta, inizio, fine]]: per ogni etichetta vince l'intervallo piu' sicuro tra quelli che si toccano
+  async function predict(text, threshold = 0.5) {
+    const { words, ids, schema, pos } = inputs(text);
+    if (!words.length) return [];
+    const out = await session.run({
+      input_ids: i64(ids, [1, ids.length]), attention_mask: i64(ids.map(() => 1), [1, ids.length]),
+      text_positions: i64(pos, [pos.length]), schema_positions: i64(schema, [schema.length]),
+    });
+    const count = out.count.data;
+    let best = 0;
+    for (let i = 1; i < count.length; i++) if (count[i] > count[best]) best = i;
+    if (best === 0) return [];           // il modello dice: nessun dato in questo testo
+    const sc = out.scores.data, L = words.length, W = cfg.max_width, found = [];
+    cfg.labels.forEach((lab, f) => {
+      const cand = [];
+      for (let s = 0; s < L; s++) for (let w = 0; w < W && s + w < L; w++) {
+        const v = sc[(f * L + s) * W + w];
+        // una parola sola come persona solo se il modello e' sicuro (come clin_ner.CLINER_SINGLE)
+        if (v >= threshold && !(lab === "person" && w === 0 && v < cfg.single)) cand.push([v, words[s][1], words[s + w][2]]);
+      }
+      cand.sort((a, b) => b[0] - a[0]);
+      const kept = [];
+      for (const [, a, b] of cand) {
+        if (a < text.length && !kept.some(([x, y]) => a < y && x < b)) kept.push([a, b]);
+      }
+      for (const [a, b] of kept) found.push([lab, a, b]);
+    });
+    return found.sort((a, b) => a[1] - b[1]);
+  }
+  return { inputs, predict, kinds: cfg.kinds };
+}
+
+// per le prove (tools/prova_estensione.py): identificativi dei token e dati trovati da CLINER
+export async function clinerProbe(text) {
+  const m = await load();
+  if (!m.cliner) return null;
+  return { ids: m.cliner.inputs(text).ids, dati: (await m.cliner.predict(text)).map(([lab, a, b]) => [lab, text.slice(a, b)]) };
 }
 
 function chunks(text) {
@@ -183,6 +282,15 @@ const MEMO_MAX = 1500;
 
 // sink[i]: Map in cui finiscono le entita' del brano parts[i]
 async function run(g, parts, sink, original) {
+  if (g.cliner) {   // CLINER legge gia' in minuscolo: una sola passata; tipi come clin_ner.CLINER_KINDS
+    for (let i = 0; i < parts.length; i++) {
+      for (const [lab, a, b] of await g.cliner.predict(parts[i])) {
+        const value = parts[i].slice(a, b).trim();
+        if (value && g.cliner.kinds[lab]) sink[i].set(value + "|" + lab, [value, g.cliner.kinds[lab]]);
+      }
+    }
+    return;
+  }
   for (let i = 0; i < parts.length; i += 4) {
     const batch = parts.slice(i, i + 4);
     const res = await g.inference({ texts: batch, entities: LABELS, flatNer: true, threshold: 0.5 });
@@ -223,7 +331,7 @@ export async function entities(texts) {
   if (fresh.length) {
     const sink = fresh.map(() => new Map());
     await run(g, fresh, sink, null);
-    const norm = fresh.map(caseNormalized);
+    const norm = g.cliner ? fresh : fresh.map(caseNormalized);
     const changed = norm.map((t, i) => (t !== fresh[i] ? i : -1)).filter((i) => i >= 0);
     if (changed.length) await run(g, changed.map((i) => norm[i]), changed.map((i) => sink[i]), changed.map((i) => fresh[i]));
     if (memo.size + fresh.length > MEMO_MAX) memo.clear();

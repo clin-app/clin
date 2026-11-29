@@ -25,7 +25,7 @@ try:
 except ImportError:
     import fitz  # noqa: E402
 from PySide6.QtCore import (
-    QEasingCurve, QElapsedTimer, QEvent, QPoint, QPropertyAnimation, QSettings, QSize, Qt,
+    QEasingCurve, QElapsedTimer, QEvent, QPoint, QPropertyAnimation, QRect, QSettings, QSize, Qt,
     QThread, QTimer, QUrl, QVariantAnimation, Signal,
 )
 from PySide6.QtGui import (
@@ -35,7 +35,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame,
     QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMenu,
-    QMessageBox, QProgressBar, QPushButton, QScrollArea, QSpinBox,
+    QMessageBox, QProgressBar, QPushButton, QRubberBand, QScrollArea, QSpinBox,
     QSplitter, QStackedWidget, QTextEdit, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget,
 )
@@ -821,15 +821,35 @@ class ClickableImageLabel(QLabel):
         super().__init__()
         self.parent_preview = parent_preview
         self.setMouseTracking(True)
+        # clic su una parola, oppure trascinamento per prendere piu' parole (nome e cognome, un indirizzo)
+        self._band = QRubberBand(QRubberBand.Rectangle, self)
+        self._origin: Optional[QPoint] = None
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
-            word = self.parent_preview.get_word_at_pos(event.position().toPoint())
-            if word:
-                self.word_clicked_signal.emit(word, event.globalPosition().toPoint())
+            self._origin = event.position().toPoint()
+            self._band.setGeometry(QRect(self._origin, QSize()))
         super().mousePressEvent(event)
 
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton and self._origin is not None:
+            end = event.position().toPoint()
+            rect = QRect(self._origin, end).normalized()
+            self._band.hide()
+            self._origin = None
+            if rect.width() > 6 or rect.height() > 6:
+                text = self.parent_preview.words_in_rect(rect)
+            else:
+                text = self.parent_preview.get_word_at_pos(end)
+            if text:
+                self.word_clicked_signal.emit(text, event.globalPosition().toPoint())
+        super().mouseReleaseEvent(event)
+
     def mouseMoveEvent(self, event):
+        if self._origin is not None and event.buttons() & Qt.LeftButton:
+            self._band.setGeometry(QRect(self._origin, event.position().toPoint()).normalized())
+            self._band.show()
+            return
         det = self.parent_preview.detection_at_pos(event.position().toPoint())
         if det:
             self.setCursor(Qt.PointingHandCursor)
@@ -1375,7 +1395,7 @@ class PDFPreviewWidget(QWidget):
             return det.text
 
         page = self.current_doc.load_page(self.current_page_idx)
-        for w in page.get_text("words"):
+        for w in self._page_words(page):
             x0, y0, x1, y1, word_text = w[0], w[1], w[2], w[3], w[4]
             if (x0 - 4) <= pdf_x <= (x1 + 4) and (y0 - 4) <= pdf_y <= (y1 + 4):
                 clean = word_text.strip(" .,;:()[]{}\"'«»<>!/?*")
@@ -1383,6 +1403,38 @@ class PDFPreviewWidget(QWidget):
                     return clean
 
         return self._text_under_redaction(page, pdf_x, pdf_y)
+
+    def _page_words(self, page) -> list:
+        """Parole della pagina; per una scansione quelle lette dall'OCR, calcolate una volta per pagina."""
+        words = page.get_text("words")
+        if words:
+            return words
+        key = (id(self.current_doc), page.number)
+        cache = self.__dict__.setdefault("_ocr_words", {})
+        if key not in cache:
+            try:
+                import clin_ocr
+                cache[key] = clin_ocr.ocr_words(page) if clin_ocr.available() else []
+            except Exception:
+                cache[key] = []
+        return cache[key]
+
+    def words_in_rect(self, rect: QRect) -> Optional[str]:
+        """Le parole toccate da un rettangolo tracciato sull'anteprima, nell'ordine di lettura."""
+        if not self.has_document():
+            return None
+        off_x, off_y, pw, ph = self._pixmap_offset()
+        if pw == 0:
+            return None
+        scale = self.scale()
+        # angoli limitati alla pagina: il rettangolo puo' uscire dai bordi
+        a = (max(0, rect.left() - off_x) / scale, max(0, rect.top() - off_y) / scale)
+        b = (min(pw, rect.right() - off_x) / scale, min(ph, rect.bottom() - off_y) / scale)
+        page = self.current_doc.load_page(self.current_page_idx)
+        hit = [w for w in self._page_words(page) if w[2] >= a[0] and w[0] <= b[0] and w[3] >= a[1] and w[1] <= b[1]]
+        hit.sort(key=lambda w: (round(w[1] / 4), w[0]))
+        text = " ".join(w[4] for w in hit).strip(" .,;:()[]{}\"'«»<>!/?*")
+        return text or None
 
     def _text_under_redaction(self, page, pdf_x: float, pdf_y: float) -> Optional[str]:
         """Su un file gia' anonimizzato recupera il testo coperto da un rettangolo."""
@@ -1536,8 +1588,10 @@ class ClinMainWindow(QMainWindow):
         self.setAcceptDrops(True)
 
         self.settings_store = QSettings(ORG_NAME, APP_NAME)
-        self.input_folder: Path = Path(os.getcwd())
-        self.output_folder: Path = Path(os.getcwd()) / "PDF_Anonimizzati"
+        # mai la cartella corrente: avviata da Clin.app sarebbe la cartella nascosta del programma
+        docs = Path.home() / "Documents"
+        self.input_folder: Path = docs if docs.is_dir() else Path.home()
+        self.output_folder: Path = self.input_folder / "PDF_Anonimizzati"
         self.input_files: List[Path] = []
         self.worker: Optional[AnonymizeWorker] = None
         self._start_time = 0.0
@@ -2039,6 +2093,10 @@ class ClinMainWindow(QMainWindow):
                 self.input_files.append(p)
                 added += 1
         if added:
+            # copie accanto ai documenti, se l'utente non ha scelto un'altra cartella
+            if self.settings_store.value("paths/output") is None:
+                self.output_folder = self.input_files[0].parent / "PDF_Anonimizzati"
+                self.lbl_output_path.setText(str(self.output_folder))
             self.refresh_worktrees()
         return added
 

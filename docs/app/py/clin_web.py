@@ -6,13 +6,14 @@ Nessuna funzione esegue I/O di rete: il motore lavora solo sul testo ricevuto.
 
 import json
 import os
+import re
 from pathlib import Path
 
 # nel browser non ci sono modelli locali (GLiNER/Ollama): solo regole e contesto
 os.environ["CLIN_LLM"] = "0"
 
 from anonymize_engine import collect_names, find_matches
-from clin_ocr import ocr_suspects
+from clin_ocr import ocr_name_variants, ocr_suspects
 from clin_text import (
     _Registry, _replace, anonymize_file, anonymize_text, restore_text,
 )
@@ -32,7 +33,7 @@ def _out(res):
 def run_text(text, level, previous_json, ocr=False):
     """Testo libero (incollato, trascrizione audio, OCR)."""
     prev, names = _prev(previous_json)
-    explicit = ocr_suspects(text) if ocr else None
+    explicit = (ocr_suspects(text) + ocr_name_variants(text, list(names) + collect_names(text))) if ocr else None
     return _out(anonymize_text(text, level=int(level), previous=prev or None, names=names,
                                explicit=explicit))
 
@@ -67,7 +68,7 @@ def spans(text, level, previous_json):
     _, names = _prev(previous_json)
     names = names + collect_names(text)
     out = []
-    for m in find_matches(text, int(level), ocr_suspects(text), keep_labels=True,
+    for m in find_matches(text, int(level), ocr_suspects(text) + ocr_name_variants(text, names), keep_labels=True,
                           derived_targets=names):
         out.append([m.start, m.end, m.category])
     return json.dumps(out)
@@ -98,6 +99,8 @@ def run_bundle(items_json, level, previous_json):
         if it.get("ocr"):
             for p in pages:
                 explicit.extend(ocr_suspects(p))
+                # cognome storpiato da una firma o da un timbro: simile a un nome gia' nel documento
+                explicit.extend(ocr_name_variants(p, collect_names("\n".join(x for i2 in items for x in i2["pagine"]))))
         body = "\n\n".join(f"(pagina {i})\n{t.strip()}" if len(pages) > 1 else t.strip()
                             for i, t in enumerate(pages, 1) if t.strip())
         blocks.append(f"### {it['titolo']}\n{body}" if len(items) > 1 else body)
@@ -131,7 +134,7 @@ def _plan_texts(texts, previous, ocr_flags=None):
     plans = []
     for idx, t in enumerate(texts):
         is_ocr = bool(ocr_flags and idx < len(ocr_flags) and ocr_flags[idx])
-        explicit = ocr_suspects(t) if is_ocr else None
+        explicit = (ocr_suspects(t) + ocr_name_variants(t, names)) if is_ocr else None
         spans = []
         for s, e, cat in find_spans(t, 10, explicit, None, names):
             original = " ".join(t[s:e].split())
@@ -165,20 +168,66 @@ def redact_docx(in_path, out_path, previous_json):
     return json.dumps({"mapping": mapping}, ensure_ascii=False)
 
 
-def redact_table(in_path, out_path, book_json, previous_json="{}"):
+def redact_table(in_path, out_path, book_json, previous_json="{}", options_json="{}"):
     """CSV, TSV, Excel: stessa struttura, pseudonimi per colonna (PAZ-0001...) e segnaposto
-    ripristinabili ([PERSONA_1], [CONTATTO_1]...) nelle note e nelle colonne di recapiti."""
+    ripristinabili ([PERSONA_1], [CONTATTO_1]...) nelle note e nelle colonne di recapiti.
+
+    Opzioni (scheda Ricerca): "colonne" {foglio: {indice: auto|pseudo|all|keep}}, "giorni" di cui spostare le
+    date, "anonimo" (nessun segnaposto ripristinabile: i dati nelle note vengono coperti e basta)."""
     from tabular_engine import TableSettings, _PseudonymBook, anonymize_table
     book = json.loads(book_json or "{}")
     previous = json.loads(previous_json or "{}")
+    opts = json.loads(options_json or "{}")
     pb = _PseudonymBook(book.get("codici"), book.get("originali"))
     reg = _Registry.from_mapping(previous) if previous else _Registry([])
-    res = anonymize_table(Path(in_path), Path(out_path),
-                          TableSettings(level=10, pseudonyms=pb, keep_labels=True, registry=reg))
+    settings = TableSettings(level=10, pseudonyms=pb, keep_labels=True, registry=None if opts.get("anonimo") else reg,
+                             date_shift=opts.get("giorni"))
+    for sheet, cols in (opts.get("colonne") or {}).items():
+        for col, mode in cols.items():
+            settings.set_column_mode(sheet, int(col), mode)
+    res = anonymize_table(Path(in_path), Path(out_path), settings)
     if res.error:
         raise ValueError(res.error)
     return json.dumps({"book": {"codici": pb._maps, "originali": pb.originals},
-                       "mapping": {**reg.mapping, **pb.originals}, "names": res.detected_names[:200]}, ensure_ascii=False)
+                       "mapping": {**reg.mapping, **pb.originals}, "names": res.detected_names[:200],
+                       "conteggi": res.per_category, "celle": res.redactions, "avvisi": res.warnings}, ensure_ascii=False)
+
+
+def table_columns(path):
+    """Fogli e colonne di una tabella, con cio' che Clin farebbe da solo: per la scelta nella scheda Ricerca.
+    Solo intestazioni, nessun valore."""
+    from tabular_engine import header_category, load_table
+    out = []
+    for s in load_table(Path(path), max_rows=5).sheets:
+        cols = []
+        for i, h in enumerate(s.header()):
+            found = header_category(h, 10)
+            cols.append({"i": i, "nome": h, "auto": found[0] if found else "", "categoria": found[1] if found else ""})
+        out.append({"foglio": s.name, "colonne": cols})
+    return json.dumps(out, ensure_ascii=False)
+
+
+_QUASI = re.compile(r"(?i)(?<![^\W_])(et[aà]|age|anni|sesso|sex|gender|genere|cap|zip|comune|citt[aà]|city|provincia|"
+                    r"nascita|birth|anno|year|professione|occupation|nazionalit[aà]|nationality)(?![^\W_])")
+
+
+def table_uniqueness(path):
+    """Righe riconoscibili in una tabella gia' anonimizzata: quante hanno una combinazione unica (o condivisa da
+    meno di 5 righe) di eta', sesso, luogo, anno, professione. Solo conteggi, nessun valore."""
+    from collections import Counter
+    from tabular_engine import load_table
+    out = []
+    for s in load_table(Path(path)).sheets:
+        head, rows = s.header(), s.rows[1:]
+        cols = [i for i, h in enumerate(head) if _QUASI.search(str(h or ""))]
+        keys = [tuple(str(r[c]).strip() if c < len(r) and r[c] is not None else "" for c in cols) for r in rows]
+        keys = [k for k in keys if any(v and "█" not in v for v in k)]       # colonne coperte: non contano
+        if not cols or len(keys) < 2:
+            continue
+        n = Counter(keys)
+        out.append({"foglio": s.name, "colonne": [str(head[c]) for c in cols], "righe": len(keys),
+                    "uniche": sum(1 for k in keys if n[k] == 1), "sotto5": sum(1 for k in keys if n[k] < 5)})
+    return json.dumps(out, ensure_ascii=False)
 
 
 def safe_name(stem, mapping_json):
@@ -197,11 +246,14 @@ def set_ner(items_json):
     clin_llm.set_external([(i[0], i[1]) for i in items] if items is not None else None)
 
 
-def table_text(path):
-    """Testo delle celle di un foglio (prime righe), per cercarvi i nomi con GLiNER."""
-    from tabular_engine import load_table
-    doc = load_table(Path(path), max_rows=200)
-    return "\n".join(" ; ".join(str(c) for c in row if c is not None) for s in doc.sheets for row in s.rows)
+def table_text(path, per_nomi=False):
+    """Testo di un foglio: le prime righe (anteprima) o, per GLiNER, tutte le celle di testo una volta ciascuna."""
+    from tabular_engine import _SENTENCE, load_table
+    if not per_nomi:
+        doc = load_table(Path(path), max_rows=200)
+        return "\n".join(" ; ".join(str(c) for c in row if c is not None) for s in doc.sheets for row in s.rows)
+    cells = (str(c) for s in load_table(Path(path)).sheets for row in s.rows for c in row if c is not None)
+    return "\n".join(dict.fromkeys(c for c in cells if _SENTENCE.search(c)))
 
 
 def review(keep_json="[]", add_json="[]"):

@@ -57,6 +57,49 @@ class TestGuardia(unittest.TestCase):
         self.assertNotIn("ROSSI", text)
         self.assertNotIn("RSSMRA", text)
 
+    def test_elenchi_degli_originali_negati(self):
+        """I nomi dei file originali possono contenere quelli dei pazienti: non si elencano."""
+        (self.dir / "Rossi Mario").mkdir()
+        (self.dir / "Rossi Mario" / "referto.pdf").write_bytes(b"%PDF-1.4")
+        (self.dir / "analisi").mkdir()
+        decision = lambda tool, ti: (self.pre(tool, ti).get("hookSpecificOutput") or {}).get("permissionDecision")
+        for cmd in ("ls", "ls -la .", "find . -name '*.pdf'", "tree", "ls 'Rossi Mario'", "du -a"):
+            self.assertEqual(decision("Bash", {"command": cmd}), "deny", cmd)
+        for cmd in ("ls Clin_anonimizzati", "find Clin_anonimizzati -type f", "ls analisi"):
+            self.assertNotEqual(decision("Bash", {"command": cmd}), "deny", cmd)
+        self.assertEqual(decision("Glob", {"pattern": "**/*.pdf"}), "deny")
+        self.assertEqual(decision("LS", {"path": str(self.dir)}), "deny")
+        self.assertNotEqual(decision("Glob", {"pattern": "Clin_anonimizzati/**/*"}), "deny")
+        self.assertNotEqual(decision("Glob", {"pattern": "*.py", "path": str(self.dir / "analisi")}), "deny")
+
+    def test_copie_con_nomi_neutri(self):
+        import os
+        import clin_mcp, clin_results, clin_settings
+        unittest.mock.patch.object(clin_settings, "DATA_DIR", Path(self.home)).start()
+        unittest.mock.patch.dict(os.environ, {"CLIN_CARTELLE": str(self.dir)}).start()
+        (self.dir / "Clin_anonimizzati" / "coorte_ANONIMIZZATO.csv").unlink()   # copia finta del setUp
+        (self.dir / "Rossi Mario").mkdir()
+        (self.dir / "Rossi Mario" / "Mario_Rossi_cartella_clinica.txt").write_text(
+            "Diagnosi: polmonite. Il sig. Rossi tollera la terapia.\n", encoding="utf-8")
+        (self.dir / "ESPOSITO ANNA 12-03-1950.txt").write_text("Controllo tra 6 mesi.\n", encoding="utf-8")
+        out = clin_mcp.tool_crea_copie_anonime({"percorso": str(self.dir)})
+        names = [str(f.relative_to(self.dir / "Clin_anonimizzati")) for f in (self.dir / "Clin_anonimizzati").rglob("*")
+                 if not f.name.startswith(".")]
+        for n in names:
+            self.assertRegex(n, r"^(?:CART-\d{4}(?:/FILE-\d{4}_ANONIMIZZATO\.\w+)?|FILE-\d{4}_ANONIMIZZATO\.\w+)$")
+        self.assertNotIn("Rossi", out + " ".join(names))
+        copia = clin_mcp.copy_of(self.dir, self.dir / "Rossi Mario" / "Mario_Rossi_cartella_clinica.txt")
+        self.assertNotIn("Rossi", copia.read_text())           # il nome del file tolto anche dal testo
+        # stesso codice alla seconda volta; nei risultati il codice torna il nome vero del file
+        self.assertIn("non rielaborate", clin_mcp.tool_crea_copie_anonime({"percorso": str(self.dir)}))
+        self.assertEqual(copia, clin_mcp.copy_of(self.dir, self.dir / "Rossi Mario" / "Mario_Rossi_cartella_clinica.txt"))
+        code = copia.name.split("_")[0]
+        (self.dir / "analisi").mkdir()
+        (self.dir / "analisi" / "fonti.md").write_text(f"Fonte: {code}\n")
+        clin_results.reidentify(self.dir)
+        self.assertEqual((clin_settings.results_dir(self.dir) / "analisi" / "fonti.md").read_text(),
+                         f"Fonte: {Path('Rossi Mario') / 'Mario_Rossi_cartella_clinica.txt'}\n")
+
     def test_bash_negato_sugli_originali(self):
         for cmd in ("cat coorte.csv", "head -3 coorte.csv | sort",
                     "python3 -c \"import pandas as pd; pd.read_csv('coorte.csv')\"", "cat *.csv"):
@@ -143,7 +186,7 @@ class TestGuardia(unittest.TestCase):
         self.assertIn("spostate di 400 anni esatti", out)
         days = clin_settings.date_shift(create=False)
         self.assertGreaterEqual(days, 80000)
-        row = [c.value for c in load_workbook(self.dir / "Clin_anonimizzati" / "registro_ANONIMIZZATO.xlsx").active[2]]
+        row = [c.value for c in load_workbook(clin_mcp.copy_of(self.dir, self.dir / "registro.xlsx")).active[2]]
         self.assertEqual(row[0], "PAZ-0001")
         nascita, intervento, decesso = row[1], row[2], row[3]
         self.assertIsInstance(intervento, datetime.datetime)            # resta una data di Excel
@@ -163,6 +206,45 @@ class TestGuardia(unittest.TestCase):
         self.assertEqual(load_workbook(real / "date.xlsx").active["B1"].value, datetime.datetime(2023, 5, 14))
         self.assertIsNone(tabular_engine.shift_date("Hb 13,5", days))
         self.assertIsNone(tabular_engine.shift_date("12-05", days))
+
+    def test_ricostruzione_nomi_divisi_word_e_nome_file(self):
+        """Cognome e Nome in colonne separate tornano ognuno al suo posto, la copia Word si apre, la forma
+        del nome e' quella della tabella condivisa (dati inventati)."""
+        import os
+        from docx import Document
+        import clin_mcp, clin_results, clin_settings
+        unittest.mock.patch.object(clin_settings, "DATA_DIR", Path(self.home)).start()
+        unittest.mock.patch.dict(os.environ, {"CLIN_CARTELLE": str(self.dir)}).start()
+        (self.dir / "anagrafe.csv").write_text("Cognome,Nome,Esito\nVerdi,Luca,vivo\n", encoding="utf-8")
+        doc = Document()
+        doc.add_paragraph("Paziente: Luca Verdi, nato il 03/04/1961. Ricoverato per polmonite.")
+        doc.save(self.dir / "nota_verdi.docx")
+        clin_mcp.tool_crea_copie_anonime({"percorso": str(self.dir)})
+        copie = self.dir / "Clin_anonimizzati"
+        word = [f for f in copie.iterdir() if f.suffix == ".docx"]
+        self.assertEqual(len(word), 1)
+        self.assertNotIn("verdi", word[0].name.casefold())
+        testo = " ".join(p.text for p in Document(str(word[0])).paragraphs)   # si apre: niente parti mancanti
+        code = clin_mcp.copy_of(self.dir, self.dir / "anagrafe.csv").read_text().splitlines()[1].split(",")[0]
+        self.assertIn(code, testo)                                               # stesso codice nei due file
+        (self.dir / "analisi").mkdir()
+        (self.dir / "analisi" / "esiti.csv").write_text(f"cognome,nome,paziente\n{code},{code},{code} {code}\n")
+        clin_results.reidentify(self.dir)
+        real = clin_settings.results_dir(self.dir) / "analisi" / "esiti.csv"
+        self.assertEqual(real.read_text().splitlines(), ["cognome,nome,paziente", "Verdi,Luca,Verdi Luca"])
+
+    def test_omonimi_distinti_dal_codice_fiscale_e_nome_letto_dall_ocr(self):
+        import tabular_engine
+        book = tabular_engine._PseudonymBook()
+        a = book.person("Mario Rossi", "RSSMRA50A01H501U")
+        b = book.person("ROSSI MARIO", "RSSMRA72C15F205X")          # omonimo: codice fiscale diverso
+        self.assertNotEqual(a, b)
+        self.assertEqual(book.person("Rossi Mario", "RSSMRA72C15F205X"), b)
+        self.assertEqual(book.get("", 0, "PAZ", "Mario Rossi"), a)  # solo il nome: il primo
+        c = book.get("", 0, "PAZ", "Chiara Lo lacono")              # scansione: I letta come l
+        self.assertEqual(book.get("", 0, "PAZ", "Chiara Lo Iacono"), c)
+        self.assertEqual(book.originals[c], "Chiara Lo Iacono")      # si tiene la forma giusta
+        self.assertNotEqual(book.get("", 0, "PAZ", "Chiara Lo Bacono"), c)
 
     def test_date_a_parole_e_modalita_calendario(self):
         import datetime
@@ -224,7 +306,7 @@ class TestGuardia(unittest.TestCase):
             z.writestr("word/document.xml", f'<w:document xmlns:w="x"><w:body>{body}</w:body></w:document>')
         clin_mcp.tool_crea_copie_anonime({"percorso": str(self.dir)})
         copies = self.dir / "Clin_anonimizzati"
-        for text in (next(copies.glob("lettera*.txt")).read_text(), _docx_text(next(copies.glob("lettera*.docx")))):
+        for text in (clin_mcp.copy_of(self.dir, self.dir / "lettera.txt").read_text(), _docx_text(clin_mcp.copy_of(self.dir, self.dir / "lettera.docx"))):
             for moved in ("12/03/2358", "02/11/2423", "09/11/2423", "4 novembre 2423", "marzo 2421", "Leucociti 2400"):
                 self.assertIn(moved, text)
             self.assertIn("di 65 anni", text)   # l'eta' resta: con le date spostate si ricava comunque

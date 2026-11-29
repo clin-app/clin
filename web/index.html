@@ -28,6 +28,7 @@
     <nav class="seg" role="tablist" aria-label="Passaggi">
       <button role="tab" aria-selected="true" data-tab="anon"><span class="n">1</span> Anonimizza</button>
       <button role="tab" aria-selected="false" data-tab="restore"><span class="n">2</span> Ripristina</button>
+      <button role="tab" aria-selected="false" data-tab="study"><span class="n">3</span> Ricerca</button>
     </nav>
     <p class="privacy" id="privacy"><span class="dot" aria-hidden="true"></span><span>Elaborazione su questo dispositivo. Il browser blocca ogni connessione verso altri siti.</span></p>
   </div>
@@ -73,6 +74,11 @@
         </div>
       </div>
       <pre id="result"></pre>
+      <div id="review" hidden>
+        <p class="hint">Toccare un segnaposto per lasciare quel dato in chiaro. Selezionare una parola per coprirla.</p>
+        <div id="rv-chips" class="chips"></div>
+      </div>
+      <button id="selb" type="button" hidden></button>
       <div class="row row-main">
         <button class="btn-dark" id="copy" type="button">Copia per la chat</button>
         <button class="btn" id="share" type="button">Condividi</button>
@@ -93,6 +99,57 @@
         <li><b>Chiedere all'IA</b><span>«Copia per la chat» e incollare in Claude, ChatGPT o Gemini.</span></li>
         <li><b>Ripristinare</b><span>Incollare la risposta in «2 · Ripristina»: tornano i nomi veri.</span></li>
       </ol>
+    </div>
+  </section>
+
+  <section id="tab-study" class="tab" hidden>
+    <div class="card card-in">
+      <div class="card-head">
+        <p class="eyebrow">Dati per uno studio</p>
+        <p class="text-2">Tabelle e documenti pronti per l'analisi: lo stesso paziente riceve lo stesso codice in tutti i file. I calcoli clinici restano giusti.</p>
+      </div>
+      <fieldset class="st-mode">
+        <legend>Cosa serve</legend>
+        <label><input type="radio" name="st-mode" value="pseudo" checked><span><b>Pseudonimizzato</b> Codici al posto dei dati. Si torna ai dati veri solo con il file chiave.</span></label>
+        <label><input type="radio" name="st-mode" value="anon"><span><b>Anonimo</b> Nessuna chiave: non si può tornare indietro.</span></label>
+      </fieldset>
+      <div id="st-key" class="st-key">
+        <p class="text-2" id="st-key-info"></p>
+        <label class="st-pass">Parola d'ordine del file chiave
+          <input id="st-pass" type="password" autocomplete="off" minlength="8" placeholder="almeno 8 caratteri">
+        </label>
+        <button class="btn" id="st-key-open" type="button">Apri un file chiave…</button>
+        <input id="st-key-file" type="file" accept=".clinkey,application/json" hidden>
+      </div>
+      <label class="pick" for="st-file" id="st-drop">
+        <span class="pick-ico" aria-hidden="true"></span>
+        <span class="pick-title">Trascinare qui Excel, CSV, PDF, Word o testi</span>
+        <span class="pick-hint">oppure <u>sceglierli dal dispositivo</u> · anche più file insieme</span>
+      </label>
+      <input id="st-file" type="file" multiple accept=".xlsx,.xlsm,.csv,.tsv,application/pdf,.pdf,.docx,.txt,.md" hidden>
+      <div id="st-list"></div>
+      <button class="btn-accent" id="st-run" type="button" disabled>Prepara i file per la ricerca</button>
+      <p class="status" id="st-status" aria-live="polite"></p>
+    </div>
+    <div class="side">
+      <div class="card card-out" id="st-out" hidden>
+        <p class="eyebrow">File pronti</p>
+        <ul id="st-files" class="st-files"></ul>
+        <div id="st-warn" class="st-warn"></div>
+        <p class="text-2" id="st-out-note"></p>
+        <div class="row row-main">
+          <button class="btn-dark" id="st-save" type="button">Salva il file chiave</button>
+          <button class="btn" id="st-report" type="button">Scarica il rapporto</button>
+        </div>
+      </div>
+      <div class="card" id="st-empty">
+        <p class="eyebrow">Come funziona</p>
+        <ol class="flow">
+          <li><b>Scegliere le colonne</b><span>Per ogni colonna: automatico, codice, togli o mantieni.</span></li>
+          <li><b>Preparare i file</b><span>Stesso formato di partenza; avviso se restano righe riconoscibili.</span></li>
+          <li><b>Custodire la chiave</b><span>File cifrato, a parte dai dati. Il rapporto serve a comitato etico e DPO.</span></li>
+        </ol>
+      </div>
     </div>
   </section>
 

@@ -51,7 +51,10 @@ ha bisogno del plugin: le due installazioni insieme eseguono la guardia due volt
 Poi si apre Claude Code (terminale, IDE o scheda Code di Claude Desktop) nella
 cartella dei dati e si scrive `/clin`. Clin protegge la cartella, crea copie
 anonime di Excel, CSV, PDF, Word e file di testo in `Clin_anonimizzati/`
-(sottocartelle comprese, con la stessa struttura) e Claude lavora solo su quelle.
+(sottocartelle comprese) e Claude lavora solo su quelle. Ogni copia e ogni
+sottocartella ha un nome neutro (`FILE-0001`, `CART-0001`): il nome vero, che può
+contenere quello del paziente, non arriva mai all'agente; Clin sa in locale da
+quale originale viene ogni copia, e nei risultati `FILE-0003` torna il nome vero.
 Ripetere `/clin` dopo aver aggiunto documenti rielabora solo quelli nuovi o
 modificati. `/clin stato` (o `python3 clin.py stato`) mostra quali agenti sono
 collegati, se la cartella è protetta e quali motori sono attivi.
@@ -84,6 +87,15 @@ Che cosa copre `/clin`:
 - **Risultati**: Word, PowerPoint, Excel, CSV, Markdown, HTML, LaTeX, quaderni
   `.ipynb`, R Markdown/Quarto, SVG tornano con i dati reali nella cartella dei
   risultati. PDF e immagini prodotti dall'agente no.
+- **Analisi ricostruibili**: nelle copie i PDF portano il codice (`PAZ-0001`) al posto
+  del nome e le scansioni un livello di testo invisibile già anonimo, così lettere,
+  referti ed export si collegano; Cognome e Nome in colonne separate tornano ognuno
+  al suo posto; due omonimi restano distinti dal codice fiscale o, se manca, dalla
+  data di nascita; un nome
+  letto male dall'OCR («lacono» per «Iacono») resta lo stesso paziente.
+  `python3 tools/prova_ricostruzione.py` esegue undici scenari (CSV, Excel, PDF,
+  scansioni, Word, fino a ricoveri ripetuti con 29 febbraio ed età oltre i 90 anni e
+  a uno studio con omonimi veri) e verifica che il risultato ricondotto coincida con quello sugli originali.
 - **File senza dati di pazienti** (articoli, linee guida) nella stessa cartella:
   `python3 clin.py escludi <file o cartella>` li lascia leggibili così come sono.
   Lo può eseguire solo l'utente dal proprio terminale, come `originale`,
@@ -113,6 +125,31 @@ l'elaborazione avviene nel browser del telefono: lo stesso motore Python di Clin
 sicurezza (`Content-Security-Policy: connect-src 'self'`) che **impedisce
 qualunque connessione verso altri siti**: i dati non possono lasciare il
 telefono. Dopo il primo avvio l'app funziona anche senza rete.
+
+Il testo anonimizzato si corregge direttamente: **toccare un segnaposto** lascia
+quel dato in chiaro, **selezionare una parola** la copre ovunque compaia. Le
+scelte fatte restano elencate sotto il testo e si annullano con un tocco.
+
+**Con l'estensione, anche il modello.** L'app web da sola lavora con le regole.
+Su un computer dove è installata l'estensione Clin, la pagina chiede i nomi senza
+etichetta al modello locale dell'estensione (`extension/ponte.js`): i testi
+passano dalla pagina all'estensione, mai alla rete.
+
+**Scheda «Ricerca».** Prepara per uno studio tabelle (Excel, CSV) e documenti
+(PDF, Word, testo):
+
+- per ogni colonna si sceglie *Automatico*, *Codice*, *Togli* o *Mantieni*;
+- lo stesso paziente riceve lo stesso codice in tutti i file; le date sono
+  spostate in modo che i calcoli clinici restino giusti;
+- uscita **pseudonimizzata** (si torna ai dati veri solo con il file chiave) o
+  **anonima** (nessuna chiave, nessun segnaposto ripristinabile);
+- il **file chiave** (`.clinkey`) è cifrato con una parola d'ordine (AES-GCM,
+  PBKDF2) e resta all'utente: riaprendolo, i file successivi dello studio ricevono
+  gli stessi codici;
+- un **avviso** segnala le righe che restano riconoscibili per combinazione di età,
+  sesso, luogo, anno o professione;
+- un **rapporto** senza dati personali riassume cosa è stato fatto, per comitato
+  etico e DPO.
 
 | Contenuto | Cosa fa Clin sul telefono |
 |---|---|
@@ -201,12 +238,14 @@ Per chi usa le chat IA nel browser (per esempio sul PC del reparto), l'estension
 - l'IA riceve **i file stessi** con i dati coperti: PDF ridisegnati con riquadri che
   riportano il segnaposto (più un livello di testo invisibile già anonimizzato),
   foto senza EXIF, Word con i segnaposto, Excel e CSV con pseudonimi per colonna;
-- i nomi senza etichetta («Elira Shehu, 45enne, giunge in PS…») li trova **GLiNER**,
-  lo stesso modello del servizio locale su computer, esportato in ONNX
-  (`tools/export_gliner_onnx.py`, 581 MB: compressa solo la tabella dei vocaboli,
-  risultati identici al modello originale nel 99,6% dei casi) ed eseguito con
-  onnxruntime-web. Sul benchmark nel browser: recall 1,000, nessun termine clinico
-  coperto (1000/1000), circa 2 s per documento;
+- i dati senza etichetta («Elira Shehu, 45enne, giunge in PS…») li trova **CLINER**,
+  il modello addestrato da Clin sui documenti clinici, esportato in ONNX
+  (`tools/export_gliner2_onnx.py`, 649 MB: compressa solo la tabella dei vocaboli)
+  ed eseguito con onnxruntime-web: nomi, indirizzi, strutture sanitarie, numeri di
+  cartella, codici, telefoni ed email. `tools/prova_cliner.py` verifica in Chromium
+  che il browser dia gli stessi risultati di Python. Su documenti clinici mai visti
+  (MultiGraSCCo, italiano) Clin con CLINER trova l'88% dei dati personali, contro il
+  78% con il modello precedente;
 - nessuna richiesta di rete nel pacchetto completo: motore (Pyodide, pdf.js,
   Tesseract, GLiNER) dentro l'estensione. Il pacchetto per il Chrome Web Store
   (limite di 128 MB) scarica `model.onnx` una sola volta dalla release
@@ -233,16 +272,18 @@ python3 web/build.py && python3 extension/build.py           # completa: extensi
 python3 web/build.py && python3 extension/build.py --store   # Chrome Web Store: extension/clin-webstore.zip (< 128 MB)
 ```
 
-Il modello GLiNER ONNX si esporta una volta in `~/.clin/modelli/gliner-onnx` con
-`tools/export_gliner_onnx.py`.
+Il modello si indica con `CLIN_MODELLO_ONNX=<cartella>`: CLINER (file della release
+`modello-cliner-v1`, oppure esportato con `tools/export_gliner2_onnx.py`) o, in
+alternativa, GLiNER (`tools/export_gliner_onnx.py`). `python3 tools/prova_cliner.py`
+controlla in Chromium che il browser dia gli stessi risultati di Python.
 
 ### Pubblicazione di una nuova versione
 
 1. Aumentare `"version"` in `extension/manifest.json`.
-2. `python3 tools/pubblica.py`: compila app web (copiata in `docs/app/`), estensione
-   completa ed estensione per lo Store, e crea la release `vX.Y.Z` con
-   `clin-estensione.zip` e `clin-estensione-webstore.zip`.
-3. `git add -A && git commit && git push`: il sito si aggiorna da solo e il pulsante
+2. `python3 tools/pubblica.py`: compila l'app web e la copia in `docs/app/`.
+3. `git add -A && git commit && git push`: il sito si aggiorna da solo; il flusso
+   `.github/workflows/release.yml` compila l'estensione (completa e per lo Store, con
+   CLINER dalla release `modello-cliner-v1`) e crea la release `vX.Y.Z`. Il pulsante
    «Scarica l'estensione» punta sempre all'ultima release.
 
 ## Installazione
@@ -295,6 +336,20 @@ python3 clin.py ner stato
 GLiNER sta in un ambiente Python separato e gira come servizio locale su un
 socket Unix leggibile solo dall'utente (nessuna porta di rete): si avvia da solo
 quando serve e si chiude dopo 30 minuti di inattività.
+
+**CLINER.** `addestramento/` contiene gli strumenti con cui il modello
+GLiNER2 per i dati personali viene addestrato su corpora clinici pubblici con
+licenza libera (MEDDOCAN, SPARCLING-DE, PARHAF) e misurato su documenti mai
+visti (MultiGraSCCo, 10 lingue): `corpora.py` (conversione e divisione),
+`addestra.py`, `valuta.py` (modelli da soli e Clin intero, regole + modello).
+Il modello che ne esce si chiama CLINER; `tools/export_gliner2_onnx.py` lo esporta
+in ONNX (649 MB) per il computer e per il browser. Se la cartella
+`~/.clin/modelli/cliner` (o quella indicata da `CLIN_MODELLO_NER`) contiene
+`model.onnx`, il servizio locale usa CLINER al posto di GLiNER, e da lui prende
+anche strutture sanitarie, numeri di cartella, codici, telefoni ed email oltre a
+nomi e indirizzi. I file di CLINER sono nella release `modello-cliner-v1`:
+l'estensione completa li include, quella per il Chrome Web Store li scarica una
+sola volta con verifica dell'impronta SHA-256.
 
 In alternativa Clin usa un modello linguistico con [Ollama](https://ollama.com)
 (`ollama pull gemma4:e4b`; anche `qwen3:4b`, `gemma4:12b`, `qwen2.5:7b`), più
@@ -433,8 +488,9 @@ Codex l'hook va approvato con `/hooks`, in Antigravity va controllato in
 Customizations > Hooks. Nella chat di Claude Desktop e su claude.ai non
 esistono hook: lì valgono MCP e modalità appunti.
 
-Limiti: un nome scritto **solo nel nome del file** (es. `ROSSI_MARIO.pdf`)
-compare negli elenchi di cartella; le copie di `/clin` hanno nomi già ripuliti.
+Nomi dei file: le copie di `/clin` hanno nomi neutri (`FILE-0001`), e la guardia
+nega gli elenchi (`ls`, `find`, `tree`, Glob) delle cartelle con documenti originali,
+perché `ROSSI_MARIO.pdf` mostrerebbe il nome: l'agente elenca `Clin_anonimizzati/`.
 Gli strumenti MCP di terze parti che leggono file non passano dalla guardia.
 
 ### Altri client MCP
@@ -507,7 +563,14 @@ L'impostazione vale per l'applicazione, per `/clin` negli agenti e per il server
 
 Restano leggibili termini clinici, eponimi («manovra di Giordano», «morbo di
 Parkinson»), farmaci, posologie, durate («storia di 10 anni di diabete»),
-valori di laboratorio, codici ICD/DRG e schemi terapeutici («FOLFOX-4»).
+valori di laboratorio, codici ICD/DRG, schemi terapeutici («FOLFOX-4») e microrganismi
+(«Chlamydophila pneumoniae», «K. pneumoniae»). Sono coperti anche i nomi nel genitivo inglese
+(«Jonathan's»), chi firma in chiusura dopo i saluti e, nelle scansioni, i nomi storpiati da una firma
+a mano o da un timbro, quando somigliano a un nome già presente nel documento.
+
+**Firme e timbri.** Vengono tolti come i loghi: immagini incorporate, firme disegnate e annotazioni a
+inchiostro nei PDF, inchiostro di firme e timbri nelle scansioni e nelle foto (vicino a «Firma», «Il medico»,
+«Dott.» o a inchiostro colorato), senza toccare testo, grafici e tracciati.
 
 **Lingue.** Oltre all'italiano, Clin riconosce documenti in 40 lingue europee
 (alfabeto latino, cirillico e greco): etichette di paziente e nascita, mesi e date
@@ -610,10 +673,10 @@ durate, codici ICD, eponimi e schemi terapeutici restano leggibili.
   MCP, `anonymize_engine.process_batch_files` o l'app per telefono.
 - Senza modello locale (GLiNER o Ollama) un nome privo di etichetta e di contesto («Elira Shehu,
   45enne…») può sfuggire; per questi casi c'è la lista «Rimuovi sempre».
-- Nei fogli di calcolo il modello locale non viene usato cella per cella
-  (sarebbe troppo lento): decide quali colonne contengono nomi di persona
-  (intestazione nota oppure contenuto), e quei nomi vengono poi cercati anche
-  nelle celle di testo libero.
+- Nei fogli di calcolo il modello locale legge tutte le celle di testo (a
+  gruppi, per velocità): un nome scritto dentro una frase viene trovato anche
+  senza una colonna di nomi, e una volta trovato viene tolto da tutto il
+  foglio. Su fogli con migliaia di note servono alcune decine di secondi.
 - I codici a barre disegnati come grafica vettoriale (non come immagine) nei
   PDF non vengono riconosciuti; quelli in forma di immagine vengono rimossi.
 - I documenti reali vanno comunque controllati nell'anteprima o nelle copie
@@ -683,7 +746,8 @@ trovare le parole e i loro riquadri, non ricostruire il documento.
 | `extension/` | Estensione per Chrome ed Edge (Pyodide, pdf.js, Tesseract.js, GLiNER ONNX) |
 | `docs/` | Sito (GitHub Pages), informativa privacy, script di installazione rapida (`install.sh`) |
 | `docs/app/` | App web compilata, pubblicata su https://clin-app.github.io/clin/app/ |
-| `tools/` | Pubblicazione (`pubblica.py`), esportazione GLiNER ONNX, benchmark dell'estensione |
+| `tools/` | Pubblicazione (`pubblica.py`), esportazione GLiNER e CLINER in ONNX, benchmark e prove dell'estensione |
+| `addestramento/` | Addestramento e misura di CLINER su corpora clinici pubblici (dati e modelli in `lavoro/`, non nel repository) |
 | `ui_kit.py` | Sistema di design dell'interfaccia |
 
 ## Test

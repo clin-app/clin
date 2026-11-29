@@ -84,6 +84,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
           return r;
         });
         reply({ ok: true, files: res.files, notes: res.notes || [], found: res.found || [] });
+      } else if (msg.op === "ner") {
+        const res = await serialized(() => engine("ner", { texts: msg.texts }));
+        if (res.error) throw new Error(res.error);
+        reply({ ok: true, found: res.found, ner: res.ner });
       } else if (msg.op === "restore") {
         const res = await engine("restore", { text: msg.text, mapping: await getMap() });
         if (res.error) throw new Error(res.error);

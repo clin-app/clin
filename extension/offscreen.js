@@ -3,6 +3,7 @@
 // e restituisce il testo con i segnaposto. Nessuna connessione di rete.
 
 import { readOriented, boxBack, visualLines } from "./ocr-orient.js";
+import { detectSignatures } from "./firme.js";
 
 let py = null, fs = null, pdfjs = null, booting = null, step = "", activeTabId = null, nerMod = null;
 
@@ -31,12 +32,12 @@ async function boot() {
   await booting;
 }
 
-// GLiNER nel browser (ner.js): i nomi senza etichetta trovati dal modello passano al motore Python,
+// Modello nel browser (ner.js): i nomi senza etichetta trovati dal modello passano al motore Python,
 // che li verifica (compaiono nel testo, non sono eponimi ne' termini clinici) come sul computer
 let nerNote = "";
 async function withNer(texts) {
   try {
-    report("Analisi nomi con modello GLiNER locale…", 62);
+    report("Analisi nomi con modello locale…", 62);
     const ner = nerMod || (nerMod = await import("./ner.js"));
     const found = await ner.entities(texts.filter(Boolean));
     py.set_ner(found ? JSON.stringify(found) : "");
@@ -45,15 +46,15 @@ async function withNer(texts) {
     } else {
       const st = ner.status ? ner.status() : { state: "missing", progress: 0 };
       if (st.state === "downloading") {
-        nerNote = `Download una tantum del modello GLiNER in corso (${st.progress}%): intanto anonimizzazione attiva con le regole locali.`;
+        nerNote = `Download una tantum del modello locale in corso (${st.progress}%): intanto anonimizzazione attiva con le regole locali.`;
       } else {
-        nerNote = "Modello GLiNER non ancora pronto: nomi senza etichetta riconosciuti solo dal contesto.";
+        nerNote = "Modello locale non ancora pronto: nomi senza etichetta riconosciuti solo dal contesto.";
       }
     }
   } catch (err) {
     console.error(err);
     py.set_ner("");
-    nerNote = "GLiNER non disponibile in questo momento: nomi senza etichetta riconosciuti solo dal contesto.";
+    nerNote = "Modello locale non disponibile in questo momento: nomi senza etichetta riconosciuti solo dal contesto.";
   }
 }
 
@@ -168,7 +169,7 @@ async function anonymize(items, previous) {
   }
   let mapping = { ...previous }, text = "";
   try {
-    await withNer(bundle.flatMap((b) => b.pagine).concat(tables.map((t) => viaFS(t.data, t.ext, (p) => py.table_text(p)))));
+    await withNer(bundle.flatMap((b) => b.pagine).concat(tables.map((t) => viaFS(t.data, t.ext, (p) => py.table_text(p, true)))));
     report("Applicazione segnaposto…", 84);
     if (nerNote) notes.push(nerNote);
     if (bundle.length) {
@@ -247,6 +248,12 @@ function joinSegs(segs) {
 }
 
 // copre gli intervalli sulla tela e calcola il testo anonimizzato di ogni segmento
+function coverSignatures(canvas, rects) {
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#101411";
+  for (const [x0, y0, x1, y1] of rects || []) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+}
+
 function cover(ctx, segs, spans) {
   // posizione di un carattere (indice code-point) nel segmento: larghezze misurate
   const xAt = (sg, k) => {
@@ -438,9 +445,12 @@ async function redactPdf(data, state, slot) {
   const out = [], previews = [];
   for (let i = 0; i < pages.length; i++) {
     const p = pages[i];
+    // firme a mano e timbri: cercati una volta sulla tela pulita, prima dei riquadri neri
+    p.sigs ??= detectSignatures(p.canvas, p.segs, Object.values(state.map));
     const canvas = keep ? copyCanvas(p.canvas) : p.canvas;  // la tela pulita resta per la prossima spunta
     for (const sg of p.segs) sg.out = undefined;
     cover(canvas.getContext("2d"), p.segs, plan.spans[i]);
+    coverSignatures(canvas, p.sigs);
     const texts = p.segs.map((sg) => {
       const hpx = sg.box[3] - sg.box[1];
       return { str: sg.anon, x: sg.box[0] / SCALE, y: p.h - sg.box[3] / SCALE + hpx * 0.2 / SCALE, size: Math.max(4, hpx * 0.8 / SCALE) };
@@ -460,12 +470,14 @@ async function redactImage(data, type, state, slot) {
     slot.img = { canvas, segs, text: joinSegs(segs) };
   }
   const { segs, text } = slot.img;
+  slot.img.sigs ??= detectSignatures(slot.img.canvas, segs, Object.values(state.map));
   const canvas = copyCanvas(slot.img.canvas);
   await withNer([text]);
   const plan = JSON.parse(py.plan_pages(JSON.stringify([text]), JSON.stringify(state.map), JSON.stringify([true])));
   state.map = { ...state.map, ...plan.mapping };
   for (const sg of segs) sg.out = undefined;
   cover(canvas.getContext("2d"), segs, plan.spans[0]);
+  coverSignatures(canvas, slot.img.sigs);
   return { bytes: await jpegOf(canvas), previews: [previewDataUrl(canvas)], weak: segs.weak };
 }
 
@@ -502,7 +514,7 @@ async function redact(items, state) {
         try { previewText = viaFS(b, ext, (p) => py.extract(p)).slice(0, 12000); } catch (_) {}
       } else if (it.kind === "tabella" || it.kind === "Excel") {
         if (it.kind === "Excel") await excelReady();
-        await withNer([viaFS(data, ext, (p) => py.table_text(p))]);
+        await withNer([viaFS(data, ext, (p) => py.table_text(p, true))]);
         const { r, bytes: b } = viaFSout(data, ext, (i, o) => py.redact_table(i, o, JSON.stringify(state.book || {}), JSON.stringify(state.map)));
         const res = JSON.parse(r);
         state.book = res.book; state.map = { ...state.map, ...res.mapping }; out = b;
@@ -560,6 +572,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
         }
       }
       else if (msg.op === "release") { if (job && job.id === msg.job) job = null; reply({}); }
+      else if (msg.op === "ner") {   // app web di Clin (ponte.js): solo il modello, il resto lo fa la pagina
+        const ner = nerMod || (nerMod = await import("./ner.js"));
+        reply({ found: await ner.entities((msg.texts || []).filter(Boolean)), ner: ner.status() });
+      }
       else if (msg.op === "state") reply({ engine: Boolean(py), ner: nerMod ? nerMod.status() : { state: "loading", progress: 0 }, threads: self.crossOriginIsolated });
       else if (msg.op === "debug") reply({ step });
       else if (msg.op === "restore") { await boot(); reply({ text: py.restore(msg.text, JSON.stringify(msg.mapping || {})) }); }

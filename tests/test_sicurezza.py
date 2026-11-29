@@ -79,7 +79,9 @@ class TestTxtEDocxInLotto(unittest.TestCase):
         sub.mkdir(parents=True)
         (sub / "referto_rossi.txt").write_text(f"Paziente: ROSSI MARIO, CF {CF}\nFebbre da 3 giorni.\n", encoding="utf-8")
         first = clin_mcp.tool_crea_copie_anonime({"percorso": str(self.root)})
-        outs = list((self.root / "Clin_anonimizzati" / "reparto" / "2026").glob("*.txt"))
+        outs = [clin_mcp.copy_of(self.root, sub / "referto_rossi.txt")]
+        self.assertTrue(outs[0].is_file())
+        self.assertNotIn("reparto", str(outs[0].relative_to(self.root)))   # anche le cartelle: nomi neutri
         self.assertEqual(len(outs), 1)
         self.assertNotIn("ROSSI", outs[0].read_text(encoding="utf-8"))
         self.assertIn("1 su 1.", first)
@@ -88,7 +90,9 @@ class TestTxtEDocxInLotto(unittest.TestCase):
         self.assertIn("non rielaborate", clin_mcp.tool_crea_copie_anonime({"percorso": str(self.root)}))
         (sub / "referto_rossi.txt").write_text(f"Paziente: ROSSI MARIO, CF {CF}\nAfebbrile.\n", encoding="utf-8")
         self.assertNotIn("non rielaborate", clin_mcp.tool_crea_copie_anonime({"percorso": str(self.root)}))
-        outs = list((self.root / "Clin_anonimizzati" / "reparto" / "2026").glob("*.txt"))
+        outs = [clin_mcp.copy_of(self.root, sub / "referto_rossi.txt")]
+        self.assertTrue(outs[0].is_file())
+        self.assertNotIn("reparto", str(outs[0].relative_to(self.root)))   # anche le cartelle: nomi neutri
         self.assertEqual(len(outs), 1)  # la copia vecchia non resta accanto alla nuova
         self.assertIn("Afebbrile", outs[0].read_text(encoding="utf-8"))
 

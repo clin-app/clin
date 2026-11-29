@@ -3,6 +3,8 @@
 
 import { chiediDonazione } from "./dona.js";
 import { readOriented, boxBack, visualLines } from "./ocr-orient.js";
+import { detectSignatures } from "./firme.js";
+import { initRicerca } from "./ricerca.js";
 
 const $ = (id) => document.getElementById(id);
 const MAP_KEY = "clin.map";
@@ -67,6 +69,7 @@ async function boot() {
     window.__clinPyodide = pyodide;
     status(INSTALLED ? "Pronto. Nessun dato lascia il telefono." : "Pronto. Nessun dato lascia questo dispositivo.");
     $("run").disabled = false;
+    ricerca.ready();
     await consumeShared();
     if (pending) { pending = null; await runAll(); }
     else if (queue.length) status("Documenti pronti: premere «Anonimizza».");
@@ -84,10 +87,102 @@ function apply(resJson) {
   return res;
 }
 
+// ------------------------------------------------------------------ modello tramite l'estensione
+// L'app web non porta con se' il modello per i nomi (centinaia di MB): se sul computer c'e' l'estensione Clin
+// lo chiede a lei (extension/ponte.js). I testi passano dalla pagina all'estensione, mai alla rete.
+let askSeq = 0, hasExtension = null;
+function askExtension(op, data = {}, ms = 300000) {
+  return new Promise((resolve) => {
+    const id = ++askSeq;
+    const done = (v) => { removeEventListener("message", on); clearTimeout(timer); resolve(v); };
+    const on = (e) => {
+      if (e.source === window && e.origin === location.origin && e.data?.clin === "estensione" && e.data.id === id) done(e.data);
+    };
+    const timer = setTimeout(() => done(null), ms);
+    addEventListener("message", on);
+    postMessage({ clin: "app", id, op, ...data }, location.origin);
+  });
+}
+
+// [[valore, tipo]] trovati dal modello dell'estensione; null se l'estensione non c'e' o il modello non e' pronto
+async function modelEntities(texts) {
+  if (hasExtension === null) hasExtension = Boolean(await askExtension("ping", {}, 500));
+  if (!hasExtension) return null;
+  const r = await askExtension("ner", { texts: texts.filter((t) => typeof t === "string" && t.trim()) });
+  return r?.ok && r.found ? r.found : null;
+}
+
+// pagine di testo di un documento (PDF, Word, testo) per la scheda Ricerca
+async function readDoc(file) {
+  if (kindOf(file) === "PDF") return pdfPages(file);
+  return [await viaFS(file, (p) => py.extract(p))];
+}
+const ricerca = initRicerca({ getPy: () => py, modelEntities, readDoc });
+
+// ------------------------------------------------------------------ revisione sul testo
+// Scelte dell'utente sull'ultimo lavoro: valori da lasciare in chiaro e parole da coprire in piu'.
+let last = null;                        // { items, tables, notes }: gia' letti (OCR compreso), si rielaborano senza rileggerli
+const keep = new Set(), added = [];
+const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+function uncover(originals) {           // tocco su un segnaposto: quel dato resta in chiaro
+  for (const o of originals) {
+    keep.add(o);
+    const i = added.findIndex((a) => same(a, o));
+    if (i >= 0) added.splice(i, 1);
+  }
+  process();
+}
+
+function cover(word) {                  // parola selezionata nel testo: viene coperta ovunque compaia
+  word = (word || "").replace(/\s+/g, " ").trim();
+  if (word.length < 2) return;
+  for (const o of [...keep]) if (same(o, word)) keep.delete(o);
+  if (!added.some((a) => same(a, word))) added.push(word);
+  process();
+}
+
+function chip(label, value, title, undo) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.title = title;
+  b.append(Object.assign(document.createElement("small"), { textContent: label }), value, " ✕");
+  b.addEventListener("click", undo);
+  return b;
+}
+
+function drawResult(text, found) {
+  const byPh = new Map();
+  for (const [ph, orig] of found) (byPh.get(ph) || byPh.set(ph, []).get(ph)).push(orig);
+  const box = $("result");
+  box.replaceChildren();
+  let at = 0;
+  for (const m of text.matchAll(/\[[A-Z_]+_\d+\]/g)) {
+    box.append(text.slice(at, m.index));
+    const orig = byPh.get(m[0]);
+    const b = document.createElement(orig ? "button" : "span");
+    b.className = "ph"; b.textContent = m[0];
+    if (orig) {
+      b.type = "button";
+      b.title = `${orig.join(" · ")} — toccare per lasciarlo in chiaro`;
+      b.addEventListener("click", () => uncover(orig));
+    }
+    box.append(b);
+    at = m.index + m[0].length;
+  }
+  box.append(text.slice(at));
+  const chips = $("rv-chips");
+  chips.replaceChildren(
+    ...[...keep].map((o) => chip("in chiaro", o, "Coprirlo di nuovo", () => { keep.delete(o); process(); })),
+    ...added.map((a) => chip("coperto a mano", a, "Non coprirlo più", () => { added.splice(added.indexOf(a), 1); process(); })),
+  );
+  $("review").hidden = !last;
+  $("selb").hidden = true;
+}
+
 function show(res) {
   $("out").hidden = false;
   $("summary").textContent = res.summary;
-  $("result").textContent = res.text;
+  drawResult(res.text, res.found || []);
   $("notes").textContent = (res.notes || []).join(" ");
   $("out").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -174,8 +269,32 @@ async function runAll() {
       else items.push({ titolo: title, pagine: [await viaFS(q.file, (p) => py.extract(p))] });
     }
     if (text.trim()) items.push({ titolo: "Testo incollato", pagine: [text] });
+    status("Ricerca dei nomi…");
+    const texts = items.flatMap((i) => i.pagine);
+    for (const t of tables) texts.push(await viaFS(t.file, (p) => py.table_text(p, true)));
+    const ner = await modelEntities(texts);
+    if (!ner) notes.push(hasExtension ? "Modello dell'estensione Clin non ancora pronto: i nomi senza etichetta possono sfuggire. Riprovare tra poco."
+      : "Solo regole: un nome senza etichetta può sfuggire. Su computer, con l'estensione Clin installata, questa pagina usa anche il suo modello locale.");
+    last = { items, tables, notes, ner };
+    keep.clear(); added.length = 0;
+  } catch (err) {
+    console.error(err);
+    status("Errore durante la lettura: " + err.message, true);
+    $("run").disabled = false;
+    return;
+  }
+  await process();
+}
 
-    status("Anonimizzazione…");
+// anonimizza l'ultimo lavoro con le scelte correnti (prima volta e dopo ogni tocco o selezione)
+async function process() {
+  if (!py || !last) return;
+  const { items, tables, notes } = last;
+  $("run").disabled = true;
+  status("Anonimizzazione…");
+  py.review(JSON.stringify([...keep]), JSON.stringify(added));
+  py.set_ner(last.ner ? JSON.stringify(last.ner) : "");
+  try {
     let out = { text: "", summary: "", notes: [] };
     if (items.length) out = apply(py.run_bundle(JSON.stringify(items), level(), JSON.stringify(loadMap())));
     for (const t of tables) {  // pseudonimi per colonna, stessa tabella dei segnaposto
@@ -183,8 +302,9 @@ async function runAll() {
       out.text += (out.text ? "\n\n" : "") + `### ${t.title}\n${r.text}`;
       out.notes = (out.notes || []).concat(r.notes || []);
     }
-    const docs = items.length + tables.length;
-    out.summary = `${docs === 1 ? "1 documento" : docs + " documenti"} · ${Object.keys(loadMap()).length} dati personali sostituiti con segnaposto.`;
+    out.found = JSON.parse(py.review_found());
+    const docs = items.length + tables.length, n = new Set((out.text.match(/\[[A-Z_]+_\d+\]/g) || [])).size;
+    out.summary = `${docs === 1 ? "1 documento" : docs + " documenti"} · ${n} dati personali sostituiti con segnaposto.`;
     out.notes = notes.concat(out.notes || []);
     show(out);
     status("Fatto. Controllare il risultato prima di incollarlo nella chat.");
@@ -192,6 +312,7 @@ async function runAll() {
     console.error(err);
     status("Errore durante l'elaborazione: " + err.message, true);
   } finally {
+    py.review_end();
     $("run").disabled = false;
   }
 }
@@ -264,8 +385,10 @@ async function ocrImage(file) {
   words.forEach((w, i) => {
     if (spans.some(([s, e]) => w.start < e && w.end > s)) redacted.add(i);
   });
+  // firme a mano e timbri: cercati sulla foto pulita, coperti come i nomi
+  const sigs = detectSignatures(canvas, words.map((w) => ({ str: text.slice(w.start, w.end), box: [w.bbox.x0, w.bbox.y0, w.bbox.x1, w.bbox.y1] })));
   image?.bitmap?.close?.();
-  image = { bitmap, words, redacted, scale };
+  image = { bitmap, words, redacted, scale, sigs };
   drawImage();
   $("image-wrap").hidden = false;  // l'immagine oscurata si puo' anche condividere com'e'
   image.weak = mean < 0.6;
@@ -282,6 +405,7 @@ function drawImage() {
     const b = image.words[i].bbox;
     ctx.fillRect(b.x0 - pad, b.y0 - pad, b.x1 - b.x0 + 2 * pad, b.y1 - b.y0 + 2 * pad);
   }
+  for (const [x0, y0, x1, y1] of image.sigs || []) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
 }
 
 function toggleWord(ev) {
@@ -337,12 +461,13 @@ document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("clic
   document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-selected", x === b));
   $("tab-anon").hidden = b.dataset.tab !== "anon";
   $("tab-restore").hidden = b.dataset.tab !== "restore";
+  $("tab-study").hidden = b.dataset.tab !== "study";
   refreshMapInfo();
 }));
 
 $("file").addEventListener("change", (e) => { addFiles([...e.target.files]); e.target.value = ""; });
 $("run").addEventListener("click", runAll);
-$("clear").addEventListener("click", () => { queue.length = 0; renderQueue(); $("input").value = ""; $("out").hidden = true; status("Pronto."); });
+$("clear").addEventListener("click", () => { queue.length = 0; renderQueue(); $("input").value = ""; $("out").hidden = true; last = null; status("Pronto."); });
 // trascinamento su tutta la pagina (computer)
 ["dragenter", "dragover"].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); document.body.classList.add("dragging"); }));
 ["dragleave", "drop"].forEach((t) => document.addEventListener(t, (e) => {
@@ -359,6 +484,20 @@ $("copy").addEventListener("click", () => copy(forChat(), "Copiato: incollarlo n
 $("share").addEventListener("click", async () => {
   if (!(await share({ text: forChat() }))) copy(forChat(), "Testo copiato.");
 });
+// testo in chiaro selezionato nel risultato -> pulsante «Copri» accanto alla selezione
+function offerCover() {
+  const sel = getSelection(), word = String(sel || "").replace(/\s+/g, " ").trim(), btn = $("selb");
+  const inside = sel.rangeCount && $("result").contains(sel.getRangeAt(0).commonAncestorContainer);
+  if (!last || !inside || word.length < 2 || word.length > 80 || /\[[A-Z_]+_\d+\]/.test(word)) { btn.hidden = true; return; }
+  const rect = sel.getRangeAt(0).getBoundingClientRect();
+  btn.textContent = `Copri «${word.length > 28 ? word.slice(0, 27) + "…" : word}»`;
+  btn.dataset.word = word;
+  btn.style.left = Math.max(8, Math.min(innerWidth - 260, rect.left)) + "px";
+  btn.style.top = Math.min(innerHeight - 56, rect.bottom + 8) + "px";
+  btn.hidden = false;
+}
+["mouseup", "touchend", "keyup"].forEach((t) => $("result").addEventListener(t, () => setTimeout(offerCover)));
+$("selb").addEventListener("click", (e) => { getSelection().removeAllRanges(); cover(e.currentTarget.dataset.word); });
 $("canvas").addEventListener("click", toggleWord);
 $("share-img").addEventListener("click", async () => {
   const file = new File([await imageBlob()], "clin-anonimizzata.jpg", { type: "image/jpeg" });

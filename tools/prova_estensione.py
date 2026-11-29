@@ -55,6 +55,20 @@ for i, (k, v) in enumerate([("Cognome", "ROSSI"), ("Nome", "MARIO"), ("nato il",
     cp.insert_text((20, 35 + i * 38), k, fontsize=13, fontname="tiro"); cp.insert_text((150, 35 + i * 38), v, fontsize=15, fontname="cour")
 pix = cp.get_pixmap(dpi=200); rot = fitz.open(); rp = rot.new_page(width=pix.height, height=pix.width)
 rp.insert_image(rp.rect, pixmap=pix, rotate=90); rp.get_pixmap(dpi=72).save(str(SP / "site" / "carta.png"))
+# scansione (inventata) con una firma nera a mano vicino a «Il Medico» e un tracciato ECG che deve restare
+import math, random
+random.seed(7)
+sd = fitz.open(); sp = sd.new_page(width=595, height=842)
+sp.insert_text((60, 80), "Diagnosi: polmonite lobare destra. Terapia: amoxicillina.", fontsize=11)
+for i in range(199):
+    sp.draw_line((60 + i * 2.2, 300 + (math.sin(i / 3) * 6 if i % 25 else -25)), (60 + (i + 1) * 2.2, 300 + (math.sin((i + 1) / 3) * 6 if (i + 1) % 25 else -25)), width=0.8)
+sp.insert_text((360, 560), "Il Medico", fontsize=11)
+sh = sp.new_shape(); px, py = 350, 600
+for i in range(28):
+    nx, ny = 350 + 150 * i / 27 + random.uniform(-4, 4), 600 + random.uniform(-14, 10)
+    sh.draw_bezier((px, py), (px + 6, py - 12), (nx - 6, ny + 12), (nx, ny)); px, py = nx, ny
+sh.finish(color=(0.05, 0.05, 0.1), width=1.6, closePath=False); sh.commit()
+sp.get_pixmap(dpi=150).save(str(SP / "site" / "firmata.png"))
 EXT = str(SP / "ext")
 PAGE = "index.html"
 h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(SP / "site"))
@@ -160,6 +174,24 @@ async def main():
             assert v in found, (v, found)
         print("G carta d'identita' ruotata: dati trovati in %.1fs" % (time.time() - t))
         await page.locator(".go").click()
+        # H: firma a mano su una scansione: coperta nel file che arriva al sito, il tracciato ECG resta
+        await page.wait_for_function("document.querySelector('#f').files.length === 1", timeout=30000)
+        await page.evaluate("document.querySelector('#f').value = ''")
+        await page.set_input_files("#f", str(SP / "site" / "firmata.png"))
+        await page.locator(".dlg-b").wait_for(state="visible", timeout=180000)
+        await page.wait_for_function("!document.querySelector('clin-panel').shadowRoot.querySelector('.dlg').classList.contains('updating')", timeout=180000)
+        await page.locator(".go").click()
+        await page.wait_for_function("document.querySelector('#f').files.length === 1", timeout=30000)
+        dark = await page.evaluate("""async () => {
+          const bmp = await createImageBitmap(document.querySelector('#f').files[0]);
+          const c = new OffscreenCanvas(bmp.width, bmp.height), x = c.getContext('2d'); x.drawImage(bmp, 0, 0);
+          const f = (x0, y0, x1, y1) => { const sx = c.width / 595, sy = c.height / 842;
+            const d = x.getImageData(x0 * sx, y0 * sy, (x1 - x0) * sx, (y1 - y0) * sy).data; let k = 0;
+            for (let i = 0; i < d.length; i += 4) k += (d[i] + d[i + 1] + d[i + 2]) / 3 < 100; return k / (d.length / 4); };
+          return { firma: f(355, 590, 495, 605), ecg: f(60, 270, 500, 315) };
+        }""")
+        assert dark["firma"] > 0.9 and dark["ecg"] < 0.3, dark
+        print("H firma a mano coperta, tracciato intatto:", {k: round(v, 2) for k, v in dark.items()})
         errs = [l for l in logs if "Clin" in l or "rror" in l]
         print("console:", errs[:8])
         print("screenshot in", SP)

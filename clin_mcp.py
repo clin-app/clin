@@ -184,12 +184,22 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
     # Indice delle copie gia' fatte: un documento non modificato non viene rielaborato. La chiave e'
     # l'impronta del percorso (mai il nome, che puo' contenere quello del paziente); l'indice decade
     # se cambiano le impostazioni di anonimizzazione.
-    settings_fp = hashlib.sha256(json.dumps(clin_settings.load(), sort_keys=True, default=str).encode()).hexdigest()[:16]
+    # «nomi»: le copie fatte prima dei nomi neutri (con il nome originale del file) vengono rifatte
+    settings_fp = hashlib.sha256(json.dumps({**clin_settings.load(), "nomi": "neutri"}, sort_keys=True,
+                                            default=str).encode()).hexdigest()[:16]
     index_path = out_dir / INDEX_NAME
     try:
-        index = json.loads(index_path.read_text(encoding="utf-8"))
-        index = index["file"] if index.get("impostazioni") == settings_fp else {}
-    except (OSError, ValueError, KeyError, AttributeError):
+        saved = json.loads(index_path.read_text(encoding="utf-8"))
+        index = saved["file"] if saved.get("impostazioni") == settings_fp else {}
+        if not index:   # impostazioni cambiate: via le copie vecchie, che possono avere altri nomi
+            for e in saved.get("file", {}).values():
+                old_copy = out_dir / e[2]
+                if old_copy.resolve().is_relative_to(out_dir.resolve()) and old_copy.is_file():
+                    old_copy.unlink()
+            for d in sorted((d for d in out_dir.rglob("*") if d.is_dir()), key=lambda d: -len(d.parts)):
+                if not any(d.iterdir()):
+                    d.rmdir()
+    except (OSError, ValueError, KeyError, AttributeError, TypeError, IndexError):
         index = {}
 
     def key(f: Path) -> str:
@@ -221,6 +231,16 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
     import anonymize_engine
     anonymize_engine.DATE_SHIFT = shift   # anche in PDF, Word, PowerPoint e testi le date restano date
     batch, reused = BatchResult(), 0
+
+    # Nomi neutri per tutte le copie: «Rossi Mario/cartella_clinica.pdf» diventa «CART-0001/FILE-0001».
+    # Nessun riconoscimento: ogni file e ogni cartella ha il suo codice, stabile tra le sessioni, e la
+    # tabella locale sa da quale originale viene (nei risultati FILE-0001 torna il nome vero).
+    def name_for(f: Path) -> str:
+        return book.get("", 0, "FILE", str(f.relative_to(base)))
+
+    def out_folder(folder: Path) -> Path:
+        rel = folder.relative_to(base).parts
+        return out_dir.joinpath(*[book.get("", 0, "CART", str(Path(*rel[:i + 1]))) for i in range(len(rel))])
     for folder, files in groups.items():
         todo = []
         for f in files:
@@ -234,9 +254,18 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
         if not todo:
             continue
         done = BatchResult()
-        process_batch_files(todo, out_dir / folder.relative_to(base), sensitivity_level=level, batch_result=done,
-                            table_settings=TableSettings(level=level, pseudonyms=book, keep_labels=True,
-                                                         registry=registry, date_shift=shift))
+        # i fogli prima dei documenti: un paziente del registro citato in una lettera senza etichetta ha gia' il
+        # suo PAZ; nei PDF ogni dato coperto porta il codice (etichette come «Paziente:» lasciate visibili)
+        from tabular_engine import is_table_file
+        todo.sort(key=lambda f: not is_table_file(f))
+        anonymize_engine.LABEL_REGISTRY = registry
+        try:
+            process_batch_files(todo, out_folder(folder), sensitivity_level=level, batch_result=done,
+                                keep_labels=True, name_for=name_for,
+                                table_settings=TableSettings(level=level, pseudonyms=book, keep_labels=True,
+                                                             registry=registry, date_shift=shift))
+        finally:
+            anonymize_engine.LABEL_REGISTRY = None
         for r in done.results:
             if r.ok and r.output_path:
                 index[key(r.input_path)] = sig(r.input_path) + [str(Path(r.output_path).relative_to(out_dir))]
@@ -264,7 +293,8 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
                 batch.results.append(FileResult(input_path=f, error=f"{type(exc).__name__}: {exc}"))
                 continue
             done = BatchResult()
-            process_batch_files([csv_path], out_dir / f.parent.relative_to(base), sensitivity_level=level,
+            process_batch_files([csv_path], out_folder(f.parent), sensitivity_level=level,
+                                name_for=lambda _c, f=f: name_for(f),
                                 batch_result=done,
                                 table_settings=TableSettings(level=level, pseudonyms=book, keep_labels=True,
                                                              registry=registry, date_shift=shift))
@@ -315,6 +345,18 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
         if len(copies) > 60:
             lines.append(f"  … e altri {len(copies) - 60}")
     return "\n".join(lines)
+
+
+def copy_of(base: Path, original: Path) -> Optional[Path]:
+    """Copia anonima (FILE-0001…) di un documento originale della cartella `base`, dall'indice delle copie."""
+    import hashlib
+    out_dir = Path(base) / "Clin_anonimizzati"
+    try:
+        index = json.loads((out_dir / INDEX_NAME).read_text(encoding="utf-8"))["file"]
+    except (OSError, ValueError, KeyError):
+        return None
+    e = index.get(hashlib.sha256(str(Path(original).relative_to(base)).encode()).hexdigest()[:20])
+    return out_dir / e[2] if e else None
 
 
 HANDLERS = {

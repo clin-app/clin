@@ -227,6 +227,37 @@ class TestTabelle(unittest.TestCase):
         self.assertIn("Polmonite", out)
         self.assertIn("febbre da 3 giorni", out)
 
+    def test_nomi_dentro_le_frasi(self):
+        # nessuna colonna di nomi: i nomi nelle note li trova il modello locale, chiamato a gruppi di celle
+        from unittest import mock
+        import clin_llm
+        import clin_ner
+        d = Path(tempfile.mkdtemp())
+        with open(d / "t.csv", "w", newline="") as fh:
+            csv.writer(fh).writerows([
+                ["Reparto", "Nota"],
+                ["Medicina", "Contattata la moglie di Antonio Russo per la dimissione di domani."],
+                ["Geriatria", "Franca Romano cade in bagno, avvisata l'infermiera Giulia Conti. Glicemia 180."],
+                ["Chirurgia", "Visto Elio Marino"],
+            ])
+        chiamate = []
+
+        def finto(text):
+            chiamate.append(text)
+            return [(n, "PERSONA") for n in ("Antonio Russo", "Franca Romano", "Giulia Conti", "Elio Marino")
+                    if n in text]
+        clin_llm._cache.clear()
+        with mock.patch.object(clin_llm, "engine", return_value="gliner"), \
+                mock.patch.object(clin_ner, "entities", side_effect=finto):
+            anonymize_table(d / "t.csv", d / "o.csv", TableSettings())
+        clin_llm._cache.clear()
+        out = (d / "o.csv").read_text(encoding="utf-8-sig")
+        for leak in ("Russo", "Antonio", "Romano", "Conti", "Marino"):
+            self.assertNotIn(leak, out)
+        self.assertIn("Glicemia 180", out)
+        self.assertIn("cade in bagno", out)
+        self.assertTrue(all("\n" in c for c in chiamate), chiamate)   # a gruppi, mai una chiamata per cella
+
     def test_excel_commenti_e_intestazioni(self):
         from openpyxl import Workbook, load_workbook
         from openpyxl.comments import Comment
