@@ -1,7 +1,7 @@
 ---
 name: clin
 description: Anonimizza documenti sanitari e dati di ricerca in locale con Clin prima di leggerli. Usare SEMPRE quando l'utente invoca /clin o chiede di leggere, riassumere, analizzare o confrontare referti, cartelle cliniche, lettere di dimissione, esami, consulenze, Excel o CSV di pazienti (PDF, Word, Excel, CSV, TXT, foto) presenti sul computer.
-argument-hint: "[cartella o file | off | ripristina | stato]"
+argument-hint: "[cartella o file | off | ripristina | stato | modello]"
 ---
 
 # Clin - Clinical Data Anonymizer for AI
@@ -26,6 +26,7 @@ Percorso: quello indicato dall'utente, altrimenti la cartella di lavoro corrente
 | `/clin off` | `disattiva "<cartella>"` | riferire l'esito e fermarsi |
 | `/clin ripristina` | `risultati "<cartella>"` | riferire solo numero di file e cartella, e fermarsi |
 | `/clin stato` | `stato "<cartella>"` | riferire l'esito e fermarsi |
+| `/clin modello` | `ner installa` | scarica CLINER (circa 800 MB, una volta sola); riferire l'esito e fermarsi |
 
 ### Flusso di lavoro
 

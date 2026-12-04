@@ -4,12 +4,16 @@ Clin anonimizza in locale documenti sanitari e dati di ricerca prima che l'agent
 legga. Questo plugin porta in Claude Code la Skill `/clin`, la guardia sugli
 originali e il server MCP di Clin, in un'installazione sola.
 
+Clin non è nel catalogo ufficiale di Anthropic: si aggiunge il suo catalogo (il repository
+`clin-app/clin`) e da lì si installa. In una sessione di Claude Code, uno alla volta:
+
 ```text
-/plugin install clin --marketplace clin-app/clin
+/plugin marketplace add clin-app/clin
+/plugin install clin@clin
 ```
 
-Con Claude Code precedente alla 2.1.275: `/plugin marketplace add clin-app/clin`,
-poi `/plugin install clin@clin`.
+Poi, facoltativo e consigliato, `/clin modello` scarica CLINER, il modello di Clin per i
+dati senza etichetta (circa 800 MB, una volta sola, impronta SHA-256 verificata).
 
 ## Come si usa
 

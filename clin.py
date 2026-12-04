@@ -242,8 +242,8 @@ def cmd_impostazioni(a) -> int:
 def cmd_ner(a) -> int:
     import clin_ner
     if a.azione == "installa":
-        notify("Installazione di GLiNER in corso (circa 2,4 GB, una volta sola)…")
-        notify(clin_ner.install())
+        notify("Installazione di CLINER, il modello di Clin per i dati senza etichetta (circa 800 MB, una volta sola)…")
+        notify(clin_ner.install(notify=notify))
     else:
         import clin_llm
         notify(f"Motore attivo: {clin_llm.status()}")
@@ -647,7 +647,7 @@ def main(argv=None) -> int:
     p.add_argument("chiave", nargs="?")
     p.add_argument("valore", nargs="?")
     p.set_defaults(fn=cmd_impostazioni)
-    p = sub.add_parser("ner", help="riconoscimento rapido dei nomi con GLiNER (installa | stato)")
+    p = sub.add_parser("ner", help="modello locale CLINER per i dati senza etichetta (installa | stato)")
     p.add_argument("azione", choices=["installa", "stato"])
     p.set_defaults(fn=cmd_ner)
     p = sub.add_parser("originale", help="valore originale di uno pseudonimo dei fogli (es. PAZ-0147), in locale")
