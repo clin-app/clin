@@ -31,7 +31,7 @@ La tabella che collega i segnaposto ai dati originali resta in locale.
 ```bash
 git clone https://github.com/clin-app/clin.git && cd clin
 python3 -m pip install -r requirements.txt
-python3 clin.py ner installa  # facoltativo, consigliato: nomi senza etichetta (GLiNER)
+python3 clin.py ner installa  # facoltativo, consigliato: modello CLINER per i dati senza etichetta (~800 MB)
 python3 clin.py installa      # una volta: collega Clin a Claude Code
 ```
 
@@ -39,7 +39,8 @@ In Claude Code c'è anche il **plugin**, senza terminale: Skill `/clin`, guardia
 sugli originali e server MCP in un'installazione sola.
 
 ```text
-/plugin install clin --marketplace clin-app/clin
+/plugin marketplace add clin-app/clin
+/plugin install clin@clin
 ```
 
 Con Claude Code precedente alla 2.1.275: `/plugin marketplace add clin-app/clin`,
@@ -227,7 +228,7 @@ Per chi usa le chat IA nel browser (per esempio sul PC del reparto), l'estension
 - il documento viene letto una volta sola per revisione (pagine, OCR e risultati del
   modello restano in memoria): ogni correzione ricalcola solo la copertura, in una
   frazione di secondo. Le pagine scansionate si leggono in parallelo (fino a 3 worker
-  OCR) e GLiNER usa più thread (il documento del motore è cross-origin isolated);
+  OCR) e il modello usa più thread (il documento del motore è cross-origin isolated);
 - il pulsante **Clin** in basso a destra apre il pannello: scelta di un file, l'ultima
   risposta dell'IA (o il testo selezionato) con i dati reali e «Copia», l'elenco di ciò
   che è stato inviato da quella scheda. L'interfaccia segue il tema chiaro o scuro
@@ -247,9 +248,9 @@ Per chi usa le chat IA nel browser (per esempio sul PC del reparto), l'estension
   (MultiGraSCCo, italiano) Clin con CLINER trova il 90% dei dati personali, contro il
   78% con il modello precedente;
 - nessuna richiesta di rete nel pacchetto completo: motore (Pyodide, pdf.js,
-  Tesseract, GLiNER) dentro l'estensione. Il pacchetto per il Chrome Web Store
+  Tesseract, CLINER) dentro l'estensione. Il pacchetto per il Chrome Web Store
   (limite di 128 MB) scarica `model.onnx` una sola volta dalla release
-  `modello-gliner-v1`, ne verifica lo SHA-256 e lo conserva nella cache del browser.
+  `modello-cliner-v1`, ne verifica lo SHA-256 e lo conserva nella cache del browser.
 
 Siti: chatgpt.com, claude.ai, gemini.google.com, copilot.microsoft.com, chat.mistral.ai.
 
@@ -323,19 +324,22 @@ python3 build_app.py
 L'app usa l'interprete Python installato e i file di questa cartella: se la
 cartella viene spostata, il comando va rieseguito.
 
-**Riconoscimento contestuale (consigliato).** Per trovare anche i nomi senza
-etichetta, Clin usa un modello eseguito in locale. Il motore predefinito è
-[GLiNER](https://github.com/urchade/GLiNER) (`urchade/gliner_multi_pii-v1`,
-multilingue, specializzato in dati personali):
+**Riconoscimento contestuale (consigliato).** Per trovare anche i dati senza
+etichetta, Clin usa CLINER, il suo modello per i documenti clinici, eseguito in
+locale:
 
 ```bash
-python3 clin.py ner installa   # crea ~/.clin/ner (circa 2,4 GB con PyTorch e il modello)
+python3 clin.py ner installa   # ~/.clin/ner (onnxruntime) e ~/.clin/modelli/cliner (circa 800 MB)
 python3 clin.py ner stato
 ```
 
-GLiNER sta in un ambiente Python separato e gira come servizio locale su un
-socket Unix leggibile solo dall'utente (nessuna porta di rete): si avvia da solo
-quando serve e si chiude dopo 30 minuti di inattività.
+I file del modello arrivano dalla release `modello-cliner-v1` e si usano solo se
+l'impronta SHA-256 coincide. Il modello gira in un ambiente Python separato, come
+servizio locale su un socket Unix leggibile solo dall'utente (nessuna porta di rete):
+si avvia da solo quando serve e si chiude dopo 30 minuti di inattività. Le
+installazioni precedenti alla 2.4 avevano GLiNER (`urchade/gliner_multi_pii-v1`,
+con PyTorch): il servizio lo usa finché CLINER non è installato, e `ner installa`
+le aggiorna.
 
 **CLINER.** `addestramento/` contiene gli strumenti con cui il modello
 GLiNER2 per i dati personali viene addestrato su corpora clinici pubblici con
@@ -345,17 +349,16 @@ visti (MultiGraSCCo, 10 lingue): `corpora.py` (conversione e divisione),
 Il modello che ne esce si chiama CLINER; `tools/export_gliner2_onnx.py` lo esporta
 in ONNX (649 MB) per il computer e per il browser. Se la cartella
 `~/.clin/modelli/cliner` (o quella indicata da `CLIN_MODELLO_NER`) contiene
-`model.onnx`, il servizio locale usa CLINER al posto di GLiNER, e da lui prende
-anche strutture sanitarie, numeri di cartella, codici, telefoni ed email oltre a
-nomi e indirizzi. I file di CLINER sono nella release `modello-cliner-v1`:
+`model.onnx`, il servizio locale usa CLINER, e da lui prende strutture sanitarie,
+numeri di cartella, codici, telefoni ed email oltre a nomi e indirizzi. I file di CLINER sono nella release `modello-cliner-v1`:
 l'estensione completa li include, quella per il Chrome Web Store li scarica una
 sola volta con verifica dell'impronta SHA-256.
 
 In alternativa Clin usa un modello linguistico con [Ollama](https://ollama.com)
 (`ollama pull gemma4:e4b`; anche `qwen3:4b`, `gemma4:12b`, `qwen2.5:7b`), più
 lento. Il server deve essere locale (`127.0.0.1`): un indirizzo remoto viene
-rifiutato. L'impostazione `motore` sceglie tra `auto` (GLiNER se installato,
-altrimenti Ollama), `gliner` e `ollama`. Senza nessuno dei due Clin funziona
+rifiutato. L'impostazione `motore` sceglie tra `auto` (CLINER se installato,
+altrimenti Ollama), `gliner` (il modello locale) e `ollama`. Senza nessuno dei due Clin funziona
 con le sole regole. Variabili: `CLIN_LLM=0` per disattivare il riconoscimento
 contestuale, `CLIN_LLM_MODEL` per scegliere il modello Ollama.
 
@@ -463,7 +466,7 @@ python3 clin.py impostazioni ripristino_automatico no
 | `blocca_messaggi` | si | Messaggi con dati personali fermati prima dell'invio |
 | `ripulisci_output` | si | Output dei comandi ripulito (Claude Code) |
 | `modello_locale` | si | Modello locale per i nomi senza etichetta |
-| `motore` | `auto` | `auto` (GLiNER se installato, altrimenti Ollama), `gliner` o `ollama` |
+| `motore` | `auto` | `auto` (CLINER se installato, altrimenti Ollama), `gliner` (il modello locale) o `ollama` |
 | `categorie_escluse` | nessuna | Categorie lasciate in chiaro (controllo manuale), es. `"Date, Struttura sanitaria"`; elenco con `clin.py impostazioni categorie` |
 | `colonne_dal_contenuto` | si | Colonne di nominativi riconosciute dal contenuto, non solo dall'intestazione |
 | `ocr` | si | OCR di scansioni e immagini |
@@ -578,11 +581,11 @@ per esteso in tutti i formati nazionali (anche con l'anno davanti), titoli dei
 medici, identificativi nazionali (NHS number, numéro de sécurité sociale,
 Versichertennummer, DNI/NIE, número de utente, BSN, PESEL, CNP…), codici clinici
 e di cartella, telefoni, indirizzi e strutture sanitarie. I nomi senza etichetta
-(anche scritti tutti in minuscolo o tutti in maiuscolo) li trova GLiNER,
-multilingue; le parole di parentela straniere servono solo a classificare un
+(anche scritti tutti in minuscolo o tutti in maiuscolo) li trova il modello locale
+CLINER, multilingue; le parole di parentela straniere servono solo a classificare un
 familiare già trovato, così in tedesco i sostantivi comuni non generano falsi
-positivi. Benchmark multilingue (`tests/benchmark/run_multi.py`, 160 referti):
-con GLiNER 2080/2080 dati rimossi e 480/480 termini clinici intatti (1600/2080
+positivi. Benchmark multilingue (`tests/benchmark/run_multi.py`, 160 referti), misurato con il
+modello precedente GLiNER: 2080/2080 dati rimossi e 480/480 termini clinici intatti (1600/2080
 con le sole regole, zero falsi positivi); Pan-European PII Benchmark (2000
 referti in 40 lingue): 99,7% con GLiNER, 90% con le sole regole.
 
@@ -671,7 +674,7 @@ durate, codici ICD, eponimi e schemi terapeutici restano leggibili.
   vista, e Clin lo ricorda con un avviso. Per ora l'applicazione desktop non
   apre direttamente le immagini: si usano il comando, il server
   MCP, `anonymize_engine.process_batch_files` o l'app per telefono.
-- Senza modello locale (GLiNER o Ollama) un nome privo di etichetta e di contesto («Elira Shehu,
+- Senza modello locale (CLINER o Ollama) un nome privo di etichetta e di contesto («Elira Shehu,
   45enne…») può sfuggire; per questi casi c'è la lista «Rimuovi sempre».
 - Nei fogli di calcolo il modello locale legge tutte le celle di testo (a
   gruppi, per velocità): un nome scritto dentro una frase viene trovato anche
@@ -704,7 +707,7 @@ differenze principali:
 | Collegamento diretto alle IA (MCP, skill Claude Code, appunti) | Sì | No (copia e incolla manuale) |
 | DOCX, XLSX, CSV con pseudonimi per colonna | Sì | No |
 | Testo nascosto e fuori pagina nei PDF | Rimosso | Non gestito |
-| Nomi senza etichetta nel testo libero | Sì (GLiNER o Ollama in locale, facoltativo) | Sì (mmBERT) |
+| Nomi senza etichetta nel testo libero | Sì (CLINER o Ollama in locale, facoltativo) | Sì (mmBERT) |
 | OCR di pagine scansionate e immagini | Sì: Tesseract integrato in PyMuPDF nella versione desktop (facoltativo, ~2,6 MB), Tesseract.js sul telefono | Sì, PaddleOCR su ONNX Runtime con analisi del layout e delle tabelle |
 | Funzionamento sul telefono, offline | Sì (app web) | No |
 | Dimensione | Pochi MB | Circa 1,2 GB |
@@ -731,8 +734,8 @@ trovare le parole e i loro riquadri, non ricostruire il documento.
 | `clin_settings.py` | Impostazioni per l'uso con gli agenti |
 | `clin_gui.py` | Applicazione grafica (PySide6) |
 | `anonymize_engine.py` | Motore di riconoscimento e redazione PDF |
-| `clin_llm.py` | Riconoscimento contestuale con modello locale (GLiNER o Ollama), solo localhost |
-| `clin_ner.py` | Servizio GLiNER locale (socket Unix, ambiente separato in `~/.clin/ner`) |
+| `clin_llm.py` | Riconoscimento contestuale con modello locale (CLINER o Ollama), solo localhost |
+| `clin_ner.py` | Servizio del modello CLINER (socket Unix, ambiente separato in `~/.clin/ner`) |
 | `tabular_engine.py` | Motore per CSV, TSV ed Excel |
 | `clin_text.py` | Testo con segnaposto per le IA (PDF, DOCX, XLSX, CSV, TXT) |
 | `clin_mcp.py` | Server MCP senza dipendenze esterne |
@@ -743,8 +746,8 @@ trovare le parole e i loro riquadri, non ricostruire il documento.
 | `integrations/claude-code/` | Skill `/clin` (usata anche per Codex e Antigravity) |
 | `build_app.py` | Creazione di Clin.app per macOS |
 | `web/` | App web per browser e telefono (Pyodide, Tesseract.js, pdf.js) e script di build |
-| `extension/` | Estensione per Chrome ed Edge (Pyodide, pdf.js, Tesseract.js, GLiNER ONNX) |
-| `docs/` | Sito (GitHub Pages), informativa privacy, script di installazione rapida (`install.sh`) |
+| `extension/` | Estensione per Chrome ed Edge (Pyodide, pdf.js, Tesseract.js, CLINER ONNX) |
+| `docs/` | Sito (GitHub Pages), informativa privacy, script di installazione rapida (`install.sh`, `install.ps1`) |
 | `docs/app/` | App web compilata, pubblicata su https://clin-app.github.io/clin/app/ |
 | `tools/` | Pubblicazione (`pubblica.py`), esportazione GLiNER e CLINER in ONNX, benchmark e prove dell'estensione |
 | `addestramento/` | Addestramento e misura di CLINER su corpora clinici pubblici (dati e modelli in `lavoro/`, non nel repository) |

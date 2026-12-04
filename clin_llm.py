@@ -166,7 +166,9 @@ def engine() -> str:
 def status() -> str:
     e = engine()
     if e == "gliner":
-        return "GLiNER (servizio locale)"
+        import clin_ner
+        return "CLINER (servizio locale)" if clin_ner.cliner_dir() else \
+            "GLiNER (servizio locale; per CLINER: clin.py ner installa)"
     m = model() if e == "ollama" else None
     return f"modello locale {m}" if m else f"solo regole: {_state['error'] or 'disattivato'}"
 

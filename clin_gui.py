@@ -25,7 +25,7 @@ try:
 except ImportError:
     import fitz  # noqa: E402
 from PySide6.QtCore import (
-    QEasingCurve, QElapsedTimer, QEvent, QPoint, QPropertyAnimation, QRect, QSettings, QSize, Qt,
+    QEasingCurve, QElapsedTimer, QEvent, QPoint, QPropertyAnimation, QRect, QRectF, QSettings, QSize, Qt,
     QThread, QTimer, QUrl, QVariantAnimation, Signal,
 )
 from PySide6.QtGui import (
@@ -1202,8 +1202,10 @@ class PDFPreviewWidget(QWidget):
         return self.current_doc is not None and len(self.current_doc) > 0
 
     # ---------------- rendering ----------------
-    def scale(self) -> float:
-        return (self.settings.dpi * self.zoom_factor) / 72.0
+    def to_screen(self) -> "fitz.Matrix":
+        """Da coordinate PDF a pixel dell'immagine mostrata: la scala vera dell'immagine (la risoluzione
+        viene arrotondata) e la rotazione della pagina, altrimenti i riquadri scivolano rispetto alle parole."""
+        return getattr(self, "_to_px", None) or fitz.Matrix(1, 1)
 
     def render_current_page(self):
         if not self.has_document():
@@ -1228,6 +1230,7 @@ class PDFPreviewWidget(QWidget):
             pix = page.get_pixmap(dpi=dpi, alpha=False)
             qimg = QImage(pix.samples, pix.width, pix.height, pix.stride,
                           QImage.Format_RGB888).copy()
+            self._to_px = page.rotation_matrix * fitz.Matrix(pix.width / page.rect.width, pix.height / page.rect.height)
             self._base_pixmap = QPixmap.fromImage(qimg)
             self.img_label.setPixmap(self._base_pixmap)
             self.img_label.setFixedSize(self._base_pixmap.size())
@@ -1280,18 +1283,15 @@ class PDFPreviewWidget(QWidget):
 
         pixmap = QPixmap(self._base_pixmap)
         painter = QPainter(pixmap)
-        scale = self.scale()
+        m = self.to_screen()
+        painter.setRenderHint(QPainter.Antialiasing)
         for det in self.detections:
             r, g, b = det.color
             painter.setPen(QPen(QColor(r, g, b, 210), 1.2))
             painter.setBrush(QColor(r, g, b, 58))
             for rect in det.rects:
-                painter.drawRoundedRect(
-                    int(rect.x0 * scale) - 1, int(rect.y0 * scale) - 1,
-                    max(2, int((rect.x1 - rect.x0) * scale) + 2),
-                    max(2, int((rect.y1 - rect.y0) * scale) + 2),
-                    3, 3,
-                )
+                q = fitz.Rect(rect) * m       # rettangolo ruotato con la pagina, gia' normalizzato
+                painter.drawRoundedRect(QRectF(q.x0 - 1.5, q.y0 - 1.5, q.width + 3, q.height + 3), 3, 3)
         painter.end()
         self.img_label.setPixmap(pixmap)
         self.update_detection_label()
@@ -1368,8 +1368,8 @@ class PDFPreviewWidget(QWidget):
         x, y = pos.x() - off_x, pos.y() - off_y
         if x < 0 or y < 0 or x > pw or y > ph:
             return None
-        scale = self.scale()
-        return x / scale, y / scale
+        p = fitz.Point(x, y) * ~self.to_screen()
+        return p.x, p.y
 
     def detection_at_pos(self, pos: QPoint) -> Optional[Detection]:
         coords = self._to_pdf_coords(pos)
@@ -1426,10 +1426,10 @@ class PDFPreviewWidget(QWidget):
         off_x, off_y, pw, ph = self._pixmap_offset()
         if pw == 0:
             return None
-        scale = self.scale()
         # angoli limitati alla pagina: il rettangolo puo' uscire dai bordi
-        a = (max(0, rect.left() - off_x) / scale, max(0, rect.top() - off_y) / scale)
-        b = (min(pw, rect.right() - off_x) / scale, min(ph, rect.bottom() - off_y) / scale)
+        box = fitz.Rect(max(0, rect.left() - off_x), max(0, rect.top() - off_y),
+                        min(pw, rect.right() - off_x), min(ph, rect.bottom() - off_y)) * ~self.to_screen()
+        a, b = (box.x0, box.y0), (box.x1, box.y1)
         page = self.current_doc.load_page(self.current_page_idx)
         hit = [w for w in self._page_words(page) if w[2] >= a[0] and w[0] <= b[0] and w[3] >= a[1] and w[1] <= b[1]]
         hit.sort(key=lambda w: (round(w[1] / 4), w[0]))

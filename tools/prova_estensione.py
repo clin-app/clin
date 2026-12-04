@@ -128,6 +128,23 @@ async def main():
         t = time.time(); await page.locator(".it .sw").nth(1).click()
         await page.wait_for_function("document.querySelector('clin-panel').shadowRoot.querySelector('.it.off .it-p')?.textContent === 'in chiaro' && !document.querySelector('clin-panel').shadowRoot.querySelector('.dlg').classList.contains('updating')", timeout=120000)
         print("  spunta PDF rielaborata in %.2fs" % (time.time() - t))
+        # anteprima interattiva: clic su un riquadro coperto -> in chiaro; selezione di una parola -> «Copri»
+        R = "document.querySelector('clin-panel').shadowRoot"
+        n_cov = await page.evaluate(f"{R}.querySelectorAll('.words span.cov').length")
+        n_w = await page.evaluate(f"{R}.querySelectorAll('.words span').length")
+        assert n_w > 20 and n_cov > 0, (n_w, n_cov)
+        await page.evaluate(f"{R}.querySelectorAll('.words span').forEach(x => x.style.outline = '1px solid rgba(37,99,235,.8)')")
+        await page.screenshot(path=str(SP / "shot_parole_.png"))   # controllo a occhio: ogni parola nel suo riquadro
+        await page.evaluate(f"{R}.querySelectorAll('.words span').forEach(x => x.style.outline = '')")
+        ph = await page.evaluate(f"(() => {{ const s = {R}.querySelector('.words span.cov'); s.click(); return s.dataset.ph; }})()")
+        await page.wait_for_function(f"[...{R}.querySelectorAll('.it.off')].some(l => l.dataset.ph === '{ph}') && !{R}.querySelector('.dlg').classList.contains('updating')", timeout=120000)
+        print(f"  clic sul documento: {ph} lasciato in chiaro ({n_w} parole, {n_cov} riquadri)")
+        word = await page.evaluate(f"""(() => {{ const s = [...{R}.querySelectorAll('.words span:not(.cov)')].find(x => /^polmonite/i.test(x.textContent));
+            const r = document.createRange(); r.selectNodeContents(s.firstChild); const sel = {R}.getSelection ? {R}.getSelection() : getSelection();
+            sel.removeAllRanges(); sel.addRange(r); s.dispatchEvent(new MouseEvent('mouseup', {{bubbles: true}})); return s.textContent.trim(); }})()""")
+        await page.wait_for_function(f"!{R}.querySelector('.selb').hidden", timeout=5000)
+        print("  selezione sul documento:", await page.evaluate(f"{R}.querySelector('.selb').textContent"))
+        await page.evaluate(f"{R}.getSelection ? {R}.getSelection().removeAllRanges() : getSelection().removeAllRanges()")
         await page.locator(".word").fill("polmonite"); await page.locator(".add .b").click()
         await page.wait_for_function("[...document.querySelector('clin-panel').shadowRoot.querySelectorAll('.it-v')].some(e => /polmonite/i.test(e.textContent))", timeout=120000)
         print("  parola aggiunta ok")

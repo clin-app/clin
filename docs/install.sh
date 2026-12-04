@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Clin - installazione in un comando (macOS e Linux).
 #
-#   curl -fsSL https://clin-app.github.io/clin/install.sh | bash
+#   curl -fsSL https://clin-app.github.io/clin/install.sh | bash                # per gli agenti (Claude Code, Codex...)
+#   curl -fsSL https://clin-app.github.io/clin/install.sh | CLIN_GUI=1 bash     # anche l'app Clin con icona
+#
+# Si incolla nel Terminale: niente file da scaricare dal browser, quindi macOS non lo blocca come
+# «sviluppatore non identificato» e non chiede permessi in Privacy e sicurezza.
 #
 # Cosa fa, tutto nella cartella dell'utente (nessun permesso di amministratore):
 #   1. scarica Clin in ~/.clin/app (o aggiorna l'installazione esistente);
@@ -9,15 +13,14 @@
 #   3. scarica il modello OCR italiano (2,6 MB, impronta SHA-256 verificata);
 #   4. collega Clin agli agenti trovati: Claude Code, Codex, Google Antigravity
 #      (comando /clin, server MCP, guardia dormiente);
-#   5. propone GLiNER (circa 2,4 GB, in ~/.clin/ner) per i nomi senza etichetta;
-#      in alternativa il modello Ollama, se Ollama e' presente.
+#   5. installa CLINER, il modello di Clin per i dati senza etichetta (circa 800 MB, in ~/.clin/ner e
+#      ~/.clin/modelli/cliner, impronta SHA-256 verificata); chiede conferma se il terminale lo permette.
 # I documenti non passano mai da qui: la rete serve solo per scaricare il programma.
 #
 # Variabili facoltative: CLIN_SOURCE (archivio .tar.gz o cartella locale),
 # CLIN_HOME (cartella di installazione), CLIN_AGENTI (auto | claude-code | codex |
 # antigravity | tutti), CLIN_GUI=1 (installa anche l'interfaccia grafica, ~200 MB),
-# CLIN_GLINER=1 (installa GLiNER senza chiedere), CLIN_MODELLO=1 (scarica il
-# modello Ollama senza chiedere).
+# CLIN_CLINER=0 (non installare il modello).
 set -euo pipefail
 
 REPO="${CLIN_REPO:-https://github.com/clin-app/clin}"
@@ -92,30 +95,19 @@ step "Collegamento agli agenti IA"
 "$VPY" "$DEST/clin.py" installa --agente "$AGENTI" || fail "Collegamento non riuscito (vedi messaggio sopra)."
 
 # --- 6. Riconoscimento dei nomi senza etichetta ------------------------------------
-ask() {  # ask "domanda" VARIABILE -> 0 se si'
-  local ans="n"
-  if [ "${!2:-0}" = "1" ]; then ans="s"
-  elif [ -r /dev/tty ]; then printf "  %s [s/N] " "$1"; { read -r ans < /dev/tty; } 2>/dev/null || ans="n"; fi
-  case "$ans" in s|S|si|sì|y|Y) return 0 ;; *) return 1 ;; esac
-}
-step "Riconoscimento dei nomi senza etichetta"
-NER_PY="${CLIN_DATI:-$HOME/.clin}/ner/bin/python"
-if [ -x "$NER_PY" ]; then
-  echo "  GLiNER gia' installato"
-elif ask "Installare GLiNER (consigliato, circa 2,4 GB, una volta sola)?" CLIN_GLINER; then
-  "$VPY" "$DEST/clin.py" ner installa || echo "  GLiNER non installato: riprovare con  \"$VPY\" \"$DEST/clin.py\" ner installa"
-elif command -v ollama >/dev/null 2>&1; then
-  if ollama list 2>/dev/null | grep -Eq '^(gemma4:e4b|qwen3:4b|gemma4:12b|qwen2\.5:7b)[[:space:]]'; then
-    echo "  modello Ollama gia' presente"
-  elif ask "In alternativa, scaricare gemma4:e4b per Ollama (circa 7 GB)?" CLIN_MODELLO; then
-    ollama pull gemma4:e4b
-  else
-    echo "  saltato: Clin funziona con le sole regole"
-  fi
-else
-  echo "  saltato: Clin funziona con le sole regole."
-  echo "  Piu' tardi:  \"$VPY\" \"$DEST/clin.py\" ner installa"
+step "Modello CLINER (nomi, strutture, codici senza etichetta)"
+CLINER="${CLIN_DATI:-$HOME/.clin}/modelli/cliner/model.onnx"
+ans="s"
+if [ "${CLIN_CLINER:-1}" = "0" ]; then ans="n"
+elif [ ! -f "$CLINER" ] && [ -r /dev/tty ]; then
+  printf "  Installare CLINER (consigliato, circa 800 MB, una volta sola)? [S/n] "
+  { read -r ans < /dev/tty; } 2>/dev/null || ans="s"
 fi
+case "$ans" in
+  n|N|no|No) echo "  saltato: Clin funziona con le sole regole. Piu' tardi:  \"$VPY\" \"$DEST/clin.py\" ner installa" ;;
+  *) "$VPY" "$DEST/clin.py" ner installa \
+       || echo "  CLINER non installato: riprovare con  \"$VPY\" \"$DEST/clin.py\" ner installa" ;;
+esac
 
 # --- Fine ---------------------------------------------------------------------------
 printf '\n'
@@ -129,3 +121,7 @@ cat <<EOF
 
   Disinstallare:  "$VPY" "$DEST/clin.py" disinstalla
 EOF
+if [ "${CLIN_GUI:-0}" = "1" ] && [ -d "$HOME/Desktop/Clin.app" ]; then
+  printf '\n  App Clin pronta: icona sulla Scrivania. La apro ora.\n'
+  open "$HOME/Desktop/Clin.app" 2>/dev/null || true
+fi

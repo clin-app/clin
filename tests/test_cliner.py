@@ -38,6 +38,19 @@ class TestDecodifica(unittest.TestCase):
         self.assertEqual(self.decode("Noemi Carbone", [("person", 0, 1, .9), ("address", 2, 0, .9)]), [("person", "Noemi Carbone")])
 
 
+class TestImpronte(unittest.TestCase):
+    """Gli stessi file di CLINER, con le stesse impronte, per computer, estensione e flusso di release."""
+
+    def test_impronte_allineate(self):
+        root = Path(__file__).resolve().parent.parent
+        release = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        ner = (root / "extension" / "ner.js").read_text(encoding="utf-8")
+        for name, sha in clin_ner.CLINER_FILES.items():
+            self.assertIn(f"{sha}  {name}", release, name)
+        self.assertIn(clin_ner.CLINER_FILES["model.onnx"], ner)
+        self.assertIn(clin_ner.CLINER_URL.rstrip("/"), ner)
+
+
 class TestVerifica(unittest.TestCase):
     """Proposte del modello accettate o scartate da clin_llm._verified (nomi e codici inventati)."""
 

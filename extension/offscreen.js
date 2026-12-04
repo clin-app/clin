@@ -371,6 +371,32 @@ function buildPdf(pages) {
 
 const jpegOf = async (canvas, q = 0.88) => new Uint8Array(await (await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", q))).arrayBuffer());
 
+// parole di una pagina per l'anteprima interattiva: [x0, y0, x1, y1] in frazioni della tela, parola, segnaposto
+// che la copre ("" se resta in chiaro). Posizioni dentro la riga misurate come in cover().
+function wordBoxes(segs, canvas, spans) {
+  const W = canvas.width || 1, H = canvas.height || 1, ctx = canvas.getContext("2d"), out = [];
+  for (const sg of segs) {
+    const chars = sg.chars || Array.from(sg.str || ""), full = chars.join("");
+    if (!full.trim()) continue;
+    ctx.font = `${Math.max(8, sg.box[3] - sg.box[1])}px Helvetica, Arial, sans-serif`;
+    const total = ctx.measureText(full).width || 1, bw = sg.box[2] - sg.box[0];
+    const xAt = (k) => sg.box[0] + bw * ctx.measureText(chars.slice(0, k).join("")).width / total;
+    const whole = sg.whole || sg.vertical;
+    for (let k = 0; k < chars.length;) {
+      if (/\s/u.test(chars[k])) { k++; continue; }
+      let j = k;
+      while (j < chars.length && !/\s/u.test(chars[j])) j++;
+      const a = whole ? 0 : k, b = whole ? chars.length : j;
+      const gs = (sg.start ?? 0) + a, ge = (sg.start ?? 0) + b;
+      const hit = (spans || []).find(([s, e]) => s < ge && e > gs);
+      out.push([(whole ? sg.box[0] : xAt(a)) / W, sg.box[1] / H, (whole ? sg.box[2] : xAt(b)) / W, sg.box[3] / H,
+                chars.slice(a, b).join(""), hit ? String(hit[2] || "") : ""]);
+      k = whole ? chars.length : j;
+    }
+  }
+  return out;
+}
+
 function previewDataUrl(canvas) {
   const maxW = 1100;
   if (canvas.width <= maxW) return canvas.toDataURL("image/jpeg", 0.78);
@@ -442,7 +468,7 @@ async function redactPdf(data, state, slot) {
   ));
   state.map = { ...state.map, ...plan.mapping };
   report("Creazione PDF protetto…", 92);
-  const out = [], previews = [];
+  const out = [], previews = [], boxes = [];
   for (let i = 0; i < pages.length; i++) {
     const p = pages[i];
     // firme a mano e timbri: cercati una volta sulla tela pulita, prima dei riquadri neri
@@ -456,10 +482,11 @@ async function redactPdf(data, state, slot) {
       return { str: sg.anon, x: sg.box[0] / SCALE, y: p.h - sg.box[3] / SCALE + hpx * 0.2 / SCALE, size: Math.max(4, hpx * 0.8 / SCALE) };
     });
     previews.push(previewDataUrl(canvas));
+    boxes.push(wordBoxes(p.segs, canvas, plan.spans[i]));
     out.push({ w: p.w, h: p.h, iw: canvas.width, ih: canvas.height, jpeg: await jpegOf(canvas), texts });
     canvas.width = canvas.height = 0;  // libera subito la memoria della copia
   }
-  return { bytes: buildPdf(out), ocr: pages.some((p) => p.ocrUsed), weak: pages.some((p) => p.segs.weak), previews };
+  return { bytes: buildPdf(out), ocr: pages.some((p) => p.ocrUsed), weak: pages.some((p) => p.segs.weak), previews, boxes };
 }
 
 async function redactImage(data, type, state, slot) {
@@ -478,7 +505,7 @@ async function redactImage(data, type, state, slot) {
   for (const sg of segs) sg.out = undefined;
   cover(canvas.getContext("2d"), segs, plan.spans[0]);
   coverSignatures(canvas, slot.img.sigs);
-  return { bytes: await jpegOf(canvas), previews: [previewDataUrl(canvas)], weak: segs.weak };
+  return { bytes: await jpegOf(canvas), previews: [previewDataUrl(canvas)], boxes: [wordBoxes(segs, canvas, plan.spans[0])], weak: segs.weak };
 }
 
 function viaFSout(data, ext, fn) {
@@ -498,14 +525,14 @@ async function redact(items, state) {
       const data = it.bytes, slot = it.slot || (it.slot = {});
       const dot = it.name.lastIndexOf(".");
       const stem = dot > 0 ? it.name.slice(0, dot) : it.name, ext = dot > 0 ? it.name.slice(dot).toLowerCase() : "";
-      let out, type = it.type || "application/octet-stream", outExt = ext, pages = [], previewText = "";
+      let out, type = it.type || "application/octet-stream", outExt = ext, pages = [], boxes = [], previewText = "";
       if (it.kind === "PDF") {
         const r = await redactPdf(data, state, slot);
-        out = r.bytes; type = "application/pdf"; pages = r.previews || [];
+        out = r.bytes; type = "application/pdf"; pages = r.previews || []; boxes = r.boxes || [];
         if (r.ocr) notes.push(r.weak ? `${it.name}: alcune pagine scansionate sono poco leggibili per l'OCR: controllare che nessun dato sia sfuggito.` : `${it.name}: pagine scansionate lette con OCR, verificare.`);
       } else if (it.kind === "foto") {
         const r = await redactImage(data, it.type, state, slot);
-        out = r.bytes; type = "image/jpeg"; outExt = ".jpg"; pages = r.previews || [];
+        out = r.bytes; type = "image/jpeg"; outExt = ".jpg"; pages = r.previews || []; boxes = r.boxes || [];
         notes.push(r.weak ? `${it.name}: lettura OCR poco affidabile (foto sfocata, storta o piccola): controllare che nessun dato sia sfuggito.` : `${it.name}: letta con OCR, verificare.`);
       } else if (it.kind === "Word") {
         await withNer([viaFS(data, ext, (p) => py.extract(p))]);
@@ -528,7 +555,7 @@ async function redact(items, state) {
       }
       if (nerNote && !notes.includes(nerNote)) notes.push(nerNote);
       const name = py.safe_name(stem, JSON.stringify(state.map)) + outExt;
-      files.push({ name, type, data: b64of(out), pages, previewText });
+      files.push({ name, type, data: b64of(out), pages, boxes, previewText });
     }
   } finally {
     py.set_ner("");

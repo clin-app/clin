@@ -234,7 +234,7 @@
         </div>
         <div>
           <p class="lede">Si incolla o si trascina nella pagina di ChatGPT, Claude, Gemini, Copilot o Mistral come sempre: <span class="clin">/Clin</span> ferma il contenuto sul computer e lo anonimizza prima dell’invio.</p>
-          <p class="sub">Una finestra di controllo mostra il documento già coperto e l’elenco dei dati trovati, ciascuno con il suo interruttore. All’IA arriva lo stesso file, con i segnaposto al posto dei dati personali. Motore, lettura dei PDF e riconoscimento dei nomi sono dentro l’estensione: dopo l’installazione non effettua alcuna richiesta di rete.</p>
+          <p class="sub">Una finestra di controllo mostra il documento già coperto e l’elenco dei dati trovati: un clic su un riquadro lascia il dato in chiaro, selezionare una parola la copre. All’IA arriva lo stesso file, con i segnaposto al posto dei dati personali. Motore, lettura dei PDF e riconoscimento dei nomi sono dentro l’estensione: dopo l’installazione non effettua alcuna richiesta di rete.</p>
           <div class="actions ext-actions">
             <a class="btn btn-dark" href="https://github.com/clin-app/clin/releases/latest/download/clin-estensione.zip" data-dona>Scarica l’estensione</a>
             <a class="link-in" href="https://github.com/clin-app/clin/releases/latest">Note di versione</a>
@@ -243,11 +243,11 @@
       </div>
       <div class="features four">
         <div class="feature"><span class="n">01</span><h3>Incollare o trascinare</h3><p>PDF, Word, PowerPoint, foto, Excel e testi, direttamente nella chat. Un testo breve senza dati personali passa senza domande.</p></div>
-        <div class="feature"><span class="n">02</span><h3>Controllare</h3><p>Anteprima reale del documento coperto e dati trovati per tipo. Un interruttore lascia un dato in chiaro, una parola sfuggita si aggiunge al volo.</p></div>
+        <div class="feature"><span class="n">02</span><h3>Controllare</h3><p>Anteprima reale del documento coperto: clic su un riquadro per lasciare il dato in chiaro, selezione di una parola sfuggita per coprirla.</p></div>
         <div class="feature"><span class="n">03</span><h3>Inserire</h3><p>«Inserisci nella chat»: il sito riceve il file anonimizzato. Ogni correzione si applica in una frazione di secondo, anche sui documenti lunghi.</p></div>
         <div class="feature"><span class="n">04</span><h3>Rileggere</h3><p>Il pannello di <span class="clin">/Clin</span> mostra la risposta dell’IA con i nomi veri, in un’area che la pagina della chat non può leggere.</p></div>
       </div>
-      <p class="note">Installazione: estrarre lo zip in una cartella stabile (per esempio <code>Documenti/Clin-estensione</code>), aprire <code>chrome://extensions</code> o <code>edge://extensions</code>, attivare <b>Modalità sviluppatore</b> e scegliere <b>Carica estensione non pacchettizzata</b>. Per aggiornarla: sostituire il contenuto della cartella con il nuovo zip e premere ⟳ sulla scheda Clin. In arrivo anche sul Chrome Web Store.</p>
+      <p class="note">Installazione in tre passi: <a class="link-in" href="#via-estensione">vedi Installazione</a>. Per aggiornarla: sostituire il contenuto della cartella con il nuovo zip e premere ⟳ sulla scheda Clin. In arrivo anche sul Chrome Web Store.</p>
       <p class="deep"><a class="btn-deep" href="guida.html#estensione" target="_blank" rel="noopener">Approfondisci<span aria-hidden="true"> ↗</span><span class="sr"> (guida tecnica, nuova scheda)</span></a></p>
     </div>
   </section>
@@ -549,36 +549,57 @@
   <!-- ------------------------------------------------ installazione -->
   <section class="section" id="installazione">
     <div class="wrap">
-      <div class="split split-top">
-        <div>
-          <span class="eyebrow">Installazione</span>
-          <h2>Un comando nel Terminale, <span>poi /clin nell’agente.</span></h2>
-          <p class="sub">Requisiti: macOS o Linux, Python 3.10 o successivo, almeno uno tra Claude Code, Codex e Google Antigravity. Su Windows si usa WSL. Non sono richiesti permessi di amministratore: l’installazione avviene nella cartella dell’utente.</p>
-        </div>
-        <div class="install">
-          <div class="card card-lime install-card">
-            <p class="install-step"><span class="n">01</span> Copiare il comando e incollarlo nel Terminale</p>
-            <div class="cmd"><code id="cmd">curl -fsSL https://clin-app.github.io/clin/install.sh | bash</code><button class="copy" type="button" data-copy="cmd" data-dona="dopo">Copia</button></div>
-            <p class="install-step"><span class="n">02</span> Aprire l’agente nella cartella dei dati e scrivere</p>
-            <div class="cmd"><code>/clin</code></div>
-          </div>
-          <details class="alt">
-            <summary>In alternativa: chiedere all’agente di installarlo</summary>
-            <p>Incollare in Claude Code, Codex o Antigravity, che eseguirà il comando dopo l’approvazione:</p>
-            <div class="cmd light"><code id="prompt">Installa Clin eseguendo nel terminale: curl -fsSL https://clin-app.github.io/clin/install.sh | bash</code><button class="copy" type="button" data-copy="prompt" data-dona="dopo">Copia</button></div>
-          </details>
-        </div>
-      </div>
+      <span class="eyebrow">Installazione</span>
+      <h2>Scegliere dove usarlo: <span>ogni strada richiede un minuto.</span></h2>
+      <p class="sub">Tutto si installa nella cartella dell’utente, senza permessi di amministratore. I documenti non lasciano mai il computer.</p>
 
-      <div class="card ext" id="desktop" style="margin-bottom:24px">
-        <h3>App desktop per Mac e Windows (con icona sulla Scrivania)</h3>
-        <p class="muted">Preferisci l’applicazione completa sul computer, con anteprima visiva dei PDF, oscuramento irreversibile dei documenti, gestione Excel/CSV e icona dedicata sulla Scrivania? Scarica l’installer automatico:</p>
-        <div class="actions ext-actions">
-          <a class="btn btn-dark" href="Installa_Clin_Mac.command" download="Installa_Clin_Mac.command" data-dona>Scarica per macOS (crea Clin.app)</a>
-          <a class="btn" href="Installa_Clin_Windows.bat" download="Installa_Clin_Windows.bat" data-dona style="background:#fff;box-shadow:inset 0 0 0 1px var(--line)">Scarica per Windows (.bat)</a>
+      <div class="ways">
+        <div class="card way" id="via-estensione">
+          <h3>Nella chat del browser</h3>
+          <p class="way-for">ChatGPT, Claude, Gemini, Copilot, Mistral · Chrome o Edge</p>
+          <div><a class="btn btn-dark" href="https://github.com/clin-app/clin/releases/latest/download/clin-estensione.zip" data-dona>Scarica l’estensione</a></div>
+          <ol class="way-steps">
+            <li>Estrarre lo zip scaricato in una cartella che non si sposterà (per esempio Documenti).</li>
+            <li>Aprire <code>chrome://extensions</code> (in Edge: <code>edge://extensions</code>) e attivare <b>Modalità sviluppatore</b>, in alto a destra.</li>
+            <li>Premere <b>Carica estensione non pacchettizzata</b> e scegliere la cartella estratta. Fatto: nella chat compare il pulsante <span class="clin">/Clin</span>.</li>
+          </ol>
         </div>
-        <p class="muted small">Doppio clic sul file scaricato: installa tutto in locale senza permessi di amministratore e crea l’icona <b>Clin</b> sulla Scrivania (su Mac, la prima volta: clic destro › Apri). Richiede Python 3.10+.</p>
+
+        <div class="card way" id="desktop">
+          <h3>App sul computer</h3>
+          <p class="way-for">PDF, Word, Excel e cartelle intere, con anteprima · icona sulla Scrivania</p>
+          <ol class="way-steps">
+            <li><b>Mac</b>: aprire il Terminale (⌘ + Spazio, scrivere «Terminale», Invio), incollare il comando e premere Invio.
+              <div class="cmd"><code id="cmd-app">curl -fsSL https://clin-app.github.io/clin/install.sh | CLIN_GUI=1 bash</code><button class="copy" type="button" data-copy="cmd-app" data-dona="dopo">Copia</button></div></li>
+            <li><b>Windows</b>: aprire PowerShell (tasto Windows, scrivere «PowerShell», Invio), incollare il comando e premere Invio.
+              <div class="cmd"><code id="cmd-win">irm https://clin-app.github.io/clin/install.ps1 | iex</code><button class="copy" type="button" data-copy="cmd-win" data-dona="dopo">Copia</button></div></li>
+          </ol>
+          <p class="way-note">Alla fine l’app si apre da sola. Non c’è un file da scaricare dal browser: per questo il sistema non chiede di autorizzarla in Privacy e sicurezza. Serve Python 3.10 o successivo.</p>
+        </div>
+
+        <div class="card way" id="via-claude">
+          <h3>Claude Code</h3>
+          <p class="way-for">Terminale, VS Code, JetBrains o scheda Code di Claude Desktop</p>
+          <ol class="way-steps">
+            <li>In una sessione di Claude Code scrivere, uno alla volta (Clin non è nel catalogo ufficiale di Anthropic: il primo comando aggiunge il catalogo di Clin, il secondo installa):
+              <div class="cmd"><code id="plugin-1">/plugin marketplace add clin-app/clin</code><button class="copy" type="button" data-copy="plugin-1">Copia</button></div>
+              <div class="cmd"><code id="plugin-2">/plugin install clin@clin</code><button class="copy" type="button" data-copy="plugin-2">Copia</button></div></li>
+            <li>Aprire una nuova sessione nella cartella dei documenti e scrivere <code>/clin</code>.</li>
+            <li>Facoltativo, consigliato: <code>/clin modello</code> scarica il modello CLINER (circa 800 MB, una volta sola).</li>
+          </ol>
+        </div>
+
+        <div class="card way" id="via-agenti">
+          <h3>Codex, Antigravity e altri agenti</h3>
+          <p class="way-for">macOS o Linux (su Windows con WSL)</p>
+          <ol class="way-steps">
+            <li>Nel Terminale incollare il comando e premere Invio: collega <span class="clin">/Clin</span> agli agenti trovati e installa il modello CLINER.
+              <div class="cmd"><code id="cmd">curl -fsSL https://clin-app.github.io/clin/install.sh | bash</code><button class="copy" type="button" data-copy="cmd" data-dona="dopo">Copia</button></div></li>
+            <li>Aprire l’agente nella cartella dei dati e scrivere <code>/clin</code> (in Codex: «usa clin su questa cartella»).</li>
+          </ol>
+        </div>
       </div>
+      <p class="note">Sul telefono non serve installare nulla: <a class="link-in" href="app/">app web</a>, da aggiungere alla schermata Home. Che cosa fa <span class="clin">/Clin</span> in ogni agente:</p>
 
       <div class="tabs" role="tablist" aria-label="Agente">
         <button role="tab" aria-selected="true" aria-controls="t-claude" id="b-claude">Claude Code</button>
@@ -588,9 +609,7 @@
       </div>
 
       <div class="tabpanel" role="tabpanel" id="t-claude" aria-labelledby="b-claude">
-        <p class="sub">In Claude Code la Skill si installa anche come <b>plugin</b>, senza terminale: scrivere nella sessione</p>
-        <div class="cmd light wide"><code id="plugin">/plugin install clin --marketplace clin-app/clin</code><button class="copy" type="button" data-copy="plugin">Copia</button></div>
-        <p class="note">Il plugin porta con sé la Skill, la guardia sugli originali e il server MCP. Al primo uso prepara da solo l’ambiente locale (circa un minuto, serve Python 3.10 o successivo). Con versioni di Claude Code precedenti alla 2.1.275: <code>/plugin marketplace add clin-app/clin</code> e poi <code>/plugin install clin@clin</code>.</p>
+        <p class="note">Il plugin porta con sé la Skill, la guardia sugli originali e il server MCP. Al primo uso prepara da solo l’ambiente locale (circa un minuto, serve Python 3.10 o successivo).</p>
         <ul class="checks">
           <li><span><b>Richiamo</b>Nel terminale, nell’estensione per VS Code o JetBrains, o nella scheda Code di Claude Desktop: aprire una nuova sessione nella cartella e scrivere <code>/clin</code>: la cartella viene protetta e le copie anonime vengono create, sottocartelle comprese. Ripeterlo dopo aver aggiunto documenti rielabora solo quelli nuovi o modificati. <code>/clin stato</code> mostra che cosa è attivo, <code>/clin off</code> disattiva la protezione.</span></li>
           <li><span><b>Letture</b>Quando Claude apre un documento della cartella, legge la copia con segnaposto. Se l’anonimizzazione non riesce, la lettura viene negata.</span></li>

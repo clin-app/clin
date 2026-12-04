@@ -84,7 +84,7 @@
         <li><b>Al sito arriva</b> lo stesso tipo di file, con i dati sostituiti: nei PDF ridisegnati c’è anche un livello di testo già anonimizzato.</li>
         <li><b>Risposta con i nomi veri</b> in un pannello che la pagina della chat non può leggere.</li>
         <li>Senza estensione, un file trascinato nella chat raggiunge subito il fornitore, prima di qualsiasi anonimizzazione.</li>
-        <li><b>Stesso risultato dell’app e della skill</b>: stesso motore (gli stessi file Python, eseguiti con Pyodide), stesso modello GLiNER e stessa soglia. La build dell’estensione ricompila ogni volta il motore e si ferma se non è identico a quello del computer. Prova: <code>tools/confronto_estensione.py</code> (150 referti sintetici: stessi 1660 dati tolti, testi identici) e <code>tools/confronto_file.py</code> (gli stessi referti come PDF e come scansioni, riletti con l’OCR).</li>
+        <li><b>Stesso risultato dell’app e della skill</b>: stesso motore (gli stessi file Python, eseguiti con Pyodide), stesso modello CLINER e stessa soglia. La build dell’estensione ricompila ogni volta il motore e si ferma se non è identico a quello del computer. Prova: <code>tools/confronto_estensione.py</code> (150 referti sintetici: stessi 1660 dati tolti, testi identici) e <code>tools/confronto_file.py</code> (gli stessi referti come PDF e come scansioni, riletti con l’OCR).</li>
       </ul>
     </section>
 
@@ -206,7 +206,7 @@
       </table>
       <h3 id="differenze">Differenze tra agenti</h3>
       <ul>
-        <li><b>Claude Code</b>: tutte le protezioni; installabile anche come plugin (<code>/plugin install clin --marketplace clin-app/clin</code>).</li>
+        <li><b>Claude Code</b>: tutte le protezioni; installabile anche come plugin (<code>/plugin marketplace add clin-app/clin</code>, poi <code>/plugin install clin@clin</code>).</li>
         <li><b>Codex</b>: l’hook va approvato una volta da <code>/hooks</code>; gli hook di Codex non permettono di riscrivere l’output dei comandi.</li>
         <li><b>Antigravity</b>: letture e comandi protetti; non offre un controllo dei messaggi prima dell’invio.</li>
         <li><b>Altri client MCP</b> (Cursor, Windsurf, Claude Desktop): strumenti <code>anonimizza_documento</code> e <code>crea_copie_anonime</code>, senza guardia.</li>
@@ -268,7 +268,7 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
         <li><b>Nessuna connessione verso l’esterno</b> durante l’elaborazione; la rete serve solo all’installazione (pacchetti in versione fissa, modelli con impronta SHA-256 verificata).</li>
         <li><b>Tabelle di corrispondenza</b> nella cartella dati (<code>CLIN_DATI</code>, predefinita <code>~/.clin</code>), permessi 600; sul server cifrate con <code>CLIN_CHIAVE</code>. Senza la chiave <span class="clin">/Clin</span> si ferma: non riparte mai con una tabella vuota che sovrascriverebbe quella esistente.</li>
         <li><b>Scritture concorrenti</b>: due processi che assegnano codici insieme non si cancellano a vicenda; le tabelle vengono fuse al salvataggio.</li>
-        <li><b>Modello locale</b>: GLiNER su un socket accessibile solo all’utente, senza porte di rete; con Ollama è ammesso soltanto 127.0.0.1.</li>
+        <li><b>Modello locale</b>: CLINER su un socket accessibile solo all’utente, senza porte di rete; con Ollama è ammesso soltanto 127.0.0.1.</li>
         <li><b>Registro</b> (<code>registro.jsonl</code>): ora, operazione, dimensione e impronta dell’ingresso, esito. Nessun dato personale.</li>
         <li><b>Verifica delle copie</b>: <code>clin verifica CARTELLA</code> conta i dati originali noti ancora presenti, file per file, senza mostrarli. Utile come prova nella DPIA.</li>
       </ul>
@@ -278,10 +278,12 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
     <section id="installazione">
       <h2>Installazione e comandi</h2>
       <h3 id="installare">Installare, aggiornare, disinstallare</h3>
-<pre><code>curl -fsSL https://clin-app.github.io/clin/install.sh | bash     # installare o aggiornare
-~/.clin/app/.venv/bin/python ~/.clin/app/clin.py ner installa     # modello per i nomi (GLiNER, ~2,4 GB)
+<pre><code>curl -fsSL https://clin-app.github.io/clin/install.sh | bash             # per gli agenti; installare o aggiornare
+curl -fsSL https://clin-app.github.io/clin/install.sh | CLIN_GUI=1 bash  # anche l'app Clin.app (macOS)
+irm https://clin-app.github.io/clin/install.ps1 | iex                    # app desktop per Windows (PowerShell)
+~/.clin/app/.venv/bin/python ~/.clin/app/clin.py ner installa     # modello CLINER (~800 MB), anche per aggiornarlo
 ~/.clin/app/.venv/bin/python ~/.clin/app/clin.py disinstalla      # --tutto cancella anche le tabelle</code></pre>
-      <p>Requisiti: macOS o Linux (Windows tramite WSL o con l’installer dell’app desktop), Python 3.10 o successivo. Nessun permesso di amministratore.</p>
+      <p>Requisiti: macOS o Linux (Windows tramite WSL o con l’installer dell’app desktop), Python 3.10 o successivo. Nessun permesso di amministratore. I comandi si incollano nel Terminale o in PowerShell: niente file scaricati dal browser, quindi macOS non chiede l’autorizzazione in Privacy e sicurezza e Windows non mostra l’avviso di SmartScreen. Claude Code: <code>/plugin marketplace add clin-app/clin</code>, poi <code>/plugin install clin@clin</code>, poi <code>/clin modello</code> per CLINER.</p>
       <h3 id="comandi">Riga di comando</h3>
       <table>
         <thead><tr><th>Comando</th><th>Funzione</th></tr></thead>
@@ -300,7 +302,7 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
           <tr><td><code>avvia</code> / <code>stato</code></td><td>Protegge la cartella e crea le copie (ciò che fa <code>/clin</code>) / mostra che cosa è attivo</td></tr>
           <tr><td><code>escludi PERCORSO</code></td><td>Lascia fuori articoli e linee guida senza dati di pazienti</td></tr>
           <tr><td><code>proteggi</code> / <code>attiva</code> / <code>disattiva</code></td><td>Protezione della cartella, senza creare le copie</td></tr>
-          <tr><td><code>ner installa</code> / <code>ner stato</code></td><td>Modello locale per i nomi (GLiNER)</td></tr>
+          <tr><td><code>ner installa</code> / <code>ner stato</code></td><td>Modello locale CLINER: scarica o aggiorna (impronta verificata) / mostra quello attivo</td></tr>
           <tr><td><code>installa</code> / <code>disinstalla</code></td><td>Skill e guardia negli agenti presenti / rimozione</td></tr>
           <tr><td><code>dimentica</code></td><td>Cancella le tabelle di corrispondenza</td></tr>
         </tbody>

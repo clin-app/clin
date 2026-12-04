@@ -209,6 +209,17 @@
       .pg { font-size: 12.5px; font-weight: 600; color: var(--ink2); font-variant-numeric: tabular-nums; padding: 0 2px; white-space: nowrap; }
       .stage { flex: 1; min-height: 0; overflow: auto; padding: 18px; text-align: center; }
       .stage img { display: inline-block; max-width: none; height: auto; background: #fff; border-radius: 4px; box-shadow: 0 2px 14px rgba(0,0,0,.16); }
+      .pgw { position: relative; display: inline-block; vertical-align: top; }
+      .pgw img { display: block; width: 100%; }
+      .words { position: absolute; inset: 0; text-align: left; }
+      .words span { position: absolute; color: transparent; white-space: pre; overflow: hidden; line-height: 1; cursor: text; user-select: text; }
+      .words span::selection { background: rgba(37, 99, 235, .35); color: transparent; }
+      .words span.cov { cursor: pointer; border-radius: 3px; }
+      .words span.cov:hover { outline: 2px solid var(--blue); background: rgba(37, 99, 235, .18); }
+      .txt mark.ph { cursor: pointer; }
+      .txt mark.ph:hover { outline: 2px solid var(--blue); }
+      .pv-hint { flex: 1 1 auto; min-width: 0; margin: 0 6px; font-size: 12px; line-height: 1.35; color: var(--ink3); }
+      .pv-k { white-space: nowrap; }
       .txt { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 20px 22px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.65; user-select: text; background: var(--bg); }
       mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 5px; padding: 1px 5px; font: 600 .86em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
 
@@ -525,7 +536,7 @@
   function appendHighlighted(container, text) {
     let last = 0;
     for (const m of text.matchAll(/\[[A-Z_]+_\d+\]/g)) {
-      container.append(document.createTextNode(text.slice(last, m.index)), el("mark", "", m[0]));
+      container.append(document.createTextNode(text.slice(last, m.index)), el("mark", "ph", m[0]));
       last = m.index + m[0].length;
     }
     container.append(document.createTextNode(text.slice(last)));
@@ -995,8 +1006,9 @@
       appendHighlighted(box, text.replace(/\n{3,}/g, "\n\n"));
       return box;
     };
+    const hint = "Clic su un riquadro: resta in chiaro · Seleziona una parola: viene coperta";
     if (rv.op === "anonymize") {
-      bar.append(el("p", "pv-k", "Ciò che entra nella chat"));
+      bar.append(el("p", "pv-k", "Ciò che entra nella chat"), el("p", "pv-hint", hint));
       pv.append(textBox(r.text || ""));
       return;
     }
@@ -1036,12 +1048,26 @@
         el("span", "pg", `${rv.zoom}%`),
         ib(I.plus, "Ingrandisci", () => { rv.zoom = Math.min(250, rv.zoom + 25); drawPreview(); }, rv.zoom >= 250),
       );
-      const stage = el("div", "stage"), img = el("img");
+      const stage = el("div", "stage"), wrap = el("div", "pgw"), img = el("img"), layer = el("div", "words");
       img.src = pages[rv.pageIdx];
       img.alt = `${f.name}, pagina ${rv.pageIdx + 1}`;
-      img.style.width = rv.zoom + "%";
-      stage.append(img);
+      wrap.style.width = rv.zoom + "%";
+      // parole sopra l'immagine, nella stessa posizione: si selezionano come in un PDF, i riquadri si cliccano
+      const spans = [];
+      for (const [x0, y0, x1, y1, str, cover] of (f.boxes || [])[rv.pageIdx] || []) {
+        const s = el("span", "", str + " ");
+        Object.assign(s.style, { left: x0 * 100 + "%", top: y0 * 100 + "%", width: (x1 - x0) * 100 + "%", height: (y1 - y0) * 100 + "%" });
+        const ph = (cover.match(/\[[A-Z_]+_\d+\]/) || [])[0];
+        if (ph) { s.className = "cov"; s.dataset.ph = ph; s.title = `${ph} · clic per lasciarlo in chiaro`; }
+        spans.push([s, y1 - y0]);
+        layer.append(s);
+      }
+      const fit = () => { const h = img.clientHeight; for (const [s, bh] of spans) s.style.fontSize = Math.max(4, bh * h * 0.82) + "px"; };
+      img.addEventListener("load", fit, { once: true });
+      wrap.append(img, layer);
+      stage.append(wrap);
       pv.append(stage);
+      if (spans.length) bar.firstChild.after(el("p", "pv-hint", hint));
     } else {
       pv.append(textBox(f.previewText || "Anteprima non disponibile per questo file: i dati elencati a destra sono stati coperti."));
     }
@@ -1073,6 +1099,7 @@
       const k = kindOf_(ph);
       if (k !== current) { current = k; list.append(el("p", "gk", kindTitle(k))); }
       const lab = el("label", "it" + (on ? "" : " off"));
+      lab.dataset.ph = ph;
       const cb = el("input", "sw"); cb.type = "checkbox"; cb.checked = on;
       cb.setAttribute("aria-label", `Coprire ${[...originals].join(", ")}`);
       cb.addEventListener("change", () => toggle(ph, originals, cb.checked, lab));
@@ -1153,6 +1180,15 @@
     btn.hidden = false;
   }));
   $(".selb").addEventListener("click", (e) => addWord(e.currentTarget.dataset.word));
+  $(".pv").addEventListener("click", (e) => {
+    const t = e.target.closest?.("[data-ph], mark.ph");
+    const sel = selectionIn();
+    if (!rv || !t || (sel && String(sel).trim().length > 1)) return;
+    const ph = t.dataset.ph || t.textContent;
+    const row = [...$(".list").querySelectorAll("label.it")].find((l) => l.dataset.ph === ph);
+    const cb = row?.querySelector("input.sw");
+    if (cb?.checked) cb.click();
+  });
   root.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (!lb.hidden) closeLightbox();

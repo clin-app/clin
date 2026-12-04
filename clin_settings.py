@@ -72,8 +72,8 @@ OPTIONS: Dict[str, tuple] = {
                               "nominativi etichettati o numeri di documento."),
     "ripulisci_output": (True, "Ripulisce l'output dei comandi eseguiti dall'agente (Claude Code)."),
     "modello_locale": (True, "Usa il modello linguistico locale (Ollama), se presente, per i nomi senza etichetta."),
-    "motore": ("auto", "Motore per i nomi senza etichetta: auto (GLiNER se installato, altrimenti Ollama), "
-                       "gliner oppure ollama."),
+    "motore": ("auto", "Motore per i dati senza etichetta: auto (modello locale CLINER se installato, altrimenti Ollama), "
+                       "gliner (il modello locale) oppure ollama."),
     "ocr": (True, "Legge con l'OCR le pagine scansionate e le immagini, se il modello OCR e' installato."),
     "categorie_escluse": ([], "Categorie da NON rimuovere (controllo manuale; vuoto = si rimuove tutto). "
                               "Es.: Date, Struttura sanitaria. Elenco: clin.py impostazioni categorie."),
