@@ -93,7 +93,7 @@ else:
 for name in ("AlbertSans.woff2", "OFL-AlbertSans.txt"):
     shutil.copy2(EXT.parent / "assets" / name, DIST / "fonts" / name)
 (DIST / "icons").mkdir()
-for size in (16, 48, 128):  # icone dal logo dell'app (sips su macOS, PySide6 altrove)
+for size in (16, 48, 128):  # la stessa icona dell'app web, appena compilata (sips su macOS, PySide6 altrove)
     out = DIST / "icons" / f"{size}.png"
     try:
         subprocess.run(["sips", "-z", str(size), str(size), str(WEB / "icon-192.png"), "--out", str(out)],
@@ -108,7 +108,9 @@ for size in (16, 48, 128):  # icone dal logo dell'app (sips su macOS, PySide6 al
             img.fill(Qt.transparent)
             p = QPainter(img)
             p.setRenderHint(QPainter.Antialiasing)
-            QSvgRenderer(str(EXT.parent / "assets" / "logo.svg")).render(p, QRectF(0, 0, size, size))
+            r = QSvgRenderer(str(EXT.parent / "assets" / "icona-app.svg"))
+            r.setViewBox(QRectF(100, 100, 824, 824))
+            r.render(p, QRectF(0, 0, size, size))
             p.end()
             img.save(str(out))
         except Exception:

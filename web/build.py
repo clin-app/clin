@@ -80,22 +80,27 @@ def fetch(url: str, sha: str) -> bytes:
 
 
 def render_icons(dest: Path) -> None:
-    """Icone PNG dell'app (schermata Home), dal logo vettoriale."""
+    """Icone PNG dell'app (schermata Home, scheda del browser, estensione), dall'icona dell'app desktop."""
     from PySide6.QtCore import QRectF, Qt
-    from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter
+    from PySide6.QtGui import QColor, QGuiApplication, QImage, QLinearGradient, QPainter
     from PySide6.QtSvg import QSvgRenderer
 
     app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])  # noqa: F841
-    renderer = QSvgRenderer(str(ROOT / "assets" / "logo.svg"))
-    for name, size, pad, bg in (("icon-192.png", 192, 0.0, None), ("icon-512.png", 512, 0.0, None),
-                                ("icon-maskable-512.png", 512, 0.14, "#d4f06b"),
-                                ("apple-touch-icon.png", 180, 0.06, "#ffffff")):
+    renderer = QSvgRenderer(str(ROOT / "assets" / "icona-app.svg"))
+    renderer.setViewBox(QRectF(100, 100, 824, 824))      # solo la tessera: i margini di macOS qui non servono
+    # «pieno»: Android (maskable) e iOS ritagliano da soli la forma, quindi niente angoli trasparenti
+    for name, size, full in (("icon-192.png", 192, False), ("icon-512.png", 512, False),
+                             ("icon-maskable-512.png", 512, True), ("apple-touch-icon.png", 180, True)):
         img = QImage(size, size, QImage.Format_ARGB32)
-        img.fill(QColor(bg) if bg else Qt.transparent)
+        img.fill(Qt.transparent)
         p = QPainter(img)
         p.setRenderHint(QPainter.Antialiasing)
-        m = size * pad
-        renderer.render(p, QRectF(m, m, size - 2 * m, size - 2 * m))
+        if full:                                           # stessa sfumatura della tessera, fino ai bordi
+            g = QLinearGradient(0, 0, 0, size)
+            g.setColorAt(0, QColor("#e2f78e"))
+            g.setColorAt(1, QColor("#c3e24f"))
+            p.fillRect(0, 0, size, size, g)
+        renderer.render(p, QRectF(0, 0, size, size))
         p.end()
         img.save(str(dest / name))
 
