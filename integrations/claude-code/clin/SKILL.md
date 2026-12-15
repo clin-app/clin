@@ -1,14 +1,14 @@
 ---
 name: clin
-description: Anonimizza documenti sanitari e dati di ricerca in locale con Clin prima di leggerli. Usare SEMPRE quando l'utente invoca /clin o chiede di leggere, riassumere, analizzare o confrontare referti, cartelle cliniche, lettere di dimissione, esami, consulenze, Excel o CSV di pazienti (PDF, Word, Excel, CSV, TXT, foto) presenti sul computer.
+description: Pseudonimizza documenti sanitari e dati di ricerca in locale con Clin prima di leggerli. Usare SEMPRE quando l'utente invoca /clin o chiede di leggere, riassumere, analizzare o confrontare referti, cartelle cliniche, lettere di dimissione, esami, consulenze, Excel o CSV di pazienti (PDF, Word, Excel, CSV, TXT, foto) presenti sul computer.
 argument-hint: "[cartella o file | off | ripristina | stato | modello]"
 ---
 
-# Clin - Clinical Data Anonymizer for AI
+# Clin - Clinical Data Pseudonymizer for AI
 
 I documenti clinici dell'utente contengono dati personali di pazienti. Il loro
 contenuto originale **non deve mai entrare nella conversazione**: si lavora solo
-sulle copie anonime che Clin crea su questo computer.
+sulle copie pseudonimizzate che Clin crea su questo computer.
 
 Comando di Clin (usarlo sempre cosi', con le virgolette):
 
@@ -33,7 +33,7 @@ Percorso: quello indicato dall'utente, altrimenti la cartella di lavoro corrente
 1. Eseguire `avvia` **senza leggere prima nessun originale**. In un solo passaggio:
    - la cartella (con le sottocartelle) diventa protetta: da qui in poi gli originali
      non si possono leggere, cercare o stampare;
-   - in `Clin_anonimizzati/` nascono le copie anonime, con nomi neutri (`FILE-0001`,
+   - in `Clin_anonimizzati/` nascono le copie pseudonimizzate, con nomi neutri (`FILE-0001`,
      sottocartelle `CART-0001`: il nome vero puo' contenere quello del paziente): PDF e foto con oscuramento irreversibile; Word, PowerPoint e testi
      con segnaposto (immagini e oggetti incorporati svuotati); Excel e CSV con
      pseudonimi (`PAZ-0001`, `ID-0001`); dataset SPSS, Stata e SAS convertiti in CSV;
@@ -109,7 +109,7 @@ normalmente, con i segnaposto al posto dei nomi.
 
 1. Non aprire mai un documento clinico originale con `Read`, `cat`, `head`,
    `pdftotext`, script Python o altri strumenti che ne mostrino il contenuto. Nelle
-   cartelle protette `Read` restituisce gia' la copia anonima e gli altri accessi
+   cartelle protette `Read` restituisce gia' la copia pseudonimizzata e gli altri accessi
    vengono negati: rispettare il rifiuto, non cercare altre strade.
 2. Per leggere un singolo documento fuori da una cartella protetta usare lo strumento
    MCP `anonimizza_documento` (server `clin`) oppure il comando `testo "<file>"`:
@@ -120,7 +120,7 @@ normalmente, con i segnaposto al posto dei nomi.
 4. Clin rimuove sempre tutti i dati personali (nomi anche senza etichetta e in
    qualsiasi lingua, recapiti, indirizzi, date, codici e numeri di documento);
    restano termini clinici, farmaci, dosi e valori di laboratorio.
-5. Se un testo anonimizzato contiene ancora un dato chiaramente identificativo,
+5. Se un testo pseudonimizzato contiene ancora un dato chiaramente identificativo,
    segnalarlo all'utente senza ripeterlo per intero.
 6. Se un comando di Clin fallisce o `/clin` non sembra attivo, eseguire `stato` e
    riferire all'utente che cosa manca, senza aggirare la protezione.

@@ -3,19 +3,19 @@
 Clin - comando unico per l'uso con le IA.
 
     python3 clin.py                      apre l'applicazione grafica
-    python3 clin.py testo FILE           stampa il testo anonimizzato (segnaposto)
-    python3 clin.py appunti              anonimizza il testo copiato negli appunti
+    python3 clin.py testo FILE           stampa il testo pseudonimizzato (segnaposto)
+    python3 clin.py appunti              pseudonimizza il testo copiato negli appunti
     python3 clin.py ripristina           rimette i dati originali nella risposta copiata
     python3 clin.py dimentica            cancella la tabella dei segnaposto salvata
     python3 clin.py mcp                  avvia il server MCP (per Claude, Cursor...)
     python3 clin.py collega claude-desktop   aggiunge Clin a Claude Desktop
     python3 clin.py collega claude-code      aggiunge server MCP e skill a Claude Code
-    python3 clin.py copie CARTELLA       copie anonime di file/cartella (pseudonimi coerenti)
+    python3 clin.py copie CARTELLA       copie pseudonimizzate di file/cartella (pseudonimi coerenti)
     python3 clin.py originale PAZ-0147   valore originale di uno pseudonimo, solo in locale
     python3 clin.py risultati [CARTELLA] risultati dell'agente ricondotti ai dati reali (Clin_risultati/)
     python3 clin.py impostazioni [K V]   impostazioni per Claude Code, Codex, Antigravity
     python3 clin.py installa             installazione una tantum: MCP, /clin, guardia dormiente
-    python3 clin.py avvia [CARTELLA]     protegge la cartella e crea le copie anonime (lo fa /clin)
+    python3 clin.py avvia [CARTELLA]     protegge la cartella e crea le copie pseudonimizzate (lo fa /clin)
     python3 clin.py stato [CARTELLA]     diagnosi: agenti collegati, protezione, motori
     python3 clin.py escludi [PERCORSO]   file o cartelle senza dati di pazienti (articoli, linee guida)
     python3 clin.py attiva|disattiva     accende/spegne la guardia su una cartella
@@ -135,7 +135,7 @@ def clip_anonymize() -> str:
     from clin_text import anonymize_text
     text = clipboard_get()
     if not text.strip():
-        raise ValueError("Appunti vuoti: copiare prima il testo da anonimizzare.")
+        raise ValueError("Appunti vuoti: copiare prima il testo da pseudonimizzare.")
     # la numerazione prosegue dalla volta precedente: piu' incolla nella
     # stessa chat restano coerenti ([PAZIENTE_1] e' sempre la stessa persona)
     previous = load_mapping()
@@ -144,7 +144,7 @@ def clip_anonymize() -> str:
     save_mapping(res.mapping)
     clipboard_set(res.text)
     n = sum(res.counts.values())
-    return f"Appunti anonimizzati: {n} dati sostituiti. Ora si puo' incollare nella chat."
+    return f"Appunti pseudonimizzati: {n} dati sostituiti. Ora si puo' incollare nella chat."
 
 
 def clip_restore() -> str:
@@ -365,7 +365,7 @@ def activate(folder: Path) -> str:
     if marker.is_file():   # gia' attiva: la data di attivazione resta quella, e' cio' che distingue
         return f"Protezione Clin attiva su {folder}."   # gli originali dai file prodotti dopo dall'agente
     marker.write_text(f"Cartella protetta da Clin dal {date.today().isoformat()}.\n"
-                      "Gli agenti IA leggono solo copie anonimizzate. Per disattivare: "
+                      "Gli agenti IA leggono solo copie pseudonimizzate. Per disattivare: "
                       "/clin off oppure `clin.py disattiva`.\n", encoding="utf-8")
     return f"Protezione Clin attiva su {folder}."
 
@@ -503,7 +503,7 @@ def cmd_escludi(a) -> int:
             items.append(target)
         clin_settings.save({"percorsi_esclusi": items})
     print("Percorsi esclusi dalla protezione (l'agente li legge cosi' come sono):" if items
-          else "Nessun percorso escluso: nelle cartelle protette tutto viene anonimizzato.")
+          else "Nessun percorso escluso: nelle cartelle protette tutto viene pseudonimizzato.")
     for i in items:
         print(f"  {i}")
     return 0
@@ -610,6 +610,21 @@ def cmd_immagine(a) -> int:
     return 0
 
 
+def cmd_anonimato(a) -> int:
+    """I tre criteri delle linee guida EDPB 02/2026 su una tabella; con --generalizza scrive prima una copia meno precisa."""
+    import clin_anonimato
+    path = Path(a.file).expanduser()
+    if a.generalizza:
+        for st in clin_anonimato.generalizza_file(path, Path(a.generalizza).expanduser(), a.k):
+            print(f"Generalizzate: {', '.join(st['generalizzate']) or 'nessuna colonna'}; "
+                  f"{st['persone_nascoste']} persone su {st['persone']} con attributi nascosti (k={st['k']}).")
+        path = Path(a.generalizza).expanduser()
+    result = clin_anonimato.valuta_file(path, a.k)
+    for v in result:
+        print("\n".join(clin_anonimato.rapporto(v)))
+    return 0 if result and all(v["anonimo"] for v in result) else 3
+
+
 def cmd_verifica(a) -> int:
     """Rilegge le copie: quanti valori originali noti vi compaiono ancora, file per file (mai quali)."""
     import clin_api
@@ -631,13 +646,13 @@ def main(argv=None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd")
 
-    p = sub.add_parser("testo", help="stampa il testo anonimizzato di un documento")
+    p = sub.add_parser("testo", help="stampa il testo pseudonimizzato di un documento")
     p.add_argument("file")
     p.add_argument("--salva-tabella", action="store_true",
                    help="salva la tabella segnaposto per `ripristina`")
     p.set_defaults(fn=cmd_testo)
 
-    sub.add_parser("appunti", help="anonimizza il testo negli appunti").set_defaults(fn=cmd_appunti)
+    sub.add_parser("appunti", help="pseudonimizza il testo negli appunti").set_defaults(fn=cmd_appunti)
 
     sub.add_parser("ripristina", help="rimette i dati originali negli appunti").set_defaults(fn=cmd_ripristina)
     p = sub.add_parser("risultati", help="riconduce ai dati reali i risultati con segnaposto (cartella invisibile all'agente)")
@@ -653,11 +668,11 @@ def main(argv=None) -> int:
     p = sub.add_parser("originale", help="valore originale di uno pseudonimo dei fogli (es. PAZ-0147), in locale")
     p.add_argument("codice")
     p.set_defaults(fn=cmd_originale)
-    p = sub.add_parser("copie", help="crea copie anonime di un file o di una cartella (Clin_anonimizzati/)")
+    p = sub.add_parser("copie", help="crea copie pseudonimizzate di un file o di una cartella (Clin_anonimizzati/)")
     p.add_argument("percorso")
     p.add_argument("--uscita", help="cartella delle copie (predefinita: Clin_anonimizzati/ accanto ai file)")
     p.set_defaults(fn=cmd_copie)
-    p = sub.add_parser("avvia", help="protegge la cartella e crea le copie anonime (cio' che fa /clin)")
+    p = sub.add_parser("avvia", help="protegge la cartella e crea le copie pseudonimizzate (cio' che fa /clin)")
     p.add_argument("percorso", nargs="?", default=".")
     p.set_defaults(fn=cmd_avvia)
     p = sub.add_parser("escludi", help="dichiara senza dati di pazienti un file o una cartella (articoli, linee guida)")
@@ -700,6 +715,11 @@ def main(argv=None) -> int:
     p.add_argument("file")
     p.add_argument("uscita")
     p.set_defaults(fn=cmd_immagine)
+    p = sub.add_parser("anonimato", help="valuta una tabella con i tre criteri delle linee guida EDPB 02/2026")
+    p.add_argument("file")
+    p.add_argument("--k", type=int, default=5, help="persone minime per combinazione (predefinito 5)")
+    p.add_argument("--generalizza", metavar="USCITA", help="scrive prima una copia con eta', date e CAP meno precisi")
+    p.set_defaults(fn=cmd_anonimato)
     p = sub.add_parser("verifica", help="controlla che nelle copie non resti alcun dato originale noto")
     p.add_argument("cartella")
     p.set_defaults(fn=cmd_verifica)

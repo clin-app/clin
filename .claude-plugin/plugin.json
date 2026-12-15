@@ -1,7 +1,7 @@
 {
   "name": "clin",
-  "version": "2.4.63",
-  "description": "Anonimizza in locale documenti sanitari e dati di ricerca prima che l'agente li legga: Skill /clin, guardia sugli originali, risultati ricondotti ai dati reali.",
+  "version": "2.5.64",
+  "description": "Pseudonimizza in locale documenti sanitari e dati di ricerca prima che l'agente li legga: Skill /clin, guardia sugli originali, risultati ricondotti ai dati reali.",
   "author": {
     "name": "Clin",
     "url": "https://github.com/clin-app"
@@ -12,7 +12,7 @@
   "keywords": [
     "sanità",
     "privacy",
-    "anonimizzazione",
+    "pseudonimizzazione",
     "pseudonimizzazione",
     "ricerca clinica",
     "GDPR"

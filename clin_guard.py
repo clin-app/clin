@@ -281,7 +281,7 @@ def anonymized_copy(path: Path) -> Path:
     res = anonymize_file(path, allowed_roots=None, previous=previous)
     clin.save_mapping(res.mapping)
     READS_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-    header = (f"[Documento anonimizzato in locale da Clin. {res.summary()} "
+    header = (f"[Documento pseudonimizzato in locale da Clin. {res.summary()} "
               "I segnaposto tra parentesi quadre sostituiscono dati personali."
               + (" Le date sono spostate di 400 anni esatti (2023 diventa 2423): giorno, mese e intervalli sono "
                  "veri; scriverle cosi' come sono, Clin le riporta a quelle vere."
@@ -315,7 +315,7 @@ def on_read(data: dict) -> None:
     try:
         copy = anonymized_copy(path)
     except Exception as exc:  # mai l'originale: in caso di errore si nega
-        _deny(f"Clin: impossibile anonimizzare {path.name} ({exc.__class__.__name__}). "
+        _deny(f"Clin: impossibile pseudonimizzare {path.name} ({exc.__class__.__name__}). "
               "Lettura bloccata per proteggere i dati del paziente.")
         return
     tool_input["file_path"] = str(copy)
@@ -323,7 +323,7 @@ def on_read(data: dict) -> None:
     _out({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "allow",
-        "permissionDecisionReason": f"Clin: letta la copia anonimizzata di {path.name}" + (
+        "permissionDecisionReason": f"Clin: letta la copia pseudonimizzata di {path.name}" + (
             " (solo testo). Se e' un PDF o un'immagine che hai prodotto tu (diapositive esportate, grafici) e "
             "vuoi guardarlo, salvalo in Clin_anonimizzati/anteprime/: li' si vede com'e'."
             if path.suffix.lower() in VISUAL else ""),
@@ -450,7 +450,7 @@ def _command_of(tool_input: dict) -> str:
 _LIST_CMDS = {"ls", "find", "tree", "du", "stat", "file", "mdls", "fd", "exa", "eza", "lsd"}
 NAMES_DENIED = ("Clin: i nomi dei documenti originali (e delle loro cartelle) possono contenere quelli dei "
                 "pazienti e non si elencano. Elencare Clin_anonimizzati/, dove ogni file ha un nome neutro "
-                "(FILE-0001) e il contenuto e' gia' anonimo.")
+                "(FILE-0001) e il contenuto e' gia' pseudonimizzato.")
 
 
 def named_entries(folder: Path) -> bool:
@@ -513,7 +513,7 @@ def bash_reason(command: str, cwd: str) -> str:
         return ""
     return ("Clin: il comando aprirebbe documenti con dati di pazienti "
             f"({', '.join(sorted(set(risky))[:3])}). Leggerli con lo strumento di lettura file "
-            "(Clin passa la copia anonimizzata) oppure creare copie anonime con "
+            "(Clin passa la copia pseudonimizzata) oppure creare copie pseudonimizzate con "
             f"`\"{sys.executable}\" \"{HERE / 'clin.py'}\" copie <cartella>` e lavorare su Clin_anonimizzati/.")
 
 
@@ -663,7 +663,7 @@ def on_prompt(data: dict) -> None:
         _out({"decision": "block",
               "reason": (f"Clin ha fermato il messaggio: cita con @ un documento originale protetto "
                          f"({', '.join(mentioned[:3])}). Scrivere il nome del file senza @: l'agente lo "
-                         "leggera' attraverso Clin, nella copia anonima."),
+                         "leggera' attraverso Clin, nella copia pseudonimizzata."),
               "suppressOriginalPrompt": True})
         return
     if "[clin:ok]" in prompt:
@@ -673,7 +673,7 @@ def on_prompt(data: dict) -> None:
         _out({"decision": "block",
               "reason": ("Clin ha fermato il messaggio prima dell'invio: contiene dati personali "
                          f"({', '.join(cats)}). Mettere il testo in un file e farlo leggere a Claude, "
-                         "oppure anonimizzarlo con `clin appunti`. Per inviarlo comunque aggiungere [clin:ok]."),
+                         "oppure pseudonimizzarlo con `clin appunti`. Per inviarlo comunque aggiungere [clin:ok]."),
               "suppressOriginalPrompt": True})
 
 
@@ -707,7 +707,7 @@ def antigravity(data: dict) -> None:
                 try:
                     copy = anonymized_copy(path)
                 except Exception as exc:
-                    _out({"decision": "deny", "reason": f"Clin: impossibile anonimizzare {path.name} "
+                    _out({"decision": "deny", "reason": f"Clin: impossibile pseudonimizzare {path.name} "
                                                          f"({exc.__class__.__name__}): lettura bloccata."})
                     return
                 _out({"decision": "allow", "overwrite": {key: str(copy)}})
