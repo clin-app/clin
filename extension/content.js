@@ -407,7 +407,7 @@
             <div class="pipe">
               <figure class="p1">${stack(5)}<figcaption>Documento</figcaption></figure>${I.arrow}
               <figure class="p2">${stack(5)}<figcaption>Motore locale</figcaption></figure>${I.arrow}
-              <figure class="p3">${stack(5)}<figcaption>Copia anonima</figcaption></figure>
+              <figure class="p3">${stack(5)}<figcaption>Copia pseudonimizzata</figcaption></figure>
             </div>
             <div class="load-t"><b class="load-step">Avvio del motore locale…</b><span class="load-sub">Nessun dato lascia questo computer</span></div>
             <div class="bar"><div></div></div>
@@ -591,7 +591,7 @@
     const list = $(".sent");
     list.replaceChildren();
     if (!sentDocs.length) {
-      list.append(el("p", "hint", "Ancora nulla. I file e i testi anonimizzati inviati da questa scheda restano qui, per rivedere che cosa ha ricevuto l’IA."));
+      list.append(el("p", "hint", "Ancora nulla. I file e i testi pseudonimizzati inviati da questa scheda restano qui, per rivedere che cosa ha ricevuto l’IA."));
       return;
     }
     for (const d of sentDocs) {
@@ -976,7 +976,7 @@
       const msg = String(err?.message || err);
       const reload = /Extension context invalidated|message port closed/i.test(msg);
       const text = reload ? "Clin è stato aggiornato: ricaricare questa pagina e riprovare."
-        : `Anonimizzazione non riuscita (${msg}).`;
+        : `Pseudonimizzazione non riuscita (${msg}).`;
       if (mine.result) status(`${text} Nulla è stato inviato.`, true);
       else {
         $(".load").classList.add("fail");
@@ -1164,7 +1164,7 @@
   $(".dl").addEventListener("click", () => {
     if (!rv?.result?.files?.length) return;
     for (const f of rv.result.files) downloadFileObj(f);
-    status("File anonimizzato salvato nei Download.");
+    status("File pseudonimizzato salvato nei Download.");
   });
   // testo selezionato nell'anteprima -> pulsante «Copri la selezione» accanto alla selezione
   const selectionIn = () => (root.getSelection ? root.getSelection() : getSelection());

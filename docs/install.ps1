@@ -54,7 +54,7 @@ $lnk = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath("Desktop")) "
 $lnk.TargetPath = $pyw
 $lnk.Arguments = "`"$gui`""
 $lnk.WorkingDirectory = $dest
-$lnk.Description = "Clin - anonimizzazione locale"
+$lnk.Description = "Clin - pseudonimizzazione locale"
 $lnk.Save()
 
 Write-Host "`nPronto: icona Clin sul Desktop. Apro l'app." -ForegroundColor Green

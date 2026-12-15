@@ -46,7 +46,7 @@ async function withNer(texts) {
     } else {
       const st = ner.status ? ner.status() : { state: "missing", progress: 0 };
       if (st.state === "downloading") {
-        nerNote = `Download una tantum del modello locale in corso (${st.progress}%): intanto anonimizzazione attiva con le regole locali.`;
+        nerNote = `Download una tantum del modello locale in corso (${st.progress}%): intanto pseudonimizzazione attiva con le regole locali.`;
       } else {
         nerNote = "Modello locale non ancora pronto: nomi senza etichetta riconosciuti solo dal contesto.";
       }

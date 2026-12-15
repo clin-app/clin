@@ -29,7 +29,7 @@
       <span class="eyebrow">Per gli addetti ai lavori</span>
       <h1>Guida tecnica di <span class="clin">/Clin</span></h1>
       <p class="lede">Come <span class="clin">/Clin</span> riconosce e sostituisce i dati personali, come si integra negli agenti e nei sistemi dell’ospedale, che cosa garantisce e dove si ferma. Per IT, DPO, ricercatori e sviluppatori.</p>
-      <div class="doc-meta"><span>Versione 2.4</span><span>Licenza AGPL-3.0</span><span>Elaborazione locale</span></div>
+      <div class="doc-meta"><span>Versione 2.5</span><span>Licenza AGPL-3.0</span><span>Elaborazione locale</span></div>
     </div>
 
     <!-- ===================================================== 1 -->
@@ -65,7 +65,7 @@
         <li><b>Nessuna connessione verso altri siti</b>: la pagina dichiara una politica di sicurezza che consente richieste solo verso sé stessa; i documenti non lasciano il dispositivo.</li>
         <li><b>Correzione sul testo</b>: toccare un segnaposto lascia quel dato in chiaro, selezionare una parola la copre ovunque compaia; le scelte restano elencate sotto il testo e si annullano con un tocco.</li>
         <li><b>Modello tramite l’estensione</b>: da sola la pagina usa le regole; se sul computer è installata l’estensione, chiede i nomi senza etichetta al suo modello locale. I testi passano dalla pagina all’estensione, mai alla rete.</li>
-        <li><b>Scheda Ricerca</b>: tabelle (Excel, CSV) e documenti pronti per uno studio. Per ogni colonna: automatico, codice, togli o mantieni. Lo stesso paziente riceve lo stesso codice in tutti i file e i calcoli clinici restano giusti. Uscita pseudonimizzata (file chiave cifrato con parola d’ordine, AES-GCM) o anonima (nessuna chiave). Avviso sulle righe ancora riconoscibili per età, sesso, luogo; rapporto senza dati personali per comitato etico e DPO.</li>
+        <li><b>Scheda Ricerca</b>: tabelle (Excel, CSV) e documenti pronti per uno studio. Per ogni colonna: automatico, codice, togli o mantieni. Lo stesso paziente riceve lo stesso codice in tutti i file e i calcoli clinici restano giusti. Due uscite: «Pseudonimizzato» (file chiave cifrato con parola d’ordine, AES-GCM) e «Verso l’anonimato» (nessuna chiave, attributi meno precisi, combinazioni rare nascoste). Per ogni tabella la verifica dei tre criteri delle linee guida europee e un rapporto senza dati personali per comitato etico e DPO (<a href="#anonimato">Anonimato</a>).</li>
         <li><b>Tabella delle etichette</b> solo nella scheda del browser (nell’app installata sul telefono, nel dispositivo), con scadenza dopo 12 ore.</li>
         <li><b>Più documenti insieme</b>: PDF, Word, foto e testi copiati ricevono le stesse etichette, così la risposta dell’IA si riconduce in un passaggio.</li>
         <li>Le date diventano etichette ([DATA_1]); le foto vengono coperte direttamente sui pixel e si possono condividere così.</li>
@@ -77,13 +77,13 @@
         <li><b>Clin.app</b> su macOS usa i pacchetti dell’ambiente in cui è installato <span class="clin">/Clin</span>; dopo un aggiornamento si ricrea ripetendo l’installazione.</li>
       </ul>
       <h3 id="estensione">Estensione per Chrome ed Edge</h3>
-      <p>Si attiva solo sulle pagine di ChatGPT, Claude, Gemini, Copilot e Mistral. Ferma ciò che si incolla o si trascina nella chat (testo, PDF, Word, PowerPoint, Excel, foto), lo anonimizza sul computer e mostra una finestra di controllo prima dell’invio.</p>
+      <p>Si attiva solo sulle pagine di ChatGPT, Claude, Gemini, Copilot e Mistral. Ferma ciò che si incolla o si trascina nella chat (testo, PDF, Word, PowerPoint, Excel, foto), lo pseudonimizza sul computer e mostra una finestra di controllo prima dell’invio.</p>
       <ul>
         <li><b>Tutto dentro l’estensione</b>: motore, lettura dei PDF, OCR e modello per i dati personali (CLINER, eseguito nel browser). Dopo l’installazione non fa richieste di rete; la versione per il Chrome Web Store scarica il modello una sola volta, con verifica dell’impronta SHA-256.</li>
         <li><b>Finestra di controllo</b>: anteprima del documento coperto e dati trovati per tipo, ciascuno con un interruttore; una parola sfuggita si aggiunge a mano. Un testo breve senza dati personali passa senza domande.</li>
-        <li><b>Al sito arriva</b> lo stesso tipo di file, con i dati sostituiti: nei PDF ridisegnati c’è anche un livello di testo già anonimizzato.</li>
+        <li><b>Al sito arriva</b> lo stesso tipo di file, con i dati sostituiti: nei PDF ridisegnati c’è anche un livello di testo già pseudonimizzato.</li>
         <li><b>Risposta con i nomi veri</b> in un pannello che la pagina della chat non può leggere.</li>
-        <li>Senza estensione, un file trascinato nella chat raggiunge subito il fornitore, prima di qualsiasi anonimizzazione.</li>
+        <li>Senza estensione, un file trascinato nella chat raggiunge subito il fornitore, prima di qualsiasi pseudonimizzazione.</li>
         <li><b>Stesso risultato dell’app e della skill</b>: stesso motore (gli stessi file Python, eseguiti con Pyodide), stesso modello CLINER e stessa soglia. La build dell’estensione ricompila ogni volta il motore e si ferma se non è identico a quello del computer. Prova: <code>tools/confronto_estensione.py</code> (150 referti sintetici: stessi 1660 dati tolti, testi identici) e <code>tools/confronto_file.py</code> (gli stessi referti come PDF e come scansioni, riletti con l’OCR).</li>
       </ul>
     </section>
@@ -141,7 +141,7 @@
       <p>Un agente che lavora solo sulle copie deve arrivare agli stessi risultati che avrebbe ottenuto sugli originali. Per questo, nelle copie per gli agenti:</p>
       <ul>
         <li>nei PDF il dato coperto non è un riquadro nero muto: al suo posto c’è il codice (<code>PAZ-0001</code>, <code>MED-0002</code>) o la data spostata, scritti e leggibili come testo, così lettere, referti ed export si collegano;</li>
-        <li>le scansioni ricevono un livello di testo invisibile, già anonimo, con le parole lette dall’OCR: l’agente le legge senza dover fare l’OCR;</li>
+        <li>le scansioni ricevono un livello di testo invisibile, già pseudonimizzato, con le parole lette dall’OCR: l’agente le legge senza dover fare l’OCR;</li>
         <li>ogni copia e ogni sottocartella ha un nome neutro (<code>FILE-0001</code>, <code>CART-0001</code>), senza cercare di capire quali nomi siano sensibili: «Rossi Mario/cartella_clinica.pdf» diventa «CART-0001/FILE-0005». I codici sono stabili tra le sessioni; nei risultati <code>FILE-0005</code> torna il nome vero del file. Un nominativo scritto nel nome del file («Mario_Rossi_…») viene tolto anche dal documento;</li>
         <li>i fogli di calcolo si trattano per primi: il nome del registro dà il codice, e lo stesso codice compare nelle lettere che citano quel paziente;</li>
         <li>le colonne «Cognome» e «Nome» separate ricevono lo stesso codice; nel risultato ogni colonna torna alla sua parte («Rossi», «Mario») e «PAZ-0001 PAZ-0001» (le due colonne unite) torna al nominativo una volta sola;</li>
@@ -195,7 +195,7 @@
       <table>
         <thead><tr><th>Evento</th><th>Effetto</th></tr></thead>
         <tbody>
-          <tr><td>Lettura di un originale</td><td>L’agente riceve la copia con le etichette; se l’anonimizzazione non riesce, la lettura viene negata</td></tr>
+          <tr><td>Lettura di un originale</td><td>L’agente riceve la copia con le etichette; se la pseudonimizzazione non riesce, la lettura viene negata</td></tr>
           <tr><td>Comandi sugli originali</td><td><code>cat</code>, <code>head</code>, ricerche, script che li aprono: negati</td></tr>
           <tr><td>Elenchi degli originali</td><td><code>ls</code>, <code>find</code>, <code>tree</code>, Glob su una cartella con documenti originali: negati, perché i nomi dei file possono contenere quelli dei pazienti; si elenca <code>Clin_anonimizzati/</code></td></tr>
           <tr><td>Output dei comandi</td><td>Ripulito dai dati personali (Claude Code)</td></tr>
@@ -288,14 +288,15 @@ irm https://clin-app.github.io/clin/install.ps1 | iex                    # app d
       <table>
         <thead><tr><th>Comando</th><th>Funzione</th></tr></thead>
         <tbody>
-          <tr><td><code>testo FILE</code></td><td>Stampa il testo anonimizzato di un documento</td></tr>
-          <tr><td><code>copie PERCORSO [--uscita DIR]</code></td><td>Copie anonime di un file o di una cartella</td></tr>
+          <tr><td><code>testo FILE</code></td><td>Stampa il testo pseudonimizzato di un documento</td></tr>
+          <tr><td><code>copie PERCORSO [--uscita DIR]</code></td><td>Copie pseudonimizzate di un file o di una cartella</td></tr>
           <tr><td><code>pseudonimizza FILE|-</code></td><td>Testo, HL7, FHIR o CSV da file o stdin a stdout</td></tr>
           <tr><td><code>immagine IN OUT.png</code></td><td>Screenshot o foto con i dati coperti</td></tr>
-          <tr><td><code>appunti</code> / <code>ripristina</code></td><td>Anonimizza gli appunti / rimette i dati reali</td></tr>
+          <tr><td><code>appunti</code> / <code>ripristina</code></td><td>Pseudonimizza gli appunti / rimette i dati reali</td></tr>
           <tr><td><code>risultati CARTELLA</code></td><td>Riconduce ai dati reali i file prodotti</td></tr>
           <tr><td><code>originale CODICE</code></td><td>Valore originale di un codice (es. PAZ-0147)</td></tr>
           <tr><td><code>verifica CARTELLA</code></td><td>Controlla che nelle copie non resti alcun dato originale noto</td></tr>
+          <tr><td><code>anonimato FILE [--k N] [--generalizza USCITA]</code></td><td>Valuta una tabella con i tre criteri delle linee guida EDPB 02/2026 (<a href="#anonimato">Anonimato</a>)</td></tr>
           <tr><td><code>impostazioni</code></td><td>Mostra o modifica le impostazioni</td></tr>
           <tr><td><code>servizio</code> / <code>chiave</code></td><td>Servizio HTTP / nuova chiave di cifratura</td></tr>
           <tr><td><code>mcp</code> / <code>collega CLIENT</code></td><td>Server MCP / collegamento a Claude Desktop o Claude Code</td></tr>
@@ -309,11 +310,52 @@ irm https://clin-app.github.io/clin/install.ps1 | iex                    # app d
       </table>
     </section>
 
+    <!-- ===================================================== anonimato -->
+    <section id="anonimato">
+      <h2>Anonimato e linee guida europee</h2>
+      <p>Le <b>Linee guida EDPB 02/2026 sull’anonimizzazione</b> (7 luglio 2026) dicono quando un dato smette di essere personale: quando la probabilità di riconoscere la persona è, nella realtà, insignificante per tutti quelli che possono riceverlo. Togliere nomi e codici non basta. <span class="clin">/Clin</span> si adegua così.</p>
+      <h3 id="cosa-produce">Che cosa produce Clin, detto con le parole giuste</h3>
+      <table class="testo">
+        <thead><tr><th>Uscita</th><th>Che cos’è per il GDPR</th></tr></thead>
+        <tbody>
+          <tr><td>Documenti e testi con segnaposto, copie per l’IA</td><td><b>Dato personale pseudonimizzato</b>: chi ha la tabella dei segnaposto risale alle persone, e un testo clinico descrive comunque una persona in modo unico. Riduce i dati inviati (minimizzazione); servono base giuridica e, con un fornitore di IA che lavora per conto del titolare, un accordo sul trattamento (par. 15).</td></tr>
+          <tr><td>Tabelle con codici (<code>PAZ-0001</code>) e file chiave</td><td><b>Dato personale pseudonimizzato</b>: reversibile con la chiave, collegabile tra file con gli stessi codici.</td></tr>
+          <tr><td>Tabelle «Verso l’anonimato»</td><td>Anonime <b>solo se</b> la verifica dei tre criteri lo dice, e solo per chi non conserva gli originali (par. 37).</td></tr>
+        </tbody>
+      </table>
+      <p>Per questo <span class="clin">/Clin</span> non chiama «anonimo» un file solo perché è senza chiave (par. 40: non usare «anonimo» se le persone restano identificabili).</p>
+      <h3 id="tre-criteri">I tre criteri, verificati su ogni tabella</h3>
+      <table class="testo">
+        <thead><tr><th>Criterio</th><th>Che cosa controlla Clin</th></tr></thead>
+        <tbody>
+          <tr><td>Mappatura (par. 50-51)</td><td>Identificativi diretti rimasti (intestazioni e celle), codici e pseudonimi, colonne di testo libero</td></tr>
+          <tr><td>Nessun record isolabile (par. 55)</td><td>Combinazioni di valori uniche. Il record è l’insieme delle righe della stessa persona. Conta a parte chi è unico già per ciò che altri possono sapere: età, sesso, date, luoghi (par. 98)</td></tr>
+          <tr><td>Nessun collegamento (par. 60)</td><td>Presenza e precisione degli attributi che esistono anche in altre fonti (giorno esatto, codice postale intero, anni esatti); codici che legano i record ad altri file</td></tr>
+          <tr><td>Nessuna inferenza (par. 67)</td><td>Gruppi in cui almeno il 90% delle persone ha lo stesso valore sanitario (Esempio 12); valore uguale per tutti, che rivela il dato a chi sa che la persona è nel dataset</td></tr>
+        </tbody>
+      </table>
+      <p>L’approccio è quello <b>semplificato</b> (par. 48): non considera chi riceverà i dati né con quali mezzi, quindi è prudente. Un esito «non anonimo» non è definitivo: il titolare può proseguire con l’approccio contestuale (par. 96). Un esito «anonimo» va rivalutato nel tempo (par. 35). Gli esempi 10, 12 e 24 delle linee guida sono nei test di <span class="clin">/Clin</span> e danno l’esito che le linee guida indicano.</p>
+      <h3 id="generalizzare">Rendere i dati meno precisi</h3>
+      <p>Nella scheda Ricerca, «Verso l’anonimato» non crea alcuna chiave e abbassa la precisione di ciò che altri possono conoscere:</p>
+      <table class="testo">
+        <thead><tr><th>Attributo</th><th>Diventa</th></tr></thead>
+        <tbody>
+          <tr><td>Età</td><td>Fascia di 5 anni; <code>90+</code> oltre gli 89</td></tr>
+          <tr><td>Data di nascita</td><td>Anno</td></tr>
+          <tr><td>Altre date</td><td>Anno e mese</td></tr>
+          <tr><td>Codice postale</td><td>Prime due cifre</td></tr>
+          <tr><td>Combinazioni condivise da meno di 5 persone</td><td>Attributi nascosti (<code>*</code>); i valori clinici della riga restano</td></tr>
+        </tbody>
+      </table>
+      <p>Il <b>rapporto</b> riporta per ogni file le scelte, la generalizzazione e l’esito dei tre criteri con i paragrafi di riferimento, senza alcun dato personale: è la documentazione del processo che le linee guida chiedono di conservare (par. 41). Dal terminale: <code>clin.py anonimato FILE [--k 5] [--generalizza USCITA]</code>; il codice di uscita è 0 solo se i tre criteri sono soddisfatti.</p>
+      <div class="callout"><b>Che cosa resta al titolare.</b> Scegliere per chi il dato deve essere anonimo, valutare le altre informazioni a cui quei soggetti possono arrivare, decidere se cancellare gli originali, e confermare colonna per colonna ciò che un programma non può sapere: una colonna con un nome insolito può descrivere qualcosa che altri conoscono della persona.</div>
+    </section>
+
     <!-- ===================================================== 9 -->
     <section id="limiti">
       <h2>Limiti e responsabilità</h2>
       <ul>
-        <li>I dati pseudonimizzati restano dati personali (GDPR, considerando 26): servono comunque base giuridica, DPIA e, per i fornitori di IA, un accordo sul trattamento.</li>
+        <li>I dati pseudonimizzati restano dati personali (GDPR, considerando 26; Linee guida EDPB 02/2026): servono comunque base giuridica, DPIA e, per i fornitori di IA, un accordo sul trattamento. Quando un file può dirsi anonimo: <a href="#anonimato">Anonimato e linee guida europee</a>.</li>
         <li><span class="clin">/Clin</span> riduce il rischio; non sostituisce la verifica di chi lo usa. Le pagine lette con l’OCR richiedono sempre un controllo visivo.</li>
         <li>Il controllo in uscita del servizio confronta solo dati già visti da <span class="clin">/Clin</span>; i nomi mai incontrati si riconoscono dalle regole e dal modello locale.</li>
         <li>Un nome presente nel nome di un file originale resta visibile negli elenchi della cartella; le copie hanno nomi già ripuliti.</li>

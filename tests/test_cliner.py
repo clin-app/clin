@@ -118,12 +118,21 @@ class TestRicerca(unittest.TestCase):
         self.assertNotIn("Carbone", out)
         self.assertNotIn("[PERSONA", out)                     # coperto e basta: niente da ripristinare
 
-    def test_righe_riconoscibili(self):
+    def test_verso_l_anonimato(self):
         import json
-        self.run_table(giorni=40, colonne={"in": {"4": "keep"}})
-        u = json.loads(self.web.table_uniqueness(str(self.dir / "out.csv")))[0]
-        self.assertEqual((u["righe"], u["uniche"]), (3, 1))
-        self.assertEqual(u["colonne"], ["Eta", "Sesso", "CAP"])
+        # il CAP, che Clin toglierebbe, qui e' «Mantieni»: viene tenuto ma reso meno preciso
+        r, out = self.run_table(giorni=40, anonimo=True, generalizza=True, k=1, colonne={"in": {"4": "keep"}})
+        self.assertEqual(r["generalizzazione"][0]["generalizzate"], ["Eta", "CAP", "Data ricovero"])
+        self.assertIn("75-79", out)                           # eta' in fasce
+        self.assertIn("40***", out)                           # codice postale: prime due cifre
+        self.assertNotIn("/2025", out)                        # date al mese, non al giorno
+        r, out = self.run_table(giorni=40, anonimo=True, generalizza=True, k=2, colonne={"in": {"4": "keep"}})
+        self.assertEqual(r["generalizzazione"][0]["persone_nascoste"], 2)   # due persone, ciascuna sola nella sua combinazione
+        self.assertNotIn("75-79", out)                        # attributi nascosti, valori clinici rimasti
+        self.assertIn("12,1", out)
+        v = json.loads(self.web.anonimato(str(self.dir / "out.csv")))[0]
+        self.assertFalse(v["anonimo"])                        # restano codici e attributi collegabili: va detto
+        self.assertTrue(any("NON puo' essere considerata anonima" in line for line in v["rapporto"]))
 
 
 if __name__ == "__main__":

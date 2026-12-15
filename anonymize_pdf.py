@@ -60,7 +60,7 @@ def _print_result(res, verbose: bool) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Anonimizzatore PDF per documenti sanitari (Clin): rimuove sempre tutti i dati personali",
+        description="Pseudonimizzatore PDF per documenti sanitari (Clin): rimuove sempre tutti i dati personali",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("input_path", help="File PDF o cartella di input")

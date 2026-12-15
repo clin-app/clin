@@ -74,7 +74,7 @@ for prompt, f in pairs:
                     step["out"] = [f"Read {max(1, len(lines))} lines"] if not txt.startswith("PDF") else ["Read PDF (1 pagina)"]
                     if "/Clin_anonimizzati/" not in path and "letture" not in path:
                         name = path.rsplit("/", 1)[-1]
-                        steps.append({"type": "clin", "text": f"letta la copia anonimizzata di {name}: l'originale non entra nella conversazione"})
+                        steps.append({"type": "clin", "text": f"letta la copia pseudonimizzata di {name}: l'originale non entra nella conversazione"})
                 elif step["name"] == "Write":
                     n = len((inp.get("content") or "").splitlines())
                     step["out"] = [f"Wrote {n} lines to {clean(inp.get('file_path', ''))}"]

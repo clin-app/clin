@@ -1,7 +1,7 @@
 {
-  "name": "Clin - Clinical Data Anonymizer for AI",
+  "name": "Clin - Clinical Data Pseudonymizer for AI",
   "short_name": "Clin",
-  "description": "Anonimizzazione sul telefono di foto, PDF e testi sanitari prima dell'invio a un'IA.",
+  "description": "Pseudonimizzazione sul telefono di foto, PDF e testi sanitari prima dell'invio a un'IA.",
   "lang": "it",
   "start_url": "./",
   "scope": "./",

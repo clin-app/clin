@@ -27,7 +27,7 @@ SERVER_INFO = {"name": "clin", "version": "2.0.0"}
 PROTOCOL_VERSION = "2025-06-18"
 
 INSTRUCTIONS = (
-    "Clin anonimizza documenti sanitari in locale. Quando l'utente chiede di "
+    "Clin pseudonimizza documenti sanitari in locale. Quando l'utente chiede di "
     "lavorare su un referto, una cartella clinica, una lettera di dimissione o un "
     "foglio di dati di pazienti presente sul suo computer, usa lo strumento "
     "`anonimizza_documento` con il percorso del file invece di chiedergli di "
@@ -41,7 +41,7 @@ INSTRUCTIONS = (
 TOOLS = [
     {
         "name": "anonimizza_documento",
-        "title": "Leggi un documento sanitario anonimizzato",
+        "title": "Leggi un documento sanitario pseudonimizzato",
         "description": (
             "Apre un documento sul computer dell'utente (PDF, Word .docx, Excel, CSV, "
             "TXT, immagini JPG/PNG lette con OCR) e ne restituisce il testo con i dati sensibili sostituiti da "
@@ -60,13 +60,13 @@ TOOLS = [
     },
     {
         "name": "crea_copie_anonime",
-        "title": "Crea copie anonimizzate dei documenti",
+        "title": "Crea copie pseudonimizzate dei documenti",
         "description": (
-            "Crea sul computer dell'utente copie anonimizzate (PDF con riquadri neri "
+            "Crea sul computer dell'utente copie pseudonimizzate (PDF con riquadri neri "
             "irreversibili, fogli di calcolo con pseudonimi) di un file o di tutti i "
             "documenti di una cartella, sottocartelle comprese. I documenti non modificati "
             "dall'ultima volta non vengono rielaborati. Restituisce il numero di file, la "
-            "cartella di destinazione e i nomi (anonimi) delle copie, nessun contenuto."
+            "cartella di destinazione e i nomi (neutri) delle copie, nessun contenuto."
         ),
         "inputSchema": {
             "type": "object",
@@ -93,7 +93,7 @@ def tool_anonimizza_documento(args: Dict[str, Any]) -> str:
     anonymize_engine.DATE_SHIFT = clin_settings.date_shift()   # le date restano date, spostate
     res = anonymize_file(Path(str(args.get("percorso", ""))), allowed_roots=allowed_roots())
     head = [
-        "[Documento anonimizzato in locale da Clin. I segnaposto tra parentesi "
+        "[Documento pseudonimizzato in locale da Clin. I segnaposto tra parentesi "
         "quadre sostituiscono dati personali: non tentare di ricostruirli.]",
         res.summary(),
     ]
@@ -308,7 +308,7 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
     out_dir.mkdir(parents=True, exist_ok=True)
     index_path.write_text(json.dumps({"impostazioni": settings_fp, "file": index}), encoding="utf-8")
 
-    lines = [f"Copie anonimizzate pronte: {batch.processed + reused} su {total}"
+    lines = [f"Copie pseudonimizzate pronte: {batch.processed + reused} su {total}"
              + (f" ({reused} gia' aggiornate, non rielaborate)." if reused else "."),
              f"Copie in: {out_dir}"]
     if batch.failed:
@@ -332,7 +332,7 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
         closed: Dict[str, int] = {}
         for f in closed_files:
             closed[f.suffix.lower()] = closed.get(f.suffix.lower(), 0) + 1
-        lines.append("Formati non anonimizzabili, lasciati chiusi: "
+        lines.append("Formati non pseudonimizzabili, lasciati chiusi: "
                      + ", ".join(f"{n} {e}" for e, n in sorted(closed.items()))
                      + ". Chiedere all'utente di esportarli in PDF, Word, Excel o CSV.")
     if missing_lib:

@@ -1,6 +1,6 @@
 # Clin per Claude Code
 
-Clin anonimizza in locale documenti sanitari e dati di ricerca prima che l'agente li
+Clin pseudonimizza in locale documenti sanitari e dati di ricerca prima che l'agente li
 legga. Questo plugin porta in Claude Code la Skill `/clin`, la guardia sugli
 originali e il server MCP di Clin, in un'installazione sola.
 
@@ -20,7 +20,7 @@ dati senza etichetta (circa 800 MB, una volta sola, impronta SHA-256 verificata)
 Si apre Claude Code nella cartella dei dati e si scrive `/clin`. Da quel momento:
 
 - la cartella è protetta: gli originali non si possono leggere, cercare né stampare;
-- in `Clin_anonimizzati/` nascono le copie anonime di PDF, Word, PowerPoint, foto,
+- in `Clin_anonimizzati/` nascono le copie pseudonimizzate di PDF, Word, PowerPoint, foto,
   Excel, CSV e dataset statistici, e l'agente lavora solo su quelle;
 - a fine risposta i risultati (tabelle, relazioni, presentazioni) vengono ricondotti
   ai dati reali in una cartella che l'agente non vede.

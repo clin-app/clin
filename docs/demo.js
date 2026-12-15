@@ -43,7 +43,7 @@
     return out.join('');
   }
   const mentions = text => text.split(/(@[\w.\-/]+)/g);        // testo e file allegati con @
-  const slashMenu = (cls) => `<div class="${cls}-mi on"><b>/clin</b><span>Anonimizza documenti sanitari e dati di ricerca in locale con Clin (user)</span></div><div class="${cls}-mi"><b>/clear</b><span>Clear conversation history and free up context</span></div><div class="${cls}-mi"><b>/compact</b><span>Clear conversation history but keep a summary in context</span></div>`;
+  const slashMenu = (cls) => `<div class="${cls}-mi on"><b>/clin</b><span>Pseudonimizza documenti sanitari e dati di ricerca in locale con Clin (user)</span></div><div class="${cls}-mi"><b>/clear</b><span>Clear conversation history and free up context</span></div><div class="${cls}-mi"><b>/compact</b><span>Clear conversation history but keep a summary in context</span></div>`;
 
   // streaming del testo dell'agente, condiviso dalle due viste
   function stream(el, text, scroll, done) {

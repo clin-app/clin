@@ -32,7 +32,7 @@ bold() { printf '\033[1m%s\033[0m\n' "$*"; }
 step() { printf '\n\033[1m%s\033[0m %s\n' "→" "$*"; }
 fail() { printf '\n\033[31mErrore:\033[0m %s\n' "$*" >&2; exit 1; }
 
-bold "Clin · anonimizzazione locale di documenti sanitari"
+bold "Clin · pseudonimizzazione locale di documenti sanitari"
 
 # --- 1. Python ---------------------------------------------------------------
 PY="$(command -v python3 || true)"
@@ -117,7 +117,7 @@ cat <<EOF
   1. Aprire Claude Code, Codex o Antigravity nella cartella dei dati
      (in una nuova sessione).
   2. Scrivere  /clin
-  3. L'agente lavora solo sulle copie anonime in Clin_anonimizzati/.
+  3. L'agente lavora solo sulle copie pseudonimizzate in Clin_anonimizzati/.
 
   Disinstallare:  "$VPY" "$DEST/clin.py" disinstalla
 EOF

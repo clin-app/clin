@@ -282,3 +282,4 @@ canvas { width: 100%; height: auto; border-radius: var(--r-sm); background: var(
 .st-files .btn { flex: none; }
 .st-warn p { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #fdf1df; color: var(--warn); font-size: 14px; }
 @media (max-width: 440px) { .seg .n { display: none; } }   /* tre schede: sul telefono senza numeri, il logo resta libero */
+.st-warn p.ok { background: #e7f4e4; color: var(--forest-2); }

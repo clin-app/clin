@@ -12,7 +12,7 @@ async function ensureEngine() {
     await chrome.offscreen.createDocument({
       url: "offscreen.html",
       reasons: ["WORKERS"],
-      justification: "Motore di anonimizzazione locale (Python/WebAssembly)",
+      justification: "Motore di pseudonimizzazione locale (Python/WebAssembly)",
     });
   } catch (err) {
     if (!String(err).includes("single offscreen")) throw err;  // gia' in creazione

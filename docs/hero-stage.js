@@ -95,7 +95,7 @@
       });
       await wait(T + 200);
       scan.classList.remove('on');
-      status.textContent = 'Anonimizzato in locale';
+      status.textContent = 'Pseudonimizzato in locale';
       status.classList.add('done');
       await wait(3400);
       body.classList.add('out');
@@ -107,7 +107,7 @@
   if (still.matches) {
     show(0);
     content.querySelectorAll('.pii').forEach(el => { el.textContent = el.dataset.repl; el.classList.add('done'); });
-    status.textContent = 'Anonimizzato in locale';
+    status.textContent = 'Pseudonimizzato in locale';
     status.classList.add('done');
   } else {
     run();

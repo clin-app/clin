@@ -1,8 +1,8 @@
 <p align="center"><img src="assets/logo.svg" width="88" alt="Clin"></p>
 
 <h1 align="center">Clin</h1>
-<p align="center"><b>Clinical Data Anonymizer for AI</b><br>
-Anonimizzazione locale di documenti sanitari prima dell'uso con l'intelligenza artificiale.</p>
+<p align="center"><b>Clinical Data Pseudonymizer for AI</b><br>
+Pseudonimizzazione locale di documenti sanitari prima dell'uso con l'intelligenza artificiale.</p>
 
 ---
 
@@ -51,7 +51,7 @@ ha bisogno del plugin: le due installazioni insieme eseguono la guardia due volt
 
 Poi si apre Claude Code (terminale, IDE o scheda Code di Claude Desktop) nella
 cartella dei dati e si scrive `/clin`. Clin protegge la cartella, crea copie
-anonime di Excel, CSV, PDF, Word e file di testo in `Clin_anonimizzati/`
+pseudonimizzate di Excel, CSV, PDF, Word e file di testo in `Clin_anonimizzati/`
 (sottocartelle comprese) e Claude lavora solo su quelle. Ogni copia e ogni
 sottocartella ha un nome neutro (`FILE-0001`, `CART-0001`): il nome vero, che può
 contenere quello del paziente, non arriva mai all'agente; Clin sa in locale da
@@ -77,7 +77,7 @@ Che cosa copre `/clin`:
   quelli veri in ogni forma (`2423-05-14`, `14 maggio 2423`, `May 14, 2423`,
   `maggio 2423`, `Q2 2423`, `nel 2423`, colonne `anno`).
   La prova `python3 tools/prova_analisi.py` esegue le stesse analisi su uno studio
-  simulato reale e sulle copie anonime e confronta i risultati ricondotti con la
+  simulato reale e sulle copie pseudonimizzate e confronta i risultati ricondotti con la
   verità, file per file.
   Limite dichiarato: giorno e mese sono quelli veri e la regola dei 400 anni è
   pubblica, quindi le date sono mascherate, non segrete. Chi preferisce date non
@@ -89,7 +89,7 @@ Che cosa copre `/clin`:
   `.ipynb`, R Markdown/Quarto, SVG tornano con i dati reali nella cartella dei
   risultati. PDF e immagini prodotti dall'agente no.
 - **Analisi ricostruibili**: nelle copie i PDF portano il codice (`PAZ-0001`) al posto
-  del nome e le scansioni un livello di testo invisibile già anonimo, così lettere,
+  del nome e le scansioni un livello di testo invisibile già pseudonimizzato, così lettere,
   referti ed export si collegano; Cognome e Nome in colonne separate tornano ognuno
   al suo posto; due omonimi restano distinti dal codice fiscale o, se manca, dalla
   data di nascita; un nome
@@ -109,10 +109,10 @@ Senza riga di comando: `python3 clin.py` apre l'applicazione grafica.
 | Modo | Per chi | Cosa riceve l'IA |
 |---|---|---|
 | **Applicazione** | Chi deve condividere file | PDF con oscuramento irreversibile, Excel e CSV con pseudonimi |
-| **Collegamento MCP** | Chat di Claude Desktop, Cursor e altri client MCP | Solo il testo anonimizzato del file indicato |
-| **Modalità appunti** | ChatGPT, Gemini, Copilot e qualunque chat nel browser | Il testo copiato, già anonimizzato al momento dell'incolla |
-| **Estensione Chrome/Edge** | ChatGPT, Claude, Gemini, Copilot, Mistral nel browser | Testi e file intercettati nella pagina e anonimizzati prima dell'invio |
-| **Guardia per agenti** | Claude Code, Codex, Antigravity su cartelle di dati (`/clin`) | Solo copie anonime: gli originali vengono intercettati dagli hook |
+| **Collegamento MCP** | Chat di Claude Desktop, Cursor e altri client MCP | Solo il testo pseudonimizzato del file indicato |
+| **Modalità appunti** | ChatGPT, Gemini, Copilot e qualunque chat nel browser | Il testo copiato, già pseudonimizzato al momento dell'incolla |
+| **Estensione Chrome/Edge** | ChatGPT, Claude, Gemini, Copilot, Mistral nel browser | Testi e file intercettati nella pagina e pseudonimizzati prima dell'invio |
+| **Guardia per agenti** | Claude Code, Codex, Antigravity su cartelle di dati (`/clin`) | Solo copie pseudonimizzate: gli originali vengono intercettati dagli hook |
 | **Telefono** | iPhone e Android, con qualunque app di IA | Foto con riquadri neri e testo con segnaposto, prodotti sul telefono |
 
 ---
@@ -127,7 +127,7 @@ sicurezza (`Content-Security-Policy: connect-src 'self'`) che **impedisce
 qualunque connessione verso altri siti**: i dati non possono lasciare il
 telefono. Dopo il primo avvio l'app funziona anche senza rete.
 
-Il testo anonimizzato si corregge direttamente: **toccare un segnaposto** lascia
+Il testo pseudonimizzato si corregge direttamente: **toccare un segnaposto** lascia
 quel dato in chiaro, **selezionare una parola** la copre ovunque compaia. Le
 scelte fatte restano elencate sotto il testo e si annullano con un tocco.
 
@@ -142,15 +142,27 @@ passano dalla pagina all'estensione, mai alla rete.
 - per ogni colonna si sceglie *Automatico*, *Codice*, *Togli* o *Mantieni*;
 - lo stesso paziente riceve lo stesso codice in tutti i file; le date sono
   spostate in modo che i calcoli clinici restino giusti;
-- uscita **pseudonimizzata** (si torna ai dati veri solo con il file chiave) o
-  **anonima** (nessuna chiave, nessun segnaposto ripristinabile);
+- due uscite: **pseudonimizzata** (si torna ai dati veri solo con il file chiave;
+  resta un dato personale) o **verso l'anonimato** (nessuna chiave; età in fasce di
+  5 anni, data di nascita all'anno, altre date al mese, CAP alle prime due cifre,
+  combinazioni condivise da meno di 5 persone nascoste);
+- per ogni tabella la **verifica dei tre criteri** delle Linee guida EDPB 02/2026
+  sull'anonimizzazione (nessun record isolabile, nessun collegamento, nessuna
+  inferenza), con l'approccio semplificato: Clin dice se il file può dirsi anonimo
+  o resta un dato personale, e non lo chiama anonimo solo perché manca la chiave;
 - il **file chiave** (`.clinkey`) è cifrato con una parola d'ordine (AES-GCM,
   PBKDF2) e resta all'utente: riaprendolo, i file successivi dello studio ricevono
   gli stessi codici;
-- un **avviso** segnala le righe che restano riconoscibili per combinazione di età,
-  sesso, luogo, anno o professione;
-- un **rapporto** senza dati personali riassume cosa è stato fatto, per comitato
-  etico e DPO.
+- un **rapporto** senza dati personali riassume scelte, generalizzazione ed esito
+  dei criteri con i paragrafi di riferimento: è la documentazione del processo
+  che le linee guida chiedono di conservare, utile a comitato etico e DPO.
+
+Dal terminale, la stessa verifica su qualunque CSV o Excel (`clin_anonimato.py`):
+
+```bash
+python3 clin.py anonimato dataset.csv                       # esito dei tre criteri
+python3 clin.py anonimato dataset.csv --generalizza out.csv # prima rende i dati meno precisi
+```
 
 | Contenuto | Cosa fa Clin sul telefono |
 |---|---|
@@ -158,7 +170,7 @@ passano dalla pagina all'estensione, mai alla rete.
 | PDF | Estrae il testo di tutte le pagine e lo restituisce con segnaposto |
 | Word (.docx), CSV, TXT | Testo con segnaposto; nei CSV le colonne identificative sono riconosciute dall'intestazione |
 | Audio | La registrazione va trascritta con il telefono (iPhone: Note vocali o dettatura; Android: Registratore); la trascrizione si incolla in Clin |
-| Testo copiato | «Incolla dagli appunti» → «Anonimizza» |
+| Testo copiato | «Incolla dagli appunti» → «Pseudonimizza» |
 
 Ogni parola dell'immagine si può oscurare o scoprire con un tocco, prima di
 condividerla.
@@ -183,7 +195,7 @@ condividerla.
      Immagini, PDF, Testo;
   3. azioni: «Estrai testo da Input comando rapido» (lettura sul telefono),
      «Copia negli appunti», «Apri URL» con l'indirizzo di Clin;
-  4. in Clin: «Incolla dagli appunti» → «Anonimizza».
+  4. in Clin: «Incolla dagli appunti» → «Pseudonimizza».
 
 ### Pubblicazione dell'app web
 
@@ -216,7 +228,7 @@ Per chi usa le chat IA nel browser (per esempio sul PC del reparto), l'estension
 **Clin per Chrome ed Edge** lavora direttamente nella pagina della chat:
 
 - testo incollato, file trascinati e file scelti con la graffetta vengono fermati
-  **prima** che il sito li riceva, anonimizzati sul computer e inseriti nel campo
+  **prima** che il sito li riceva, pseudonimizzati sul computer e inseriti nel campo
   della chat come testo con segnaposto (PDF, Word, TXT, CSV e foto con OCR);
 - prima che qualcosa entri nella chat si apre la **finestra di controllo**: a sinistra
   l'anteprima reale del documento già coperto (pagine, zoom), a destra i dati trovati,
@@ -237,7 +249,7 @@ Per chi usa le chat IA nel browser (per esempio sul PC del reparto), l'estension
   ripristinati. La tabella dei segnaposto sta in `chrome.storage.session` (solo in
   memoria, cancellata alla chiusura del browser);
 - l'IA riceve **i file stessi** con i dati coperti: PDF ridisegnati con riquadri che
-  riportano il segnaposto (più un livello di testo invisibile già anonimizzato),
+  riportano il segnaposto (più un livello di testo invisibile già pseudonimizzato),
   foto senza EXIF, Word con i segnaposto, Excel e CSV con pseudonimi per colonna;
 - i dati senza etichetta («Elira Shehu, 45enne, giunge in PS…») li trova **CLINER**,
   il modello addestrato da Clin sui documenti clinici, esportato in ONNX
@@ -405,7 +417,7 @@ sugli appunti:
 1. selezionare e copiare il testo del documento (Cmd+C);
 2. eseguire `python3 clin.py appunti`, oppure dal menu **IA** dell'applicazione
    (Cmd+Shift+A);
-3. incollare nella chat: il testo è già anonimizzato;
+3. incollare nella chat: il testo è già pseudonimizzato;
 4. per rileggere la risposta con i dati reali, copiarla ed eseguire
    `python3 clin.py ripristina` (Cmd+Shift+R). Il ripristino avviene solo in
    locale e tollera le varianti prodotte dagli LLM (grassetto,
@@ -437,7 +449,7 @@ si apre Claude Code nella cartella dei dati (Excel, CSV, PDF, referti) e si scri
 /clin
 ```
 
-Clin attiva la protezione su quella cartella (subito, senza riavvio), crea le copie anonime in
+Clin attiva la protezione su quella cartella (subito, senza riavvio), crea le copie pseudonimizzate in
 `Clin_anonimizzati/` e l'agente lavora solo su quelle. Negli Excel e nei CSV
 ogni paziente diventa uno pseudonimo (`PAZ-0001`), **lo stesso in tutti i
 file e in tutte le sessioni**: i fogli restano collegabili per merge e
@@ -476,7 +488,7 @@ dell'agente, quindi anche se il modello non segue le istruzioni:
 
 | Cosa fa l'agente | Claude Code | Codex | Antigravity |
 |---|---|---|---|
-| Legge un documento (Read / view_file) | Legge la copia anonimizzata | Nessuno strumento di lettura documentato: le letture via shell sono negate | Legge la copia anonimizzata |
+| Legge un documento (Read / view_file) | Legge la copia pseudonimizzata | Nessuno strumento di lettura documentato: le letture via shell sono negate | Legge la copia pseudonimizzata |
 | `cat`, `head`, pandas sugli originali | Negato | Negato | Negato |
 | Ricerca testuale negli originali | Negata | — | Negata |
 | Output dei comandi | Ripulito da Clin | Non modificabile dagli hook | Non modificabile dagli hook |
@@ -510,8 +522,8 @@ Qualunque client che supporti server MCP locali (stdio) può usare:
 
 | Strumento | Funzione |
 |---|---|
-| `anonimizza_documento` | Restituisce il testo anonimizzato di un PDF, DOCX, XLSX, CSV o TXT |
-| `crea_copie_anonime` | Crea copie anonimizzate di un file o di una cartella; restituisce solo conteggi e percorso |
+| `anonimizza_documento` | Restituisce il testo pseudonimizzato di un PDF, DOCX, XLSX, CSV o TXT |
+| `crea_copie_anonime` | Crea copie pseudonimizzate di un file o di una cartella; restituisce solo conteggi e percorso |
 
 Per impostazione predefinita il server legge solo file nella cartella home. Per
 limitarlo ulteriormente: variabile d'ambiente `CLIN_CARTELLE`
@@ -627,7 +639,7 @@ esami restano collegabili. La corrispondenza resta in `~/.clin/pseudonimi.json`
 (permessi 600); `python3 clin.py originale PAZ-0147` mostra il valore
 originale, solo in locale. Le date vengono rimosse: gli intervalli (giorni di
 degenza, tempo al follow-up) vanno calcolati in una colonna numerica prima
-dell'anonimizzazione. I file .xls e .ods vanno salvati in .xlsx.
+della pseudonimizzazione. I file .xls e .ods vanno salvati in .xlsx.
 
 **Validazione e confini di parola.** I codici senza etichetta (CF omocodico,
 partita IVA, carte, IBAN) vengono oscurati solo se il carattere di controllo è
@@ -647,7 +659,7 @@ durate, codici ICD, eponimi e schemi terapeutici restano leggibili.
 | Misura | Dettaglio |
 |---|---|
 | Elaborazione locale | Nessuna connessione verso l'esterno, nessuna telemetria; il modello facoltativo gira in Ollama su `127.0.0.1` (un indirizzo remoto viene rifiutato) |
-| Guardia per agenti | Hook locali: le letture degli originali vengono deviate sulla copia anonima o negate; se Clin non riesce ad anonimizzare, la lettura è negata |
+| Guardia per agenti | Hook locali: le letture degli originali vengono deviate sulla copia pseudonimizzata o negate; se Clin non riesce a pseudonimizzare, la lettura è negata |
 | Oscuramento irreversibile | Nei PDF il testo viene rimosso dal file, non solo coperto |
 | Testo nascosto | Rimossi strati invisibili (OCR), testo fuori dall'area visibile della pagina, campi modulo |
 | Metadati | Rimossi autore, titolo, XMP, allegati, JavaScript, segnalibri, link, miniature |
@@ -655,7 +667,7 @@ durate, codici ICD, eponimi e schemi terapeutici restano leggibili.
 | Nome del file | `ROSSI_MARIO_referto.pdf` diventa `ANON_referto_ANONIMIZZATO.pdf` |
 | Verifica finale | Il PDF prodotto viene rianalizzato; i residui sospetti vengono segnalati |
 | Server MCP | Solo formati ammessi, limite di 50 MB, cartelle autorizzate; la tabella dei segnaposto non viene mai restituita all'IA |
-| File locali | `~/.clin/segnaposto.json` (segnaposto), `~/.clin/pseudonimi.json` (pseudonimi dei fogli), `~/.clin/letture/` (copie anonime lette dalla guardia), `~/.clin/impostazioni.json`: cartella e file leggibili solo dall'utente (permessi 700/600) |
+| File locali | `~/.clin/segnaposto.json` (segnaposto), `~/.clin/pseudonimi.json` (pseudonimi dei fogli), `~/.clin/letture/` (copie pseudonimizzate lette dalla guardia), `~/.clin/impostazioni.json`: cartella e file leggibili solo dall'utente (permessi 700/600) |
 | Risultati | I file ricondotti ai dati reali hanno permessi 600 e la loro cartella è negata all'agente |
 
 ### Limiti
@@ -736,13 +748,14 @@ trovare le parole e i loro riquadri, non ricostruire il documento.
 | `anonymize_engine.py` | Motore di riconoscimento e redazione PDF |
 | `clin_llm.py` | Riconoscimento contestuale con modello locale (CLINER o Ollama), solo localhost |
 | `clin_ner.py` | Servizio del modello CLINER (socket Unix, ambiente separato in `~/.clin/ner`) |
+| `clin_anonimato.py` | Verifica dei tre criteri delle Linee guida EDPB 02/2026 su una tabella e generalizzazione |
 | `tabular_engine.py` | Motore per CSV, TSV ed Excel |
 | `clin_text.py` | Testo con segnaposto per le IA (PDF, DOCX, XLSX, CSV, TXT) |
 | `clin_mcp.py` | Server MCP senza dipendenze esterne |
 | `clin_ocr.py` | OCR locale facoltativo e redazione sui pixel delle scansioni |
 | `clin_lingue.py` | Regole e vocabolari per 40 lingue europee |
 | `scripts/fetch_ocr_model.py` | Download del modello OCR con verifica SHA-256 |
-| `anonymize_pdf.py` | Riga di comando per l'anonimizzazione di PDF in lotto |
+| `anonymize_pdf.py` | Riga di comando per la pseudonimizzazione di PDF in lotto |
 | `integrations/claude-code/` | Skill `/clin` (usata anche per Codex e Antigravity) |
 | `build_app.py` | Creazione di Clin.app per macOS |
 | `web/` | App web per browser e telefono (Pyodide, Tesseract.js, pdf.js) e script di build |

@@ -49,6 +49,7 @@
 .doc-body th:last-child { border-radius: 0 10px 10px 0; }
 .doc-body td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--ink-2); }
 .doc-body td:first-child { color: var(--ink); white-space: nowrap; }
+.doc-body table.testo td:first-child { white-space: normal; min-width: 34%; }   /* prima colonna fatta di frasi */
 .callout { margin: 6px 0 20px; padding: 16px 18px; border-radius: 14px; background: var(--soft); font-size: 15px; line-height: 1.6; color: var(--ink-2); }
 .callout b { color: var(--ink); }
 .callout.lime { background: #f4fbd9; box-shadow: inset 0 0 0 1px #e1f0a6; }

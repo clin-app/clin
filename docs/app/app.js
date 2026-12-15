@@ -60,7 +60,7 @@ async function boot() {
   try {
     const { loadPyodide } = await import("./vendor/pyodide/pyodide.mjs");
     const pyodide = await loadPyodide({ indexURL: new URL("vendor/pyodide/", location.href).href });
-    for (const f of ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_web.py"]) {
+    for (const f of ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_anonimato.py", "clin_web.py"]) {
       const src = await (await fetch(`py/${f}`, { cache: "no-cache" })).text();
       pyodide.FS.writeFile(f, src);
     }
@@ -72,7 +72,7 @@ async function boot() {
     ricerca.ready();
     await consumeShared();
     if (pending) { pending = null; await runAll(); }
-    else if (queue.length) status("Documenti pronti: premere «Anonimizza».");
+    else if (queue.length) status("Documenti pronti: premere «Pseudonimizza».");
   } catch (err) {
     console.error(err);
     status("Impossibile avviare il motore: " + err.message, true);
@@ -207,7 +207,7 @@ function addFiles(files) {
     queue.push({ file, kind });
   }
   renderQueue();
-  if (queue.length && py) status(`${queue.length === 1 ? "1 documento pronto" : queue.length + " documenti pronti"}: premere «Anonimizza».`);
+  if (queue.length && py) status(`${queue.length === 1 ? "1 documento pronto" : queue.length + " documenti pronti"}: premere «Pseudonimizza».`);
 }
 
 function renderQueue() {
@@ -291,7 +291,7 @@ async function process() {
   if (!py || !last) return;
   const { items, tables, notes } = last;
   $("run").disabled = true;
-  status("Anonimizzazione…");
+  status("Pseudonimizzazione…");
   py.review(JSON.stringify([...keep]), JSON.stringify(added));
   py.set_ner(last.ner ? JSON.stringify(last.ner) : "");
   try {
@@ -500,14 +500,14 @@ function offerCover() {
 $("selb").addEventListener("click", (e) => { getSelection().removeAllRanges(); cover(e.currentTarget.dataset.word); });
 $("canvas").addEventListener("click", toggleWord);
 $("share-img").addEventListener("click", async () => {
-  const file = new File([await imageBlob()], "clin-anonimizzata.jpg", { type: "image/jpeg" });
+  const file = new File([await imageBlob()], "clin-pseudonimizzata.jpg", { type: "image/jpeg" });
   if (!(await share({ files: [file] }))) status("Condivisione non disponibile: usare «Salva immagine».", true);
 });
 $("save-img").addEventListener("click", async () => {
   await chiediDonazione("Salvataggio dell'immagine");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(await imageBlob());
-  a.download = "clin-anonimizzata.jpg";
+  a.download = "clin-pseudonimizzata.jpg";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 });

@@ -122,7 +122,7 @@ export function initRicerca({ getPy, modelEntities, readDoc }) {
     if (!py || !files.length) return;
     $("st-run").disabled = true;
     const isAnon = anon(), st = isAnon ? newStudy() : (study ||= newStudy());
-    const lines = [], warns = [];
+    const lines = [], verdicts = [];
     outputs = [];
     let usedModel = false, n = 0;
     py.review("[]", "[]");
@@ -137,21 +137,25 @@ export function initRicerca({ getPy, modelEntities, readDoc }) {
             usedModel ||= Boolean(ner);
             py.set_ner(ner ? JSON.stringify(ner) : "");
             return JSON.parse(py.redact_table(p, outPath, JSON.stringify(st.book), JSON.stringify(st.mappa),
-                                              JSON.stringify({ colonne: f.modes, giorni: st.giorni, anonimo: isAnon })));
+                                              JSON.stringify({ colonne: f.modes, giorni: st.giorni, anonimo: isAnon, generalizza: isAnon, k: 5 })));
           });
           st.book = r.book; Object.assign(st.mappa, r.mapping);
           out.blob = new Blob([fs().readFile(outPath)], { type: TYPES[e] || "application/octet-stream" });
-          const uniq = JSON.parse(py.table_uniqueness(outPath));
+          const checks = JSON.parse(py.anonimato(outPath, 5));
           fs().unlink(outPath);
           out.name = py.safe_name(f.file.name.slice(0, f.file.name.lastIndexOf(".")), JSON.stringify(r.mapping)) + "_studio" + e;
           lines.push(`\n${out.name}`, ...f.sheets.map((s) => (f.sheets.length > 1 ? `  Foglio «${s.foglio}»: ` : "  Colonne: ") + s.colonne.map((c) => {
             const m = (f.modes[s.foglio] || {})[c.i] || "auto";
             return `${c.nome || "colonna " + (c.i + 1)} = ${m === "auto" ? "automatico" + (c.auto ? " (" + AUTO[c.auto] + ")" : "") : AUTO[m] || m}`;
           }).join("; ")), `  Celle modificate: ${r.celle}` + Object.entries(r.conteggi).map(([k, v]) => `; ${k}: ${v}`).join(""));
-          for (const u of uniq) {
-            const msg = `${u.uniche} righe su ${u.righe} hanno una combinazione unica di ${u.colonne.join(", ")} (${u.sotto5} condivisa da meno di 5 righe)`;
-            lines.push(`  Righe riconoscibili: ${msg}.`);
-            if (u.uniche) warns.push(`${out.name}: ${msg}. Valutare se togliere o raggruppare queste colonne.`);
+          for (const g of r.generalizzazione || []) {
+            lines.push(`  Generalizzazione: ${g.generalizzate.length ? g.generalizzate.join(", ") + " resi meno precisi" : "nessuna colonna da rendere meno precisa"}; `
+              + `${g.persone_nascoste} persone su ${g.persone} con combinazioni condivise da meno di ${g.k} persone: attributi nascosti (*).`);
+          }
+          for (const c of checks) {
+            lines.push(...c.rapporto.map((l) => "  " + l));
+            const failed = [!c.isolamento && "record isolabili", !c.collegamento && "collegamento possibile", !c.inferenza && "inferenza possibile"].filter(Boolean);
+            verdicts.push({ name: out.name, ok: c.anonimo, maybe: c.da_confermare, failed });
           }
           for (const w of r.avvisi || []) lines.push(`  Avviso: ${w}`);
         } else {
@@ -163,7 +167,9 @@ export function initRicerca({ getPy, modelEntities, readDoc }) {
           Object.assign(st.mappa, r.mapping);
           out.blob = new Blob([r.text], { type: "text/plain" });
           out.name = py.safe_name(f.file.name.slice(0, f.file.name.lastIndexOf(".")), JSON.stringify(r.mapping)) + "_studio.txt";
-          lines.push(`\n${out.name}`, "  Documento: testo con segnaposto" + Object.entries(r.counts || {}).map(([k, v]) => `; ${k}: ${v}`).join(""));
+          lines.push(`\n${out.name}`, "  Documento: testo con segnaposto" + Object.entries(r.counts || {}).map(([k, v]) => `; ${k}: ${v}`).join(""),
+            "  Valutazione dell'anonimato: un testo libero descrive una persona in modo unico (primo criterio violato) e non si puo' verificare parola per parola: va trattato come dato personale pseudonimizzato, anche senza chiave.");
+          verdicts.push({ name: out.name, ok: false, maybe: false, failed: ["testo libero"] });
           for (const w of r.notes || []) lines.push(`  Avviso: ${w}`);
         }
         outputs.push(out);
@@ -171,16 +177,18 @@ export function initRicerca({ getPy, modelEntities, readDoc }) {
       report = [
         "CLIN - RAPPORTO DI PREPARAZIONE DEI DATI PER LA RICERCA", "",
         `Data: ${new Date().toLocaleString("it-IT")}`,
-        `Tipo di uscita: ${isAnon ? "ANONIMO (nessuna chiave creata: non si può risalire ai dati di partenza)"
-          : "PSEUDONIMIZZATO (codici al posto dei dati; si risale ai dati di partenza solo con il file chiave)"}`,
+        `Tipo di uscita: ${isAnon ? "VERSO L'ANONIMATO (nessuna chiave creata, attributi generalizzati; se il risultato è anonimo lo dice la valutazione di ogni file, qui sotto)"
+          : "PSEUDONIMIZZATO (codici al posto dei dati; si risale ai dati di partenza solo con il file chiave): dato personale ai sensi del GDPR"}`,
+        "Riferimento: Linee guida EDPB 02/2026 sull'anonimizzazione (7 luglio 2026), approccio semplificato. La valutazione è prudente: un file giudicato «non anonimo» può risultarlo con l'approccio contestuale, che spetta al titolare.",
         `Riconoscimento: regole di Clin${usedModel ? " e modello locale dell'estensione Clin" : " (modello locale non disponibile: un nome senza etichetta nel testo libero può sfuggire)"}`,
         "Elaborazione: interamente nel browser di questo dispositivo; nessun dato inviato in rete.",
-        "Date: spostate tutte dello stesso intervallo, così durate e distanze tra eventi restano esatte.",
+        isAnon ? "Date: spostate tutte dello stesso intervallo e poi ridotte ad anno e mese (la data di nascita al solo anno)."
+          : "Date: spostate tutte dello stesso intervallo, così durate e distanze tra eventi restano esatte.",
         `File prodotti: ${outputs.length}`, ...lines, "",
-        "Questo rapporto non contiene dati personali. I file prodotti vanno comunque ricontrollati prima della condivisione.",
+        "Questo rapporto non contiene dati personali: va conservato insieme ai file come documentazione del processo (par. 41). L'anonimato va rivalutato periodicamente (par. 35). I file prodotti vanno ricontrollati prima della condivisione.",
       ].join("\n");
       if (!isAnon) study.aperta = true;
-      drawOut(isAnon, warns);
+      drawOut(isAnon, verdicts);
       drawKey();
       say("Fatto. Controllare i file prima di condividerli.");
     } catch (err) {
@@ -199,7 +207,7 @@ export function initRicerca({ getPy, modelEntities, readDoc }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
 
-  function drawOut(isAnon, warns) {
+  function drawOut(isAnon, verdicts) {
     $("st-out").hidden = false;
     $("st-empty").hidden = true;
     const ul = $("st-files");
@@ -210,10 +218,15 @@ export function initRicerca({ getPy, modelEntities, readDoc }) {
       li.append(Object.assign(document.createElement("span"), { textContent: o.name }), b);
       return li;
     }));
-    $("st-warn").replaceChildren(...warns.map((w) => Object.assign(document.createElement("p"), { textContent: w })));
+    $("st-warn").replaceChildren(...verdicts.map((v) => Object.assign(document.createElement("p"), {
+      className: v.ok ? "ok" : "",
+      textContent: v.ok ? `${v.name}: i tre criteri sono soddisfatti, può essere considerato anonimo.`
+        : v.maybe ? `${v.name}: record unici, ma nessun attributo confrontabile riconosciuto. Anonimo solo se lo confermi colonna per colonna (vedi rapporto).`
+        : `${v.name}: non può essere considerato anonimo (${v.failed.join(", ")}). Resta un dato personale: vedi rapporto.`,
+    })));
     $("st-save").hidden = isAnon;
     $("st-out-note").textContent = isAnon
-      ? "Uscita anonima: nessuna chiave è stata creata."
+      ? "Nessuna chiave è stata creata. Se un file è anonimo lo dice la verifica qui sopra, non l'assenza della chiave."
       : "Senza il file chiave non si può tornare ai dati veri, né dare gli stessi codici ai prossimi file: salvarlo e custodirlo a parte dai dati.";
   }
 

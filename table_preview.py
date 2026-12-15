@@ -291,7 +291,7 @@ class TablePreviewWidget(QWidget):
             for c, n in sorted(by_cat.items(), key=lambda kv: -kv[1])
         )
         self.lbl_count.setStyleSheet(f"color: {INK}; font-size: 12px; font-weight: 600;")
-        self.lbl_count.setText(f"{len(self.plans)} celle da anonimizzare")
+        self.lbl_count.setText(f"{len(self.plans)} celle da pseudonimizzare")
         self.lbl_chips.setText(chips)
 
     # ---------------- interazione ----------------
@@ -307,7 +307,7 @@ class TablePreviewWidget(QWidget):
             return
         if index == 0:
             self.settings.set_rows(self.sheet.name, None)
-            self.status_signal.emit("Anonimizzazione su tutte le righe")
+            self.status_signal.emit("Pseudonimizzazione su tutte le righe")
         else:
             rows = {self._model_row(i.row()) for i in self.table.selectedIndexes()}
             if not rows:
@@ -317,7 +317,7 @@ class TablePreviewWidget(QWidget):
                 )
                 return
             self.settings.set_rows(self.sheet.name, rows)
-            self.status_signal.emit(f"Anonimizzazione limitata a {len(rows)} righe")
+            self.status_signal.emit(f"Pseudonimizzazione limitata a {len(rows)} righe")
         self.recompute()
         self.settings_changed.emit()
 

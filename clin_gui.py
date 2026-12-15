@@ -609,17 +609,17 @@ class HowItWorksDialog(CardDialog):
          "aggiornamento immediato al variare del livello o degli elenchi. Un colore per "
          "categoria.<br>• <b>Clic su una parola</b>: la inserisce fra i termini da rimuovere o "
          "da mantenere.<br>• <b>Clic su un'evidenziazione</b>: propone l'intero termine "
-         "rilevato.<br>• <b>Clic su un rettangolo nero</b> di un file gia' anonimizzato: risale "
+         "rilevato.<br>• <b>Clic su un rettangolo nero</b> di un file gia' pseudonimizzato: risale "
          "al documento originale e recupera il testo coperto."),
         ("list", "Fogli di calcolo (CSV, TSV, Excel)",
          "I file tabellari si aprono in una vista a griglia che evidenzia le celle da "
-         "anonimizzare.<br>• <b>Clic sull'intestazione di una colonna</b>: scegli come "
+         "pseudonimizzare.<br>• <b>Clic sull'intestazione di una colonna</b>: scegli come "
          "trattarla — <i>Automatico</i> (rileva solo i dati sensibili), <i>Oscura tutto</i> "
          "(rimuove l'intero contenuto), <i>Pseudonimo</i> (sostituisce con un codice stabile "
          "tipo COG-0001, cosi' le analisi restano possibili), <i>Non toccare</i>.<br>"
          "• <b>Seleziona delle righe</b> e usa <i>Solo selezionate</i> per limitare "
-         "l'anonimizzazione a quelle.<br>• <b>Clic destro su una cella</b>: regola valida per "
-         "quella sola cella.<br>• <b>Risultato</b> mostra il foglio gia' anonimizzato.<br>"
+         "la pseudonimizzazione a quelle.<br>• <b>Clic destro su una cella</b>: regola valida per "
+         "quella sola cella.<br>• <b>Risultato</b> mostra il foglio gia' pseudonimizzato.<br>"
          "La riga di intestazione non viene mai modificata; nei file Excel formule, "
          "formattazione e fogli multipli sono preservati."),
         ("sparkle", "Cosa viene rimosso",
@@ -1115,10 +1115,10 @@ class PDFPreviewWidget(QWidget):
         if file_path.suffix.lower() in OFFICE_SUFFIXES:
             self.close_document()
             self.img_label.setPixmap(QPixmap())
-            self.img_label.setText("Word e PowerPoint non hanno anteprima.\n\nIl documento viene anonimizzato "
+            self.img_label.setText("Word e PowerPoint non hanno anteprima.\n\nIl documento viene pseudonimizzato "
                                    "all'avvio: segnaposto al posto dei dati personali,\nimmagini e oggetti "
                                    "incorporati svuotati. Il risultato resta nello stesso formato.")
-            self.status_signal.emit(f"{file_path.name}: pronto per l'anonimizzazione (senza anteprima)")
+            self.status_signal.emit(f"{file_path.name}: pronto per la pseudonimizzazione (senza anteprima)")
             return False
         try:
             doc = fitz.open(str(file_path))
@@ -1582,7 +1582,7 @@ class PDFPreviewWidget(QWidget):
 class ClinMainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"{APP_NAME} · Clinical Data Anonymizer for AI")
+        self.setWindowTitle(f"{APP_NAME} · Clinical Data Pseudonymizer for AI")
         self.resize(1420, 900)
         self.setMinimumSize(1080, 700)
         self.setAcceptDrops(True)
@@ -1652,7 +1652,7 @@ class ClinMainWindow(QMainWindow):
         name.setStyleSheet(
             f"color: {INK}; font-size: 19px; font-weight: 500; letter-spacing: -0.5px;"
         )
-        sub = caption("Clinical Data Anonymizer for AI")
+        sub = caption("Clinical Data Pseudonymizer for AI")
         sub.setWordWrap(False)
         titles.addWidget(name)
         titles.addWidget(sub)
@@ -1890,7 +1890,7 @@ class ClinMainWindow(QMainWindow):
 
         # --- barra d'azione, ancorata in basso e sempre visibile ---
         action = Panel(padding=14, spacing=10)
-        self.btn_start = make_button("Avvia anonimizzazione", "play", "primary",
+        self.btn_start = make_button("Avvia pseudonimizzazione", "play", "primary",
                                      "Elabora i file spuntati (Cmd/Ctrl+R)")
         self.btn_start.clicked.connect(self.start_anonymization)
 
@@ -1937,7 +1937,7 @@ class ClinMainWindow(QMainWindow):
         self._add_action(m_file, "Scegli cartella dei risultati...", QKeySequence("Ctrl+Shift+S"),
                          self.select_output_folder)
         m_file.addSeparator()
-        self._add_action(m_file, "Avvia anonimizzazione", QKeySequence("Ctrl+R"),
+        self._add_action(m_file, "Avvia pseudonimizzazione", QKeySequence("Ctrl+R"),
                          self.start_anonymization)
         self._add_action(m_file, "Interrompi", QKeySequence("Escape"), self.cancel_anonymization)
         m_file.addSeparator()
@@ -1964,7 +1964,7 @@ class ClinMainWindow(QMainWindow):
         self._add_action(m_view, "Cerca nel testo", QKeySequence.Find, self.focus_search)
 
         m_ai = menubar.addMenu("IA")
-        self._add_action(m_ai, "Anonimizza testo copiato (appunti)", QKeySequence("Ctrl+Shift+A"),
+        self._add_action(m_ai, "Pseudonimizza testo copiato (appunti)", QKeySequence("Ctrl+Shift+A"),
                          lambda: self.run_ai_action("appunti"))
         self._add_action(m_ai, "Ripristina risposta dell'IA (appunti)", QKeySequence("Ctrl+Shift+R"),
                          lambda: self.run_ai_action("ripristina"))
@@ -2244,7 +2244,7 @@ class ClinMainWindow(QMainWindow):
         self.btn_start.setEnabled(self.worker is None)
         self.btn_start.setText(
             f"Avvia su {len(files)} documenti" if len(files) > 1
-            else ("Avvia su 1 documento" if files else "Avvia anonimizzazione")
+            else ("Avvia su 1 documento" if files else "Avvia pseudonimizzazione")
         )
 
     def apply_file_filter(self, text: str):
@@ -2539,7 +2539,7 @@ class ClinMainWindow(QMainWindow):
         if self.worker is not None and self.worker.isRunning():
             reply = QMessageBox.question(
                 self, "Elaborazione in corso",
-                "Un'anonimizzazione e' ancora in corso. Vuoi interromperla ed uscire?",
+                "Una pseudonimizzazione e' ancora in corso. Vuoi interromperla ed uscire?",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
             )
             if reply != QMessageBox.Yes:

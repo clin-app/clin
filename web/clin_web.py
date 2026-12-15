@@ -173,7 +173,8 @@ def redact_table(in_path, out_path, book_json, previous_json="{}", options_json=
     ripristinabili ([PERSONA_1], [CONTATTO_1]...) nelle note e nelle colonne di recapiti.
 
     Opzioni (scheda Ricerca): "colonne" {foglio: {indice: auto|pseudo|all|keep}}, "giorni" di cui spostare le
-    date, "anonimo" (nessun segnaposto ripristinabile: i dati nelle note vengono coperti e basta)."""
+    date, "anonimo" (nessun segnaposto ripristinabile: i dati nelle note vengono coperti e basta),
+    "generalizza" con "k" (clin_anonimato.generalizza_file sul file prodotto)."""
     from tabular_engine import TableSettings, _PseudonymBook, anonymize_table
     book = json.loads(book_json or "{}")
     previous = json.loads(previous_json or "{}")
@@ -188,7 +189,11 @@ def redact_table(in_path, out_path, book_json, previous_json="{}", options_json=
     res = anonymize_table(Path(in_path), Path(out_path), settings)
     if res.error:
         raise ValueError(res.error)
-    return json.dumps({"book": {"codici": pb._maps, "originali": pb.originals},
+    generalised = []
+    if opts.get("generalizza"):      # eta' in fasce, date meno precise, combinazioni rare nascoste
+        import clin_anonimato
+        generalised = clin_anonimato.generalizza_file(Path(out_path), Path(out_path), int(opts.get("k") or 5))
+    return json.dumps({"generalizzazione": generalised, "book": {"codici": pb._maps, "originali": pb.originals},
                        "mapping": {**reg.mapping, **pb.originals}, "names": res.detected_names[:200],
                        "conteggi": res.per_category, "celle": res.redactions, "avvisi": res.warnings}, ensure_ascii=False)
 
@@ -207,26 +212,15 @@ def table_columns(path):
     return json.dumps(out, ensure_ascii=False)
 
 
-_QUASI = re.compile(r"(?i)(?<![^\W_])(et[aà]|age|anni|sesso|sex|gender|genere|cap|zip|comune|citt[aà]|city|provincia|"
-                    r"nascita|birth|anno|year|professione|occupation|nazionalit[aà]|nationality)(?![^\W_])")
-
-
-def table_uniqueness(path):
-    """Righe riconoscibili in una tabella gia' anonimizzata: quante hanno una combinazione unica (o condivisa da
-    meno di 5 righe) di eta', sesso, luogo, anno, professione. Solo conteggi, nessun valore."""
-    from collections import Counter
-    from tabular_engine import load_table
-    out = []
-    for s in load_table(Path(path)).sheets:
-        head, rows = s.header(), s.rows[1:]
-        cols = [i for i, h in enumerate(head) if _QUASI.search(str(h or ""))]
-        keys = [tuple(str(r[c]).strip() if c < len(r) and r[c] is not None else "" for c in cols) for r in rows]
-        keys = [k for k in keys if any(v and "█" not in v for v in k)]       # colonne coperte: non contano
-        if not cols or len(keys) < 2:
-            continue
-        n = Counter(keys)
-        out.append({"foglio": s.name, "colonne": [str(head[c]) for c in cols], "righe": len(keys),
-                    "uniche": sum(1 for k in keys if n[k] == 1), "sotto5": sum(1 for k in keys if n[k] < 5)})
+def anonimato(path, k=5):
+    """Valutazione dei tre criteri delle linee guida EDPB 02/2026 su una tabella gia' elaborata: esiti e rapporto,
+    nessun valore della tabella."""
+    import clin_anonimato
+    out = clin_anonimato.valuta_file(Path(path), int(k))
+    for v in out:
+        if len(out) == 1:
+            v["foglio"] = ""            # un foglio solo (o un CSV): il nome non aggiunge nulla
+        v["rapporto"] = clin_anonimato.rapporto(v)
     return json.dumps(out, ensure_ascii=False)
 
 
