@@ -35,13 +35,12 @@ def render_icns(svg: Path, out_icns: Path) -> None:
     for base in (16, 32, 128, 256, 512):
         for scale in (1, 2):
             px = base * scale
-            # margine del 9%: le icone macOS non toccano i bordi del riquadro
+            # assets/icona-app.svg segue la griglia delle icone macOS: i margini sono gia' nel disegno
             img = QImage(px, px, QImage.Format_ARGB32)
             img.fill(Qt.transparent)
             painter = QPainter(img)
             painter.setRenderHint(QPainter.Antialiasing)
-            m = px * 0.09
-            renderer.render(painter, QRectF(m, m, px - 2 * m, px - 2 * m))
+            renderer.render(painter, QRectF(0, 0, px, px))
             painter.end()
             suffix = "" if scale == 1 else "@2x"
             img.save(str(iconset / f"icon_{base}x{base}{suffix}.png"))
@@ -66,7 +65,7 @@ def build(dest_dir: Path) -> Path:
     macos.mkdir(parents=True)
     res.mkdir(parents=True)
 
-    render_icns(PROJECT / "assets" / "logo.svg", res / f"{APP_NAME}.icns")
+    render_icns(PROJECT / "assets" / "icona-app.svg", res / f"{APP_NAME}.icns")
     shutil.copy2(framework_python(), macos / "clin-python")
 
     # la copia dell'eseguibile sta fuori dall'ambiente virtuale e non ne vedrebbe i pacchetti (PyMuPDF,
