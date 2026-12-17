@@ -56,6 +56,7 @@ class TablePreviewWidget(QWidget):
     add_to_whitelist_signal = Signal(str)
     status_signal = Signal(str)
     settings_changed = Signal()
+    found_signal = Signal(int)
 
     def __init__(self, settings: TableSettings):
         super().__init__()
@@ -99,11 +100,11 @@ class TablePreviewWidget(QWidget):
         self.seg_mode.changed.connect(self.on_view_changed)
 
         bar.addWidget(self.cmb_sheet)
-        bar.addWidget(self.lbl_dims)
-        bar.addStretch()
         bar.addWidget(self.seg_rows)
         bar.addWidget(self.btn_reset)
+        bar.addStretch()
         bar.addWidget(self.seg_mode)
+        layout.addWidget(self.lbl_dims)
         layout.addLayout(bar)
 
         self.table = QTableWidget()
@@ -125,6 +126,7 @@ class TablePreviewWidget(QWidget):
                 font-size: 12px; color: {INK_SOFT};
                 selection-background-color: {ACCENT_SOFT}; selection-color: {INK};
             }}
+            QHeaderView {{ background-color: {SURFACE}; }}
             QTableWidget::item {{ padding: 3px 6px; }}
             QHeaderView::section {{
                 background-color: {SURFACE_ALT}; color: {MUTED};
@@ -270,6 +272,7 @@ class TablePreviewWidget(QWidget):
         return f"{t('Risultato')}: {plan.new_value}\n{t('Categoria')}: {t(plan.category)}"
 
     def update_legend(self):
+        self.found_signal.emit(len(self.plans))
         if self.sheet is None:
             self.lbl_count.setText("—")
             self.lbl_chips.setText("")
@@ -278,7 +281,7 @@ class TablePreviewWidget(QWidget):
             self.lbl_count.setText("Nessun rilevamento")
             self.lbl_count.setStyleSheet(f"color: {MUTED}; font-size: 12px; font-weight: 500;")
             self.lbl_chips.setText(
-                "Nessuna cella verra' modificata. Per cambiarlo, imposta una "
+                "Nessuna cella verrà modificata. Per cambiarlo, imposta una "
                 "regola sulle colonne (clic sull'intestazione)."
             )
             return
@@ -288,7 +291,7 @@ class TablePreviewWidget(QWidget):
             by_cat[plan.category] = by_cat.get(plan.category, 0) + 1
         chips = " &nbsp; ".join(
             f"<span style='color:rgb{CATEGORY_COLORS.get(c, (201, 100, 66))}'>&#9679;</span>"
-            f"&nbsp;{c} <span style='color:{FAINT}'>{n}</span>"
+            f"&nbsp;{t(c)} <span style='color:{FAINT}'>{n}</span>"
             for c, n in sorted(by_cat.items(), key=lambda kv: -kv[1])
         )
         self.lbl_count.setStyleSheet(f"color: {INK}; font-size: 12px; font-weight: 600;")

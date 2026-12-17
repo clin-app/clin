@@ -54,13 +54,13 @@ from clin_lingua import t
 from tabular_engine import TABLE_SUFFIXES, TableSettings, is_table_file
 from table_preview import TablePreviewWidget
 from ui_kit import (
-    ACCENT, ACCENT_HOVER, ACCENT_INK, ACCENT_LINE, ACCENT_SOFT, BORDER, BTN_DANGER,
+    ACCENT, ACCENT_BG, ACCENT_HOVER, ACCENT_INK, ACCENT_LINE, ACCENT_SOFT, BORDER, BTN_DANGER,
     BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY, CANVAS, DANGER, DANGER_SOFT, FAINT,
     HAIRLINE, INK, INK_SOFT, MONO_STACK, MUTED, R_LG, R_MD, R_PILL, R_SM,
     SUCCESS, SURFACE, SURFACE_ALT, SURFACE_SUNK, WARNING, WARNING_SOFT,
-    SOFT, Panel, Segmented, ToggleRow, app_icon, app_stylesheet, caption, fade_in, hairline,
+    SOFT, NavItem, Panel, Segmented, StatCard, ToggleRow, app_icon, app_stylesheet, caption, fade_in, hairline,
     load_brand_font,
-    icon, make_button, pill,
+    icon, make_button, pill, section_label,
 )
 
 APP_NAME = "Clin"
@@ -90,7 +90,7 @@ FILL_COLORS = [
     ("Grigio discreto", (0.5, 0.5, 0.5)),
 ]
 DPI_CHOICES = [
-    ("Alta qualita' · 150 DPI", 150),
+    ("Alta qualità · 150 DPI", 150),
     ("Standard · 135 DPI", 135),
     ("Veloce · 100 DPI", 100),
 ]
@@ -326,7 +326,7 @@ class SettingsDialog(CardDialog):
             next((i for i, (_, v) in enumerate(FILL_COLORS) if v == parent_main.fill_color), 0)
         )
         self._field("Colore dei rettangoli di oscuramento", self.cmb_color,
-                    "Il testo viene comunque rimosso: il colore e' solo estetico.")
+                    "Il testo viene comunque rimosso: il colore è solo estetico.")
 
         self.cmb_dpi = QComboBox()
         for label, value in DPI_CHOICES:
@@ -334,18 +334,18 @@ class SettingsDialog(CardDialog):
         self.cmb_dpi.setCurrentIndex(
             next((i for i, (_, v) in enumerate(DPI_CHOICES) if v == parent_main.render_dpi), 1)
         )
-        self._field("Qualita' dell'anteprima", self.cmb_dpi,
-                    "Piu' DPI significa immagine piu' nitida e rendering piu' lento.")
+        self._field("Qualità dell'anteprima", self.cmb_dpi,
+                    "Più DPI significa immagine più nitida e rendering più lento.")
 
         self.cmb_overwrite = QComboBox()
         self.cmb_overwrite.addItem("Sovrascrivi i file esistenti", True)
         self.cmb_overwrite.addItem("Mantieni entrambi, numerando", False)
         self.cmb_overwrite.setCurrentIndex(0 if parent_main.overwrite else 1)
-        self._field("Se il file di output esiste gia'", self.cmb_overwrite)
+        self._field("Se il file di output esiste già", self.cmb_overwrite)
 
         self.cmb_verify = QComboBox()
-        self.cmb_verify.addItem("Si', riapri e verifica ogni file", True)
-        self.cmb_verify.addItem("No, elaborazione piu' rapida", False)
+        self.cmb_verify.addItem("Sì, riapri e verifica ogni file", True)
+        self.cmb_verify.addItem("No, elaborazione più rapida", False)
         self.cmb_verify.setCurrentIndex(0 if parent_main.verify_output else 1)
         self._field("Verifica finale dei termini personalizzati", self.cmb_verify)
 
@@ -538,7 +538,7 @@ class CategoriesDialog(CardDialog):
 
     def __init__(self, parent_main: "ClinMainWindow"):
         super().__init__(parent_main, "Cosa rimuovere",
-                         "Vale per l'applicazione, /clin negli agenti e il server MCP", 600, "eraser")
+                         "Vale per l'applicazione, /clin negli agenti e il server MCP", 680, "eraser")
         import clin_settings
         from anonymize_engine import CONTROL_CATEGORIES
         self.parent_main = parent_main
@@ -564,6 +564,9 @@ class CategoriesDialog(CardDialog):
             note = caption(desc)
             note.setWordWrap(True)
             note.setContentsMargins(22, 0, 0, 0)
+            note.setAlignment(Qt.AlignTop)
+            box.setMinimumHeight(20)
+            note.setMinimumHeight(note.heightForWidth(280))     # la griglia schiaccia i testi su piu' righe
             cell.addWidget(note)
             grid.addLayout(cell, i // 2, i % 2)
         grid.setColumnStretch(0, 1)
@@ -578,7 +581,7 @@ class CategoriesDialog(CardDialog):
         self.card_layout.addWidget(caption(
             "Fogli di calcolo: oltre alle intestazioni note (paziente, medico, familiare, codice fiscale, "
             "ricetta…), una colonna con nomi di persona viene pseudonimizzata se il modello locale "
-            "(GLiNER o Ollama) li riconosce nella maggior parte delle celle."))
+            "(CLINER o Ollama) li riconosce nella maggior parte delle celle."))
         row = QHBoxLayout()
         row.setSpacing(8)
         btn_all = make_button("Rimuovi tutto", None, "secondary")
@@ -617,33 +620,33 @@ class HowItWorksDialog(CardDialog):
          "una casella di spunta: vengono elaborati solo quelli spuntati. Il campo di ricerca "
          "filtra l'elenco per nome."),
         ("eye", "Anteprima degli oscuramenti",
-         "Il pannello centrale evidenzia a colori tutto cio' che verra' oscurato, con "
-         "aggiornamento immediato al variare del livello o degli elenchi. Un colore per "
+         "L'anteprima evidenzia a colori tutto ciò che verrà oscurato, con "
+         "aggiornamento immediato al variare degli elenchi. Un colore per "
          "categoria.<br>• <b>Clic su una parola</b>: la inserisce fra i termini da rimuovere o "
          "da mantenere.<br>• <b>Clic su un'evidenziazione</b>: propone l'intero termine "
-         "rilevato.<br>• <b>Clic su un rettangolo nero</b> di un file gia' pseudonimizzato: risale "
+         "rilevato.<br>• <b>Clic su un rettangolo nero</b> di un file già pseudonimizzato: risale "
          "al documento originale e recupera il testo coperto."),
         ("list", "Fogli di calcolo (CSV, TSV, Excel)",
          "I file tabellari si aprono in una vista a griglia che evidenzia le celle da "
          "pseudonimizzare.<br>• <b>Clic sull'intestazione di una colonna</b>: scegli come "
          "trattarla — <i>Automatico</i> (rileva solo i dati sensibili), <i>Oscura tutto</i> "
          "(rimuove l'intero contenuto), <i>Pseudonimo</i> (sostituisce con un codice stabile "
-         "tipo COG-0001, cosi' le analisi restano possibili), <i>Non toccare</i>.<br>"
+         "tipo COG-0001, così le analisi restano possibili), <i>Non toccare</i>.<br>"
          "• <b>Seleziona delle righe</b> e usa <i>Solo selezionate</i> per limitare "
          "la pseudonimizzazione a quelle.<br>• <b>Clic destro su una cella</b>: regola valida per "
-         "quella sola cella.<br>• <b>Risultato</b> mostra il foglio gia' pseudonimizzato.<br>"
+         "quella sola cella.<br>• <b>Risultato</b> mostra il foglio già pseudonimizzato.<br>"
          "La riga di intestazione non viene mai modificata; nei file Excel formule, "
          "formattazione e fogli multipli sono preservati."),
         ("sparkle", "Cosa viene rimosso",
          "Sempre tutto: nomi di qualsiasi persona (anche senza etichetta e in qualsiasi lingua), "
-         "codici fiscali, tessere, documenti d'identita', telefoni, indirizzi, email, date, eta', "
+         "codici fiscali, tessere, documenti d'identità, telefoni, indirizzi, email, date, età, "
          "nosologici, numeri di cartella, referto e protocollo, firme digitali, IBAN e strutture. "
          "Restano visibili termini clinici, eponimi (\"manovra di Giordano\"), farmaci, dosi e "
          "valori di laboratorio."),
-        ("list", "Elenchi e priorita'",
+        ("list", "Elenchi e priorità",
          "<b>Rimuovi sempre</b> viene scomposto anche nelle singole parole: \"MARIO ROSSI\" "
          "oscura pure \"MARIO\" e \"ROSSI\" da soli. <b>Mantieni invariate</b> usa le righe "
-         "intere ed ha priorita' assoluta: le parole protette vengono sottratte "
+         "intere ed ha priorità assoluta: le parole protette vengono sottratte "
          "dall'oscuramento, il resto della corrispondenza viene comunque rimosso."),
         ("shield", "Sicurezza dell'output",
          "Il testo non viene coperto ma <b>rimosso dal contenuto</b> del PDF. Con l'opzione "
@@ -965,6 +968,7 @@ class PDFPreviewWidget(QWidget):
     add_to_blacklist_signal = Signal(str)
     add_to_whitelist_signal = Signal(str)
     status_signal = Signal(str)
+    found_signal = Signal(int)          # rilevamenti nella pagina mostrata
 
     def __init__(self):
         super().__init__()
@@ -1056,7 +1060,8 @@ class PDFPreviewWidget(QWidget):
         self.spin_page.setMinimum(1)
         self.spin_page.setMaximum(1)
         self.spin_page.setAlignment(Qt.AlignCenter)
-        self.spin_page.setFixedWidth(58)
+        self.spin_page.setFixedWidth(44)
+        self.spin_page.setButtonSymbols(QSpinBox.NoButtons)      # ci sono gia' le frecce
         self.spin_page.setToolTip("Vai alla pagina")
         self.spin_page.valueChanged.connect(self.goto_page)
 
@@ -1217,6 +1222,13 @@ class PDFPreviewWidget(QWidget):
     def has_document(self) -> bool:
         return self.current_doc is not None and len(self.current_doc) > 0
 
+    def clear(self):
+        self.close_document()
+        self._base_pixmap = None
+        self.txt_selectable.clear()
+        self.render_current_page()
+        self.found_signal.emit(0)
+
     # ---------------- rendering ----------------
     def to_screen(self) -> "fitz.Matrix":
         """Da coordinate PDF a pixel dell'immagine mostrata: la scala vera dell'immagine (la risoluzione
@@ -1313,6 +1325,7 @@ class PDFPreviewWidget(QWidget):
         self.update_detection_label()
 
     def update_detection_label(self):
+        self.found_signal.emit(len(self.detections))
         if not self.has_document():
             self.lbl_det_count.setText("—")
             self.lbl_det_chips.setText("")
@@ -1326,7 +1339,7 @@ class PDFPreviewWidget(QWidget):
                     f"color: {WARNING}; font-size: 12px; font-weight: 600;"
                 )
                 self.lbl_det_chips.setText(
-                    "Nessun testo selezionabile: l'analisi automatica non puo' rilevare dati. "
+                    "Nessun testo selezionabile: l'analisi automatica non può rilevare dati. "
                     "Verificare manualmente."
                 )
             else:
@@ -1342,7 +1355,7 @@ class PDFPreviewWidget(QWidget):
             by_cat[d.category] = by_cat.get(d.category, 0) + 1
         chips = " &nbsp; ".join(
             f"<span style='color:rgb{CATEGORY_COLORS.get(c, (201,100,66))}'>&#9679;</span>"
-            f"&nbsp;{c} <span style='color:{FAINT}'>{n}</span>"
+            f"&nbsp;{t(c)} <span style='color:{FAINT}'>{n}</span>"
             for c, n in sorted(by_cat.items(), key=lambda kv: -kv[1])
         )
         self.lbl_det_count.setStyleSheet(f"color: {INK}; font-size: 12px; font-weight: 600;")
@@ -1600,7 +1613,7 @@ class ClinMainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle(f"{APP_NAME} · Clinical Data Pseudonymizer for AI")
         self.resize(1420, 900)
-        self.setMinimumSize(1080, 700)
+        self.setMinimumSize(1120, 700)
         self.setAcceptDrops(True)
 
         self.settings_store = QSettings(ORG_NAME, APP_NAME)
@@ -1613,6 +1626,7 @@ class ClinMainWindow(QMainWindow):
         self._start_time = 0.0
         self._batch: Optional[BatchResult] = None
         self._unchecked_cache: set = set()
+        self._opened: Optional[Path] = None      # documento nell'anteprima
         self.table_settings = TableSettings()
 
         self.fill_color: Tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -1628,76 +1642,264 @@ class ClinMainWindow(QMainWindow):
         self.sync_preview_settings()
 
     # ---------------- costruzione ----------------
+    # Stessa pianta del cruscotto: barra grigia a sinistra, pannello bianco con titolo, azione e sezione aperta.
+    PAGES = (
+        ("Documenti", "folder", "Scegliere i documenti, controllare che cosa viene coperto, avviare"),
+        ("Risultati", "download", "Le copie pseudonimizzate, pronte per l’IA"),
+        ("Termini", "list", "Parole da coprire sempre o da lasciare in chiaro"),
+        ("Opzioni", "settings", "Che cosa fare di immagini, etichette e metadati"),
+        ("Registro", "text", "Le operazioni di questa sessione"),
+    )
+
     def init_ui(self):
         central = QWidget()
         self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(20, 16, 20, 12)
-        root.setSpacing(16)
+        root = QHBoxLayout(central)
+        root.setContentsMargins(12, 10, 10, 4)
+        root.setSpacing(12)
+        root.addWidget(self.build_sidebar())
 
-        root.addLayout(self.build_header())
+        frame = QFrame()
+        frame.setObjectName("frame")
+        frame.setStyleSheet(
+            f"QFrame#frame {{ background-color: {SURFACE}; border: 1px solid {HAIRLINE}; border-radius: {R_LG + 2}px; }}"
+        )
+        body = QVBoxLayout(frame)
+        body.setContentsMargins(20, 16, 20, 18)
+        body.setSpacing(14)
+        body.addLayout(self.build_header())
+        body.addWidget(hairline())
 
-        splitter = QSplitter(Qt.Horizontal)
-        splitter.setHandleWidth(12)
-        splitter.setChildrenCollapsible(False)
-        self.main_splitter = splitter
-        root.addWidget(splitter, 1)
-
-        splitter.addWidget(self.build_files_panel())
-        splitter.addWidget(self.build_preview_panel())
-        splitter.addWidget(self.build_settings_panel())
-        splitter.setStretchFactor(0, 0)
-        splitter.setStretchFactor(1, 1)
-        splitter.setStretchFactor(2, 0)
-        splitter.setSizes([320, 760, 340])
+        self.pages = QStackedWidget()
+        for build in (self.build_files_page, self.build_results_page, self.build_terms_page,
+                      self.build_options_page, self.build_log_page):
+            self.pages.addWidget(build())
+        body.addWidget(self.pages, 1)
+        root.addWidget(frame, 1)
 
         self.status = self.statusBar()
+        self.status.setSizeGripEnabled(False)
         self.status.showMessage("Pronto")
+        self.open_page(0)
+        central.setFocusPolicy(Qt.ClickFocus)
+        central.setFocus()                  # all'apertura nessun comando ha il bordo del fuoco
 
-    def build_header(self) -> QHBoxLayout:
-        header = QHBoxLayout()
-        header.setSpacing(12)
+    def build_sidebar(self) -> QWidget:
+        side = QWidget()
+        side.setObjectName("transparent")
+        side.setFixedWidth(216)
+        col = QVBoxLayout(side)
+        col.setContentsMargins(0, 8, 0, 8)
+        col.setSpacing(4)
 
+        brand = QHBoxLayout()
+        brand.setContentsMargins(8, 0, 0, 0)
+        brand.setSpacing(12)
         mark = QLabel()
-        mark.setPixmap(app_icon().pixmap(36, 36))
-        mark.setFixedSize(36, 36)
-
+        mark.setPixmap(app_icon().pixmap(38, 38))
+        mark.setFixedSize(38, 38)
         titles = QVBoxLayout()
         titles.setSpacing(0)
         name = QLabel(APP_NAME)
-        name.setStyleSheet(
-            f"color: {INK}; font-size: 17px; font-weight: 600; letter-spacing: -0.3px;"
-        )
-        sub = caption("Clinical Data Pseudonymizer for AI")
-        sub.setWordWrap(False)
+        name.setStyleSheet(f"color: {INK}; font-size: 15px; font-weight: 600; letter-spacing: -0.2px;")
         titles.addWidget(name)
-        titles.addWidget(sub)
+        titles.addWidget(caption("Solo su questo computer", FAINT, 12))
+        brand.addWidget(mark)
+        brand.addLayout(titles, 1)
+        col.addLayout(brand)
 
-        header.addWidget(mark)
-        header.addLayout(titles)
-        header.addStretch()
+        self.nav: List[NavItem] = []
+        groups = {0: "Lavoro", 2: "Regole", 4: "Attività"}
+        for i, (title, icon_name, _) in enumerate(self.PAGES):
+            if i in groups:
+                label = section_label(groups[i])
+                label.setContentsMargins(12, 18, 0, 4)
+                col.addWidget(label)
+            item = NavItem(title, icon_name)
+            item.clicked.connect(lambda _=False, n=i: self.open_page(n))
+            self.nav.append(item)
+            col.addWidget(item)
+        col.addStretch()
 
-        self.btn_how_it_works = make_button("Guida", "help", "ghost", "Come funziona Clin")
+        # conteggi della sessione, come «Ultimi 7 giorni» nel cruscotto
+        self._session = [0, 0]
+        box = QFrame()
+        box.setObjectName("session")
+        box.setStyleSheet(
+            f"QFrame#session {{ background-color: {SURFACE}; border: 1px solid {HAIRLINE}; border-radius: 13px; }}")
+        grid = QGridLayout(box)
+        grid.setContentsMargins(14, 10, 14, 10)
+        grid.setVerticalSpacing(6)
+        self.lbl_session = []
+        for row, (text, color) in enumerate((("Documenti", "#2a78d6"), ("Dati coperti", "#6f8f12"))):
+            dot = QLabel("●")
+            dot.setStyleSheet(f"color: {color}; font-size: 9px;")
+            what = QLabel(text)
+            what.setStyleSheet(f"color: {MUTED}; font-size: 12.5px;")
+            value = QLabel("0")
+            value.setStyleSheet(f"color: {INK}; font-size: 12.5px; font-weight: 600;")
+            grid.addWidget(dot, row, 0)
+            grid.addWidget(what, row, 1)
+            grid.addWidget(value, row, 2, Qt.AlignRight)
+            self.lbl_session.append(value)
+        grid.setColumnStretch(1, 1)
+        label = section_label("Questa sessione")
+        label.setContentsMargins(12, 0, 0, 4)
+        col.addWidget(label)
+        col.addWidget(box)
+        col.addSpacing(8)
+
+        self.btn_how_it_works = NavItem("Guida", "help", checkable=False)
         self.btn_how_it_works.clicked.connect(self.open_how_it_works)
-        self.btn_settings = make_button("Impostazioni", "settings", "ghost")
+        self.btn_settings = NavItem("Impostazioni", "settings", checkable=False)
         self.btn_settings.clicked.connect(self.open_settings)
-        header.addWidget(self.btn_how_it_works)
-        header.addWidget(self.btn_settings)
+        col.addWidget(self.btn_how_it_works)
+        col.addWidget(self.btn_settings)
+        return side
+
+    def open_page(self, index: int):
+        self.nav[index].setChecked(True)
+        self.pages.setCurrentIndex(index)
+        self.lbl_title.setText(self.PAGES[index][0])
+        self.lbl_subtitle.setText(self.PAGES[index][2])
+        self.show_action()
+
+    def show_action(self):
+        """L'avvio si vede solo dove serve: fra i documenti, quando ce ne sono e Clin non sta gia' lavorando."""
+        self.btn_start.setVisible(self.pages.currentIndex() == 0 and bool(self.input_files) and self.worker is None)
+
+    def build_header(self) -> QHBoxLayout:
+        header = QHBoxLayout()
+        header.setSpacing(10)
+        titles = QVBoxLayout()
+        titles.setSpacing(1)
+        self.lbl_title = QLabel("")
+        self.lbl_title.setStyleSheet(f"color: {INK}; font-size: 20px; font-weight: 600; letter-spacing: -0.5px;")
+        self.lbl_subtitle = caption("", FAINT, 12.5)
+        titles.addWidget(self.lbl_title)
+        titles.addWidget(self.lbl_subtitle)
+        header.addLayout(titles, 1)
+
+        # avanzamento e azione principale: visibili da ogni sezione
+        progress = QVBoxLayout()
+        progress.setSpacing(5)
+        self.lbl_progress = caption("", MUTED, 11.5)
+        self.lbl_progress.setWordWrap(False)
+        self.lbl_progress.setFixedWidth(220)
+        self.lbl_progress.setVisible(False)
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setFixedWidth(220)
+        self.progress_bar.setValue(0)
+        self.progress_bar.setVisible(False)
+        self._progress_anim = QPropertyAnimation(self.progress_bar, b"value", self)
+        self._progress_anim.setDuration(220)
+        self._progress_anim.setEasingCurve(QEasingCurve.OutCubic)
+        progress.addStretch()
+        progress.addWidget(self.lbl_progress)
+        progress.addWidget(self.progress_bar)
+        progress.addStretch()
+        header.addLayout(progress)
+
+        self.btn_cancel = make_button("Interrompi", "stop", "danger")
+        self.btn_cancel.clicked.connect(self.cancel_anonymization)
+        self.btn_cancel.setVisible(False)
+        self.btn_start = make_button("Avvia pseudonimizzazione", "play", "primary",
+                                     "Elabora i file spuntati (Cmd/Ctrl+R)")
+        self.btn_start.clicked.connect(self.start_anonymization)
+        header.addWidget(self.btn_cancel)
+        header.addWidget(self.btn_start)
         return header
+
+    def build_files_page(self) -> QWidget:
+        page = QWidget()
+        col = QVBoxLayout(page)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(14)
+        self.stats = QWidget()
+        stats = QHBoxLayout(self.stats)
+        stats.setContentsMargins(0, 0, 0, 0)
+        stats.setSpacing(12)
+        self.stat_files = StatCard("Documenti", "page", "#2a78d6")
+        self.stat_found = StatCard("Da coprire", "shield", "#6f8f12")
+        self.stat_terms = StatCard("Termini", "list", "#7b5cc4")
+        self.stat_done = StatCard("Risultati", "download", "#c2562d")
+        for card in (self.stat_files, self.stat_found, self.stat_terms, self.stat_done):
+            stats.addWidget(card, 1)
+        for card, index in ((self.stat_terms, 2), (self.stat_done, 1)):
+            card.setCursor(Qt.PointingHandCursor)
+            card.clicked.connect(lambda n=index: self.open_page(n))
+        self.stats.setVisible(False)
+        col.addWidget(self.stats)
+
+        card = QFrame()
+        card.setObjectName("split")
+        card.setStyleSheet(f"QFrame#split {{ background-color: {SURFACE}; border: 1px solid {HAIRLINE};"
+                           f" border-radius: {R_LG}px; }}")
+        inner = QVBoxLayout(card)
+        inner.setContentsMargins(1, 1, 1, 1)
+        splitter = QSplitter(Qt.Horizontal)
+        splitter.setHandleWidth(1)
+        splitter.setChildrenCollapsible(False)
+        self.main_splitter = splitter
+        splitter.addWidget(self.build_files_panel())
+        splitter.addWidget(self.build_preview_panel())
+        splitter.setStretchFactor(0, 0)
+        splitter.setStretchFactor(1, 1)
+        splitter.setSizes([310, 830])
+        inner.addWidget(splitter)
+
+        self.files_stack = QStackedWidget()
+        self.files_stack.addWidget(self.build_empty())
+        self.files_stack.addWidget(card)
+        col.addWidget(self.files_stack, 1)
+        return page
+
+    def build_empty(self) -> QWidget:
+        """Prima del primo documento: una sola area dove trascinare o scegliere."""
+        area = QFrame()
+        area.setObjectName("drop")
+        area.setStyleSheet(f"QFrame#drop {{ background-color: {SURFACE}; border: 1px dashed #cfd1cc;"
+                           f" border-radius: {R_LG}px; }}")
+        col = QVBoxLayout(area)
+        col.setSpacing(6)
+        col.addStretch()
+        mark = QLabel()
+        mark.setPixmap(icon("file-plus", ACCENT_INK, 24).pixmap(24, 24))
+        mark.setFixedSize(60, 60)
+        mark.setAlignment(Qt.AlignCenter)
+        mark.setStyleSheet(f"background-color: {ACCENT_BG}; border: 1px solid {ACCENT_LINE}; border-radius: 30px;")
+        col.addWidget(mark, 0, Qt.AlignHCenter)
+        col.addSpacing(10)
+        title = QLabel("Trascinare qui i documenti")
+        title.setStyleSheet(f"color: {INK}; font-size: 18px; font-weight: 600; letter-spacing: -0.4px;")
+        col.addWidget(title, 0, Qt.AlignHCenter)
+        sub = QLabel("PDF, foto, Word, PowerPoint, Excel, CSV, email. Restano su questo computer.")
+        sub.setStyleSheet(f"color: {FAINT}; font-size: 13px;")
+        col.addWidget(sub, 0, Qt.AlignHCenter)
+        col.addSpacing(14)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addStretch()
+        pick = make_button("Scegli i file", "file-plus", "primary")
+        pick.clicked.connect(self.select_input_files)
+        folder = make_button("Scegli una cartella", "folder", "secondary")
+        folder.clicked.connect(self.select_input_folder)
+        row.addWidget(pick)
+        row.addWidget(folder)
+        row.addStretch()
+        col.addLayout(row)
+        col.addStretch()
+        return area
 
     def build_files_panel(self) -> QWidget:
         panel = QWidget()
-        panel.setObjectName("transparent")
-        panel.setMinimumWidth(280)
+        panel.setMinimumWidth(270)
         layout = QVBoxLayout(panel)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(14)
-
-        # --- documenti di input ---
-        card = Panel()
-        card.add_header("Documenti", "folder")
+        layout.setContentsMargins(0, 14, 0, 10)
+        layout.setSpacing(10)
 
         row = QHBoxLayout()
+        row.setContentsMargins(14, 0, 10, 0)
         row.setSpacing(6)
         self.btn_select_in_dir = make_button("Cartella", "folder", "secondary",
                                             "Carica tutti i PDF di una cartella (Cmd/Ctrl+O)")
@@ -1710,18 +1912,23 @@ class ClinMainWindow(QMainWindow):
         row.addWidget(self.btn_select_in_dir, 1)
         row.addWidget(self.btn_select_in_files, 1)
         row.addWidget(self.btn_clear_files)
-        card.body.addLayout(row)
+        layout.addLayout(row)
 
         self.txt_filter = QLineEdit()
         self.txt_filter.setPlaceholderText("Filtra per nome")
         self.txt_filter.setClearButtonEnabled(True)
         self.txt_filter.addAction(icon("search", FAINT, 15), QLineEdit.LeadingPosition)
         self.txt_filter.textChanged.connect(self.apply_file_filter)
-        card.body.addWidget(self.txt_filter)
+        search = QHBoxLayout()
+        search.setContentsMargins(14, 0, 14, 0)
+        search.addWidget(self.txt_filter)
+        layout.addLayout(search)
 
         self.input_tree = QTreeWidget()
         self.input_tree.setHeaderHidden(True)
         self.input_tree.setColumnCount(2)
+        self.input_tree.setIndentation(14)
+        self.input_tree.setRootIsDecorated(False)
         self.input_tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.input_tree.header().setStretchLastSection(False)
         self.input_tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
@@ -1730,10 +1937,10 @@ class ClinMainWindow(QMainWindow):
         self.input_tree.itemChanged.connect(self.on_input_item_changed)
         self.input_tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.input_tree.customContextMenuRequested.connect(self.show_input_context_menu)
-        card.body.addWidget(self.input_tree, 1)
+        layout.addWidget(self.input_tree, 1)
 
-        card.body.addWidget(hairline())
         foot = QHBoxLayout()
+        foot.setContentsMargins(16, 0, 8, 0)
         foot.setSpacing(4)
         self.lbl_selection = QLabel("Nessun documento")
         self.lbl_selection.setStyleSheet(f"color: {MUTED}; font-size: 12px;")
@@ -1747,113 +1954,128 @@ class ClinMainWindow(QMainWindow):
         foot.addWidget(self.lbl_selection, 1)
         foot.addWidget(btn_all)
         foot.addWidget(btn_none)
-        card.body.addLayout(foot)
-        layout.addWidget(card, 3)
+        layout.addLayout(foot)
+        return panel
 
-        # --- output ---
+    def build_results_page(self) -> QWidget:
         out = Panel()
-        head = out.add_header("Risultati", "download")
-        self.btn_select_out_dir = make_button("", "folder", "icon", "Scegli la cartella di output")
+        head = out.add_header("Cartella dei risultati", "download")
+        self.btn_report = make_button("Ultimo report", "info", "secondary", "Riapri l'ultimo report")
+        self.btn_report.setEnabled(False)
+        self.btn_report.clicked.connect(self.show_last_report)
+        self.btn_select_out_dir = make_button("Cambia cartella", "folder", "secondary",
+                                              "Scegli la cartella di output")
         self.btn_select_out_dir.clicked.connect(self.select_output_folder)
-        self.btn_open_folder_small = make_button("", "external", "icon", "Apri nel Finder")
-        self.btn_open_folder_small.clicked.connect(self.open_output_folder)
-        head.addWidget(self.btn_select_out_dir)
-        head.addWidget(self.btn_open_folder_small)
+        self.btn_open_folder = make_button("Apri cartella dei risultati", "external", "primary")
+        self.btn_open_folder.clicked.connect(self.open_output_folder)
+        for button in (self.btn_report, self.btn_select_out_dir, self.btn_open_folder):
+            head.addWidget(button)
 
         self.lbl_output_path = QLabel(str(self.output_folder))
         self.lbl_output_path.setWordWrap(True)
         self.lbl_output_path.setStyleSheet(
-            f"color: {MUTED}; font-size: 11px; font-family: {MONO_STACK};"
-            f" background-color: {SURFACE_ALT}; border: 1px solid {HAIRLINE};"
-            f" border-radius: {R_SM}px; padding: 6px 8px;"
+            f"color: {MUTED}; font-size: 11.5px; font-family: {MONO_STACK};"
+            f" background-color: {SOFT}; border: none;"
+            f" border-radius: {R_SM}px; padding: 9px 12px;"
         )
         out.body.addWidget(self.lbl_output_path)
 
         self.output_tree = QTreeWidget()
         self.output_tree.setHeaderHidden(True)
         self.output_tree.setColumnCount(2)
+        self.output_tree.setIndentation(14)
+        self.output_tree.setRootIsDecorated(False)
         self.output_tree.header().setStretchLastSection(False)
         self.output_tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
         self.output_tree.header().setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.output_tree.itemClicked.connect(self.on_output_tree_item_clicked)
+        self.lbl_no_results = caption("Le copie compaiono qui dopo l’avvio. Un clic su una copia la mostra nell’anteprima.", MUTED, 12.5)
+        out.body.addWidget(self.lbl_no_results)
         out.body.addWidget(self.output_tree, 1)
-        layout.addWidget(out, 2)
-        return panel
+        return out
 
     def build_preview_panel(self) -> QWidget:
-        card = Panel(padding=14, spacing=12)
-        head = card.add_header("Anteprima", "eye")
-        self.lbl_preview_hint = caption("clic su una parola per aggiungerla agli elenchi")
-        self.lbl_preview_hint.setWordWrap(False)
-        head.insertWidget(2, self.lbl_preview_hint)
+        card = QWidget()
+        col = QVBoxLayout(card)
+        col.setContentsMargins(16, 12, 16, 14)
+        col.setSpacing(12)
+        titles = QVBoxLayout()
+        titles.setSpacing(1)
+        self.lbl_doc = QLabel("Nessun documento aperto")
+        self.lbl_doc.setStyleSheet(f"color: {INK}; font-size: 14.5px; font-weight: 600; letter-spacing: -0.2px;")
+        self.lbl_preview_hint = caption("Clic su una parola per coprirla o lasciarla in chiaro")
+        titles.addWidget(self.lbl_doc)
+        titles.addWidget(self.lbl_preview_hint)
+        col.addLayout(titles)
 
         self.preview_widget = PDFPreviewWidget()
         self.preview_widget.add_to_blacklist_signal.connect(self.add_to_blacklist)
         self.preview_widget.add_to_whitelist_signal.connect(self.add_to_whitelist)
         self.preview_widget.status_signal.connect(self.set_status)
+        self.preview_widget.found_signal.connect(lambda n: self.show_found(n, "in questa pagina"))
 
         self.table_preview = TablePreviewWidget(self.table_settings)
         self.table_preview.add_to_blacklist_signal.connect(self.add_to_blacklist)
         self.table_preview.add_to_whitelist_signal.connect(self.add_to_whitelist)
         self.table_preview.status_signal.connect(self.set_status)
+        self.table_preview.found_signal.connect(lambda n: self.show_found(n, "celle del foglio"))
 
         self.preview_stack = QStackedWidget()
         self.preview_stack.addWidget(self.preview_widget)
         self.preview_stack.addWidget(self.table_preview)
-        card.body.addWidget(self.preview_stack, 1)
+        col.addWidget(self.preview_stack, 1)
         return card
 
     def open_document(self, path: Path) -> bool:
         """Apre un documento nell'anteprima adatta al suo formato."""
+        self._opened = path
+        self.lbl_doc.setText(path.name)
+        self.files_stack.setCurrentIndex(1)
+        self.open_page(0)
         if is_table_file(path):
             self.preview_stack.setCurrentIndex(1)
             self.lbl_preview_hint.setText(
-                "clic destro su intestazione o cella per scegliere come trattarla"
+                "Clic destro su intestazione o cella per scegliere come trattarla"
             )
             return self.table_preview.load_file(path)
         self.preview_stack.setCurrentIndex(0)
-        self.lbl_preview_hint.setText("clic su una parola per aggiungerla agli elenchi")
-        return self.preview_widget.load_pdf(path)
+        self.lbl_preview_hint.setText("Clic su una parola per coprirla o lasciarla in chiaro")
+        opened = self.preview_widget.load_pdf(path)
+        QTimer.singleShot(0, self.preview_widget.zoom_fit_width)    # pagina intera in larghezza, a pannello disposto
+        return opened
 
-    def build_settings_panel(self) -> QWidget:
-        container = QWidget()
-        container.setObjectName("transparent")
-        layout = QVBoxLayout(container)
-        layout.setContentsMargins(0, 0, 6, 0)
-        layout.setSpacing(14)
+    def build_terms_page(self) -> QWidget:
+        page = QWidget()
+        row = QHBoxLayout(page)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(14)
+        left, right = Panel(), Panel()
+        row.addWidget(left, 1)
+        row.addWidget(right, 1)
 
-        # --- elenchi ---
-        lists = Panel()
-        lists.add_header("Termini", "list")
-
-        lbl_b = QLabel("Rimuovi sempre")
-        lbl_b.setStyleSheet(f"color: {INK}; font-size: 12px; font-weight: 600;")
-        lists.body.addWidget(lbl_b)
-        lists.body.addWidget(caption("Una voce per riga. Le righe con piu' parole vengono "
-                                     "scomposte anche nelle singole parole."))
+        left.add_header("Rimuovi sempre")
+        left.body.addWidget(caption("Una voce per riga. Le righe con più parole vengono "
+                                    "scomposte anche nelle singole parole."))
         self.txt_custom = ListEditor()
-        self.txt_custom.setMinimumHeight(82)
-        self.txt_custom.setMaximumHeight(118)
         self.txt_custom.setPlaceholderText("COGNOME NOME\n04/05/2020\nRSSMRA80A01H501U")
         self.txt_custom.textChanged.connect(self.on_lists_changed)
-        lists.body.addWidget(self.txt_custom)
+        left.body.addWidget(self.txt_custom, 1)
 
-        lists.body.addWidget(hairline())
-        lbl_w = QLabel("Mantieni invariate")
-        lbl_w.setStyleSheet(f"color: {INK}; font-size: 12px; font-weight: 600;")
-        lists.body.addWidget(lbl_w)
-        lists.body.addWidget(caption("Mai oscurate, nemmeno dentro una corrispondenza piu' ampia."))
+        right.add_header("Mantieni invariate")
+        right.body.addWidget(caption("Mai oscurate, nemmeno dentro una corrispondenza più ampia."))
         self.txt_whitelist = ListEditor()
-        self.txt_whitelist.setMinimumHeight(70)
-        self.txt_whitelist.setMaximumHeight(100)
         self.txt_whitelist.setPlaceholderText("Pediatria\nEmatologia\nMioglobina")
         self.txt_whitelist.textChanged.connect(self.on_lists_changed)
-        lists.body.addWidget(self.txt_whitelist)
-        layout.addWidget(lists)
+        right.body.addWidget(self.txt_whitelist, 1)
+        return page
 
-        # --- opzioni ---
+    def build_options_page(self) -> QWidget:
+        page = QWidget()
+        col = QVBoxLayout(page)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(14)
         opts = Panel()
-        opts.add_header("Opzioni", "settings")
+        opts.add_header("Copie prodotte")
         self.chk_images = ToggleRow(
             "Rimuovi loghi ed immagini", True,
             "Oscura ogni immagine incorporata: loghi, timbri, firme scansionate.",
@@ -1871,77 +2093,42 @@ class ClinMainWindow(QMainWindow):
             if i:
                 opts.body.addWidget(hairline())
             opts.body.addWidget(w)
-        layout.addWidget(opts)
+        col.addWidget(opts)
 
-        # --- registro ---
+        more = Panel()
+        more.add_header("Dati da riconoscere")
+        row = QHBoxLayout()
+        row.addWidget(caption("Di norma Clin copre tutte le categorie. Qui si sceglie che cosa lasciare in chiaro, "
+                              "per esempio le date in uno studio.", MUTED, 12.5), 1)
+        btn = make_button("Cosa rimuovere…", "shield", "secondary")
+        btn.clicked.connect(lambda: CategoriesDialog(self).exec())
+        row.addWidget(btn)
+        more.body.addLayout(row)
+        col.addWidget(more)
+        col.addStretch()
+        return page
+
+    def build_log_page(self) -> QWidget:
         log = Panel()
         head = log.add_header("Registro", "list")
-        self.btn_report = make_button("", "info", "icon", "Riapri l'ultimo report")
-        self.btn_report.setEnabled(False)
-        self.btn_report.clicked.connect(self.show_last_report)
-        btn_save_log = make_button("", "download", "icon", "Salva il registro")
+        btn_save_log = make_button("Salva", "download", "secondary", "Salva il registro")
         btn_save_log.clicked.connect(self.save_log)
-        btn_clear_log = make_button("", "eraser", "icon", "Pulisci il registro")
-        head.addWidget(self.btn_report)
+        btn_clear_log = make_button("Pulisci", "eraser", "secondary", "Pulisci il registro")
         head.addWidget(btn_save_log)
         head.addWidget(btn_clear_log)
 
         self.log_console = QTextEdit()
         self.log_console.setReadOnly(True)
         self.log_console.setMinimumHeight(120)
-        self.log_console.setPlaceholderText("Nessuna attivita' registrata")
+        self.log_console.setPlaceholderText("Nessuna attività registrata")
         self.log_console.setStyleSheet(
-            f"QTextEdit {{ font-family: {MONO_STACK}; font-size: 11px;"
-            f" background-color: {SURFACE_ALT}; border: 1px solid {HAIRLINE};"
+            f"QTextEdit {{ font-family: {MONO_STACK}; font-size: 12px;"
+            f" background-color: {SOFT}; border: none;"
             f" border-radius: {R_MD}px; color: {INK_SOFT}; padding: 10px; }}"
         )
         btn_clear_log.clicked.connect(self.log_console.clear)
         log.body.addWidget(self.log_console, 1)
-        layout.addWidget(log, 1)
-
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setWidget(container)
-
-        # --- barra d'azione, ancorata in basso e sempre visibile ---
-        action = Panel(padding=14, spacing=10)
-        self.btn_start = make_button("Avvia pseudonimizzazione", "play", "primary",
-                                     "Elabora i file spuntati (Cmd/Ctrl+R)")
-        self.btn_start.clicked.connect(self.start_anonymization)
-
-        self.btn_cancel = make_button("Interrompi", "stop", "danger")
-        self.btn_cancel.clicked.connect(self.cancel_anonymization)
-        self.btn_cancel.setVisible(False)
-
-        self.progress_bar = QProgressBar()
-        self.progress_bar.setValue(0)
-        self.progress_bar.setVisible(False)
-        self._progress_anim = QPropertyAnimation(self.progress_bar, b"value", self)
-        self._progress_anim.setDuration(220)
-        self._progress_anim.setEasingCurve(QEasingCurve.OutCubic)
-
-        self.lbl_progress = caption("", MUTED, 11.5)
-        self.lbl_progress.setVisible(False)
-
-        self.btn_open_folder = make_button("Apri cartella dei risultati", "external", "secondary")
-        self.btn_open_folder.clicked.connect(self.open_output_folder)
-
-        action.body.addWidget(self.btn_start)
-        action.body.addWidget(self.btn_cancel)
-        action.body.addWidget(self.progress_bar)
-        action.body.addWidget(self.lbl_progress)
-        action.body.addWidget(self.btn_open_folder)
-
-        column = QWidget()
-        column.setObjectName("transparent")
-        column.setMinimumWidth(330)
-        col_layout = QVBoxLayout(column)
-        col_layout.setContentsMargins(0, 0, 0, 0)
-        col_layout.setSpacing(14)
-        col_layout.addWidget(scroll, 1)
-        col_layout.addWidget(action, 0)
-        return column
+        return log
 
     def init_menu(self):
         menubar = self.menuBar()
@@ -2041,7 +2228,7 @@ class ClinMainWindow(QMainWindow):
         geometry = s.value("window/geometry")
         if geometry:
             self.restoreGeometry(geometry)
-        splitter_state = s.value("window/splitter")
+        splitter_state = s.value("window/elenco")
         if splitter_state:
             self.main_splitter.restoreState(splitter_state)
 
@@ -2066,7 +2253,7 @@ class ClinMainWindow(QMainWindow):
     def save_preferences(self):
         s = self.settings_store
         s.setValue("window/geometry", self.saveGeometry())
-        s.setValue("window/splitter", self.main_splitter.saveState())
+        s.setValue("window/elenco", self.main_splitter.saveState())
         s.setValue("engine/fill_color", list(self.fill_color))
         s.setValue("preview/dpi", self.render_dpi)
         s.setValue("engine/overwrite", self.overwrite)
@@ -2155,6 +2342,8 @@ class ClinMainWindow(QMainWindow):
     def clear_input_files(self):
         self.input_files = []
         self._unchecked_cache = set()
+        self._opened = None
+        self.preview_widget.clear()
         self.refresh_worktrees()
         self.log("Elenco svuotato.")
 
@@ -2176,7 +2365,7 @@ class ClinMainWindow(QMainWindow):
         self.input_tree.blockSignals(True)
         self.input_tree.clear()
         if self.input_files:
-            root = QTreeWidgetItem(self.input_tree, [f"{len(self.input_files)} documenti", ""])
+            root = QTreeWidgetItem(self.input_tree, [t(f"{len(self.input_files)} documenti"), ""])
             root.setFlags(root.flags() | Qt.ItemIsAutoTristate | Qt.ItemIsUserCheckable)
             root.setCheckState(0, Qt.Checked)
             root.setForeground(0, QColor(MUTED))
@@ -2204,7 +2393,7 @@ class ClinMainWindow(QMainWindow):
                 if p.is_file() and p.suffix.lower() in SUPPORTED_SUFFIXES
             )
             out_root = QTreeWidgetItem(
-                self.output_tree, [f"{len(out_files)} file prodotti", ""]
+                self.output_tree, [t(f"{len(out_files)} file prodotti"), ""]
             )
             out_root.setData(0, Qt.UserRole, str(self.output_folder))
             out_root.setForeground(0, QColor(MUTED))
@@ -2223,6 +2412,15 @@ class ClinMainWindow(QMainWindow):
         self.preview_widget.search_dirs = [self.input_folder] + [
             p.parent for p in self.input_files
         ]
+        done = out_root.childCount() if self.output_tree.topLevelItemCount() else 0
+        self.stat_done.set(done, "copie pronte" if done else "nessuna copia")
+        self.nav[1].set_count(done)
+        # il primo documento si apre da solo: il pannello di destra non resta vuoto
+        if self._opened not in self.input_files and not self.preview_widget.has_document():
+            self.files_stack.setCurrentIndex(1 if self.input_files else 0)
+            if self.input_files:
+                self.input_tree.setCurrentItem(self.input_tree.topLevelItem(0).child(0))
+                self.open_document(self.input_files[0])
 
     def checked_files(self) -> List[Path]:
         files: List[Path] = []
@@ -2262,8 +2460,12 @@ class ClinMainWindow(QMainWindow):
             self.lbl_selection.setText("Nessun documento")
         else:
             self.lbl_selection.setText(f"{len(files)} di {total} selezionati")
+        self.stat_files.set(total, f"{len(files)} selezionati" if total else "nessuno ancora")
+        self.nav[0].set_count(total)
         # Il pulsante resta sempre premibile: se manca la selezione lo spiega.
         self.btn_start.setEnabled(self.worker is None)
+        self.show_action()
+        self.stats.setVisible(bool(self.input_files))
         self.btn_start.setText(
             f"Avvia su {len(files)} documenti" if len(files) > 1
             else ("Avvia su 1 documento" if files else "Avvia pseudonimizzazione")
@@ -2280,8 +2482,8 @@ class ClinMainWindow(QMainWindow):
             match = needle in child.text(0).lower()
             child.setHidden(not match)
             visible += int(match)
-        root.setText(0, f"{visible} di {len(self.input_files)} documenti" if needle
-                     else f"{len(self.input_files)} documenti")
+        root.setText(0, t(f"{visible} di {len(self.input_files)} documenti" if needle
+                          else f"{len(self.input_files)} documenti"))
 
     def show_input_context_menu(self, pos: QPoint):
         item = self.input_tree.itemAt(pos)
@@ -2295,6 +2497,9 @@ class ClinMainWindow(QMainWindow):
             selected = self.input_tree.selectedItems() or [item]
             paths = {Path(i.data(0, Qt.UserRole)) for i in selected if i.data(0, Qt.UserRole)}
             self.input_files = [p for p in self.input_files if p not in paths]
+            if self._opened in paths:
+                self._opened = None
+                self.preview_widget.clear()
             self.refresh_worktrees()
             self.log(f"{len(paths)} file rimossi dall'elenco.")
         elif chosen == act_reveal:
@@ -2327,6 +2532,9 @@ class ClinMainWindow(QMainWindow):
     def on_lists_changed(self):
         self.sync_preview_settings()
 
+    def show_found(self, count: int, where: str):
+        self.stat_found.set(count, where)
+
     def sync_preview_settings(self):
         explicit = parse_text_lines(self.txt_custom.toPlainText())
         whitelist = parse_lines_exact(self.txt_whitelist.toPlainText())
@@ -2346,6 +2554,9 @@ class ClinMainWindow(QMainWindow):
         self.table_settings.whitelist = whitelist
         self.table_settings.keep_labels = self.chk_keep_labels.isChecked()
         self.table_preview.request_refresh()
+        covered, kept = len(self.txt_custom.lines()), len(self.txt_whitelist.lines())
+        self.stat_terms.set(covered + kept, f"{covered} coperti, {kept} in chiaro")
+        self.nav[2].set_count(covered + kept)
 
     def add_to_blacklist(self, text: str):
         self._choose(text, to_blacklist=True)
@@ -2386,7 +2597,7 @@ class ClinMainWindow(QMainWindow):
             conf_str = ", ".join(f'"{c}"' for c in conflicting)
             dialog = ConflictDialog(
                 self, "Termine in conflitto",
-                f'Il termine <b>{text_clean}</b> condivide parole con voci gia\' presenti in '
+                f'Il termine <b>{text_clean}</b> condivide parole con voci già presenti in '
                 f"<b>{other_name}</b> ({conf_str}).<br><br>Dove vuoi inserirlo?",
                 f"Sposta in {target_name}", f"Mantieni in {other_name}",
             )
@@ -2400,7 +2611,7 @@ class ClinMainWindow(QMainWindow):
                 self.txt_custom.set_lines(other_lines)
 
         if text_clean in target_lines:
-            self.set_status(f'"{text_clean}" e\' gia\' in {target_name}')
+            self.set_status(f'"{text_clean}" è già in {target_name}')
             return
 
         target_lines.append(text_clean)
@@ -2430,14 +2641,14 @@ class ClinMainWindow(QMainWindow):
     # ---------------- elaborazione ----------------
     def start_anonymization(self):
         if self.worker is not None:
-            self.set_status("Elaborazione gia' in corso")
+            self.set_status("Elaborazione già in corso")
             return
 
         files = self.checked_files()
         if not files:
             if not self.input_files:
-                msg = ("Nessun documento caricato.\n\nUsa i pulsanti Cartella o File in "
-                       "alto a sinistra, oppure trascina PDF, CSV o Excel sulla finestra.")
+                msg = ("Nessun documento caricato.\n\nScegli i file o una cartella, "
+                       "oppure trascina i documenti sulla finestra.")
             else:
                 msg = ("Nessun documento spuntato.\n\nSpunta almeno un file nell'elenco a "
                        "sinistra oppure premi Tutti.")
@@ -2485,6 +2696,7 @@ class ClinMainWindow(QMainWindow):
         self.worker.finished_signal.connect(self.on_finished)
         if not hasattr(self, "_retired_workers"):
             self._retired_workers = set()
+        self.show_action()
         w_ref = self.worker
         self._retired_workers.add(w_ref)
         w_ref.finished.connect(lambda w=w_ref: (self._retired_workers.discard(w), w.deleteLater()))
@@ -2510,6 +2722,9 @@ class ClinMainWindow(QMainWindow):
             return
         if res.output_path:
             ORIGINS[res.output_path.resolve()] = res.input_path
+        self._session = [self._session[0] + 1, self._session[1] + res.redactions]
+        for label, value in zip(self.lbl_session, self._session):
+            label.setText(str(value))
         self.log(f"{res.input_path.name} · {res.redactions} oscuramenti", "ok")
         for w in res.warnings:
             self.log(f"   {res.input_path.name} · {t(w)}", "warn")
@@ -2540,6 +2755,7 @@ class ClinMainWindow(QMainWindow):
         if batch.results:
             self.btn_report.setEnabled(True)
             self.show_last_report(elapsed)
+            self.open_page(1)
 
     def show_last_report(self, elapsed: Optional[float] = None):
         if not self._batch or not self._batch.results:
@@ -2577,7 +2793,7 @@ class ClinMainWindow(QMainWindow):
         if self.worker is not None and self.worker.isRunning():
             reply = QMessageBox.question(
                 self, "Elaborazione in corso",
-                "Una pseudonimizzazione e' ancora in corso. Vuoi interromperla ed uscire?",
+                "Una pseudonimizzazione è ancora in corso. Vuoi interromperla ed uscire?",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
             )
             if reply != QMessageBox.Yes:

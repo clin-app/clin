@@ -98,8 +98,10 @@ class TestLingueInterfaccia(unittest.TestCase):
         """Ogni testo fisso passato ai controlli della finestra e' nel dizionario."""
         names = {"QLabel", "QPushButton", "QAction", "QCheckBox", "setText", "setToolTip", "setWindowTitle",
                  "setPlaceholderText", "addItem", "addMenu", "addAction", "make_button", "caption", "add_header",
-                 "_field", "log", "information", "warning", "question", "critical", "showMessage", "ToggleRow"}
-        found = []
+                 "_field", "log", "information", "warning", "question", "critical", "showMessage", "ToggleRow", "NavItem",
+                 "StatCard", "section_label"}
+        import clin_gui
+        found = [x for p in clin_gui.ClinMainWindow.PAGES for x in (p[0], p[2])]
         for f in ("clin_gui.py", "table_preview.py"):
             for node in ast.walk(ast.parse((ROOT / f).read_text(encoding="utf-8"))):
                 if isinstance(node, ast.Call):

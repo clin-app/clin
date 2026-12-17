@@ -144,7 +144,7 @@ _ICONS: Dict[str, str] = {
             '<path d="M4 12h.01"/><path d="M4 17h.01"/>',
 }
 
-_icon_cache: Dict[Tuple[str, str, int], QIcon] = {}
+_icon_cache: Dict[Tuple[str, str, int, str], QIcon] = {}
 _asset_cache: Dict[Tuple[str, str, int], str] = {}
 
 
@@ -169,14 +169,14 @@ def icon_asset(name: str, color: str = "#ffffff", size: int = 12) -> str:
     return _asset_cache[key]
 
 
-def icon(name: str, color: str = INK_SOFT, size: int = 18, width: float = 1.6) -> QIcon:
+def icon(name: str, color: str = INK_SOFT, size: int = 18, width: float = 1.6, fill: str = "none") -> QIcon:
     """Restituisce un'icona a tratto, generata da SVG e memorizzata in cache."""
-    key = (name, color, size)
+    key = (name, color, size, fill)
     if key in _icon_cache:
         return _icon_cache[key]
     body = _ICONS.get(name, _ICONS["square"])
     svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="{fill}" '
         f'stroke="{color}" stroke-width="{width}" stroke-linecap="round" '
         f'stroke-linejoin="round">{body}</svg>'
     ).encode("utf-8")
@@ -323,6 +323,91 @@ class Panel(QFrame):
         row.addStretch()
         self.body.addLayout(row)
         return row
+
+
+class NavItem(QPushButton):
+    """Voce della barra laterale: icona, nome e, a destra, un conteggio. Quella aperta e' una pillola bianca."""
+
+    def __init__(self, text: str, icon_name: str, checkable: bool = True):
+        super().__init__(f"  {t(text)}")
+        self.setFocusPolicy(Qt.TabFocus)     # il bordo del fuoco serve alla tastiera, non al mouse
+        self._icon_name = icon_name
+        self.setCheckable(checkable)
+        self.setAutoExclusive(checkable)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFixedHeight(40)
+        self.setIconSize(QSize(18, 18))
+        self.setStyleSheet(
+            f"QPushButton {{ background-color: transparent; color: {MUTED}; border: 1px solid transparent;"
+            f" border-radius: 11px; padding: 0 12px; text-align: left; font-size: 13.5px; }}"
+            f"QPushButton:hover {{ background-color: {SURFACE_SUNK}; color: {INK}; }}"
+            f"QPushButton:checked {{ background-color: {SURFACE}; border-color: {HAIRLINE}; color: {INK}; font-weight: 500; }}"
+            f"QPushButton:focus {{ border-color: {INK}; }}"
+        )
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 12, 0)
+        row.addStretch()
+        self.lbl_count = QLabel("")
+        self.lbl_count.setStyleSheet(f"color: {FAINT}; font-size: 12px; background: transparent;")
+        self.lbl_count.setAttribute(Qt.WA_TransparentForMouseEvents)
+        row.addWidget(self.lbl_count)
+        self.toggled.connect(self._refresh)
+        self._refresh(False)
+
+    def _refresh(self, on: bool):
+        self.setIcon(icon(self._icon_name, INK if on else MUTED, 18, fill=ACCENT if on else "none"))
+
+    def set_count(self, n: int):
+        self.lbl_count.setText(str(n) if n else "")
+
+
+class StatCard(QFrame):
+    """Riquadro grigio: icona nel cerchio bianco, nome, numero grande e una nota."""
+
+    clicked = Signal()
+
+    def __init__(self, title: str, icon_name: str, color: str):
+        super().__init__()
+        self.setObjectName("stat")
+        self.setStyleSheet(f"QFrame#stat {{ background-color: {SOFT}; border: none; border-radius: 14px; }}")
+        box = QVBoxLayout(self)
+        box.setContentsMargins(14, 12, 14, 12)
+        box.setSpacing(8)
+        head = QHBoxLayout()
+        head.setSpacing(10)
+        mark = QLabel()
+        mark.setPixmap(icon(icon_name, color, 16).pixmap(16, 16))
+        mark.setFixedSize(30, 30)
+        mark.setAlignment(Qt.AlignCenter)
+        mark.setStyleSheet(f"background-color: {SURFACE}; border-radius: 15px;")
+        name = QLabel(title)
+        name.setStyleSheet(f"color: {INK}; font-size: 13px; font-weight: 500;")
+        head.addWidget(mark)
+        head.addWidget(name, 1)
+        box.addLayout(head)
+        foot = QHBoxLayout()
+        foot.setSpacing(8)
+        self.lbl_value = QLabel("0")
+        self.lbl_value.setStyleSheet(f"color: {INK}; font-size: 24px; font-weight: 600; letter-spacing: -0.6px;")
+        self.lbl_note = QLabel("")
+        self.lbl_note.setStyleSheet(f"color: {FAINT}; font-size: 12px; padding-top: 8px;")
+        foot.addWidget(self.lbl_value)
+        foot.addWidget(self.lbl_note, 1)
+        box.addLayout(foot)
+
+    def mouseReleaseEvent(self, event):
+        self.clicked.emit()
+
+    def set(self, value, note: str = ""):
+        self.lbl_value.setText(str(value))
+        self.lbl_note.setText(note)
+
+
+def section_label(text: str) -> QLabel:
+    """Etichetta grigia maiuscola sopra un gruppo."""
+    lbl = QLabel(t(text).upper())
+    lbl.setStyleSheet(f"color: {FAINT}; font-size: 11px; font-weight: 500; letter-spacing: 0.7px;")
+    return lbl
 
 
 def hairline() -> QFrame:
@@ -579,18 +664,18 @@ def app_stylesheet() -> str:
             alternate-background-color: transparent; show-decoration-selected: 0;
         }}
         QTreeWidget::item {{
-            padding: 6px 4px; border-radius: 0; min-height: 22px;
+            padding: 8px 4px; border: none; border-bottom: 1px solid {HAIRLINE}; border-radius: 0; min-height: 24px;
         }}
         QTreeWidget::item:hover {{ background-color: {SOFT}; }}
         QTreeWidget::item:selected {{
             background-color: {ACCENT_BG}; color: {INK}; font-weight: 500;
         }}
-        QTreeWidget::indicator {{
+        QTreeWidget::indicator, QCheckBox::indicator {{
             width: 15px; height: 15px; border: 1.4px solid {BORDER};
             border-radius: 5px; background-color: {SURFACE};
         }}
-        QTreeWidget::indicator:hover {{ border-color: {INK}; }}
-        QTreeWidget::indicator:checked {{
+        QTreeWidget::indicator:hover, QCheckBox::indicator:hover {{ border-color: {INK}; }}
+        QTreeWidget::indicator:checked, QCheckBox::indicator:checked {{
             background-color: {ACCENT}; border-color: {ACCENT_HOVER};
             image: url("{icon_asset('check', INK, 11)}");
         }}
@@ -600,6 +685,7 @@ def app_stylesheet() -> str:
         }}
         QTreeWidget::branch {{ background: transparent; }}
         QTreeWidget::branch:selected {{ background: transparent; }}
+        QHeaderView {{ background-color: transparent; border: none; }}
         QHeaderView::section {{
             background-color: transparent; color: {FAINT}; border: none;
             border-bottom: 1px solid {HAIRLINE}; padding: 4px 6px;
@@ -654,13 +740,14 @@ def app_stylesheet() -> str:
         }}
         QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
         QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+        QAbstractScrollArea::corner {{ background: transparent; border: none; }}
 
         QSplitter::handle {{ background-color: transparent; }}
-        QSplitter::handle:horizontal {{ width: 12px; }}
+        QSplitter::handle:horizontal {{ width: 1px; background-color: {HAIRLINE}; }}
 
         QStatusBar {{
             background-color: transparent; color: {MUTED}; font-size: 12px;
-            border-top: 1px solid {HAIRLINE};
+            padding-left: 10px;
         }}
         QStatusBar::item {{ border: none; }}
 

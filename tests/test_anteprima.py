@@ -92,6 +92,37 @@ class TestFinestra(unittest.TestCase):
         w.add_to_blacklist("Verdi")           # una scelta nuova cancella il «ripeti»
         self.assertEqual(w._future, [])
 
+    def test_percorso_guidato(self):
+        """Un solo passo alla volta: scegliere, controllare e avviare, aprire i risultati."""
+        w = self.window()
+        tmp = Path(tempfile.mkdtemp())
+        doc = fitz.open()
+        doc.new_page().insert_text((60, 90), "Paziente: Mario Rossi")
+        doc.save(tmp / "prova.pdf")
+        self.assertTrue(w.btn_start.isHidden())               # senza documenti non c'e' nulla da avviare
+        self.assertEqual(w.files_stack.currentIndex(), 0)
+        w.add_files([tmp / "prova.pdf"])
+        self.assertEqual(w.files_stack.currentIndex(), 1)
+        self.assertEqual(w.lbl_doc.text(), "prova.pdf")       # il primo documento si apre da solo
+        self.assertFalse(w.btn_start.isHidden())
+        w.open_page(2)
+        self.assertTrue(w.btn_start.isHidden())
+        w.open_page(0)
+        w.show_last_report = lambda *a: None
+        w.start_anonymization()
+        self.assertTrue(w.btn_start.isHidden())
+        worker = w.worker
+        for _ in range(600):
+            if w.worker is None:
+                break
+            worker.wait(50)
+            self.app.processEvents()
+        self.assertEqual(w.pages.currentIndex(), 1)           # finito: si arriva alle copie
+        self.assertEqual(w.output_tree.topLevelItem(0).childCount(), 1)
+        w.clear_input_files()
+        self.assertFalse(w.preview_widget.has_document())
+        self.assertEqual(w.files_stack.currentIndex(), 0)
+
     def test_icona_del_dock_con_margine(self):
         self.app = QApplication.instance() or QApplication([])
         import ui_kit
