@@ -106,7 +106,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
           await chrome.storage.session.set({ [MAP_KEY]: { ...(await getMap()), ...r.mapping } });
           return r;
         });
-        reply({ ok: true, text: res.text, count: Object.keys(res.mapping || {}).length, notes: res.notes || [], found: res.found || [] });
+        reply({ ok: true, text: res.text, count: Object.keys(res.mapping || {}).length, notes: res.notes || [], found: res.found || [], indizi: res.indizi || [] });
       } else if (msg.op === "redact") {
         const res = await serialized(async () => {
           const map = await getMap();
@@ -116,7 +116,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
           await chrome.storage.session.set({ [MAP_KEY]: { ...(await getMap()), ...r.mapping }, book: r.book });
           return r;
         });
-        reply({ ok: true, files: res.files, notes: res.notes || [], found: res.found || [] });
+        reply({ ok: true, files: res.files, notes: res.notes || [], found: res.found || [], indizi: res.indizi || [] });
       } else if (msg.op === "ner") {
         const res = await serialized(() => engine("ner", { texts: msg.texts }));
         if (res.error) throw new Error(res.error);

@@ -556,7 +556,10 @@ class HospitalPage(QWidget):
                 q = x["coperti"] / max(1, x["dati"])
                 barra.setValue(round(1000 * q))
                 valore.setText(f"{100 * q:.1f}%".replace(".", ","))
-            self.lbl_misura.setText(f"Dati coperti su {m['dopo']['cartelle']} cartelle mai usate per imparare")
+            righe = [t(f"Dati coperti su {m['dopo']['cartelle']} cartelle mai usate per imparare")]
+            if "pulite" in m["iniziale"] and "pulite" in m["dopo"]:     # le misure fatte prima della 2.8 non lo contavano
+                righe.append(t(f"Cartelle senza nemmeno un dato sfuggito: {m['iniziale']['pulite']} prima, {m['dopo']['pulite']} dopo"))
+            self.lbl_misura.setText("\n".join(righe))
             self.sw.setVisible(bool(modello))
             self.sw.set_checked(modello == "attivo", emit=False)
 

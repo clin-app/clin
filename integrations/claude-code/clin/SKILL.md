@@ -33,7 +33,8 @@ Percorso: quello indicato dall'utente, altrimenti la cartella di lavoro corrente
 1. Eseguire `avvia` **senza leggere prima nessun originale**. In un solo passaggio:
    - la cartella (con le sottocartelle) diventa protetta: da qui in poi gli originali
      non si possono leggere, cercare o stampare;
-   - in `Clin_anonimizzati/` nascono le copie pseudonimizzate, con nomi neutri (`FILE-0001`,
+   - Clin prepara le copie e le mostra all'utente; quelle approvate compaiono in
+     `Clin_anonimizzati/`, con nomi neutri (`FILE-0001`,
      sottocartelle `CART-0001`: il nome vero puo' contenere quello del paziente): PDF e foto con oscuramento irreversibile; Word, PowerPoint e testi
      con segnaposto (immagini e oggetti incorporati svuotati); Excel e CSV con
      pseudonimi (`PAZ-0001`, `ID-0001`); dataset SPSS, Stata e SAS convertiti in CSV;
@@ -42,6 +43,11 @@ Percorso: quello indicato dall'utente, altrimenti la cartella di lavoro corrente
      che l'utente aggiunge o modifica dei documenti.
 2. Riferire all'utente l'esito in una riga (quanti file, eventuali avvisi o file non
    elaborati) e che la protezione e' attiva.
+   **Copie IN ATTESA**: niente arriva all'IA senza l'ok di una persona. Se l'output dice
+   «IN ATTESA», dirlo all'utente (pagina di Clin, pulsante «Ok, può andare all'IA», oppure
+   `clin approva` nel suo terminale), fermarsi e ripetere `avvia` dopo la sua risposta. Non
+   eseguire mai `approva`, non cercare la copia altrove, non chiedere all'utente di incollare
+   il contenuto. Una copia «Trattenuta» non va richiesta di nuovo: l'utente ha detto no.
 3. Lavorare **solo** sui file in `Clin_anonimizzati/`: lettura, pandas, statistiche,
    grafici. Non elencare gli originali (`ls`, `find`, Glob fuori da `Clin_anonimizzati/`:
    negati); che cosa sia ogni file si capisce dal contenuto. Nei risultati citare i file

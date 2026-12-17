@@ -20,8 +20,9 @@ dati senza etichetta (circa 800 MB, una volta sola, impronta SHA-256 verificata)
 Si apre Claude Code nella cartella dei dati e si scrive `/clin`. Da quel momento:
 
 - la cartella è protetta: gli originali non si possono leggere, cercare né stampare;
-- in `Clin_anonimizzati/` nascono le copie pseudonimizzate di PDF, Word, PowerPoint, email, foto,
-  Excel, CSV e dataset statistici, e l'agente lavora solo su quelle;
+- Clin prepara le copie pseudonimizzate di PDF, Word, PowerPoint, email, foto, Excel, CSV e
+  dataset statistici e apre una pagina sul computer: ogni copia passa in `Clin_anonimizzati/` solo
+  dopo «Ok, può andare all'IA», e l'agente lavora solo su quelle approvate;
 - a fine risposta i risultati (tabelle, relazioni, presentazioni) vengono ricondotti
   ai dati reali in una cartella che l'agente non vede.
 
@@ -56,6 +57,9 @@ se per questo marketplace è attivo l'aggiornamento automatico (`/plugin` ›
 Marketplaces › clin).
 
 ## Limiti
+
+L'ok si dà nella pagina che si apre da sola o con `~/.clin/bin/clin approva` nel proprio terminale: l'agente non
+può darlo. Ciò che si scrive a mano nella chat non viene mostrato né coperto.
 
 Clin pseudonimizza: riduce i dati che raggiungono il fornitore dell'IA, ma non
 sostituisce le autorizzazioni necessarie al trattamento. Uno script scritto

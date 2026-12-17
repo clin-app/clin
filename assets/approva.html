@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clin · Da controllare</title>
+<style nonce="{{nonce}}">
+  :root { --fondo:#f5f5f4; --bg:#fff; --bg2:#f7f7f6; --line:#ebebe9; --ink:#0f1210; --ink2:#50544f; --ink3:#6c706b; --acc:#d4f06b; --acc2:#c6e555; --warn:#9a5407; --warn-bg:#fff7ea; --warn-line:#f1d9ad; --err:#c0302e; color-scheme:light; }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:grid; grid-template-columns:290px minmax(0,1fr); background:var(--fondo); color:var(--ink); font:14px/1.5 "Albert Sans",-apple-system,"Segoe UI",Roboto,Arial,sans-serif; letter-spacing:-.01em; }
+  button,input { font:inherit; color:inherit; } button { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+  aside { display:flex; flex-direction:column; min-height:0; padding:18px 12px; }
+  .marca { display:flex; align-items:center; gap:10px; padding:0 8px 16px; font-size:16px; font-weight:600; } .marca svg { width:32px; height:32px; }
+  .conta { margin:0 8px 8px; font-size:12.5px; color:var(--ink3); }
+  ul { list-style:none; margin:0; padding:0; }
+  #lista { flex:1; min-height:0; overflow:auto; }
+  #lista button { display:block; width:100%; padding:9px 10px; border:0; border-radius:9px; background:none; text-align:left; }
+  #lista button:hover { background:#ececea; } #lista button[aria-current] { background:var(--bg); box-shadow:0 0 0 1px var(--line); }
+  #lista b { display:block; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #lista span { font-size:12px; color:var(--ink3); }
+  main { display:flex; flex-direction:column; min-height:0; margin:10px 10px 10px 0; border-radius:18px; background:var(--bg); box-shadow:0 0 0 1px var(--line); overflow:hidden; }
+  header { padding:20px 24px 14px; border-bottom:1px solid var(--line); } h1 { margin:0; font-size:21px; font-weight:600; letter-spacing:-.025em; overflow-wrap:anywhere; }
+  header p { margin:3px 0 0; color:var(--ink2); }
+  .centro { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 290px; }
+  #foglio { overflow:auto; padding:22px 24px; background:var(--bg2); } #foglio pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font:14px/1.65 inherit; font-family:inherit; }
+  #foglio img { display:block; width:100%; max-width:900px; margin:0 auto 14px; border-radius:6px; background:#fff; box-shadow:0 1px 2px rgba(15,18,16,.06),0 8px 24px rgba(15,18,16,.1); }
+  mark { border-radius:6px; padding:1px 5px; background:#e9ebe6; color:var(--ink); font:500 .88em/1.4 ui-monospace,Menlo,Consolas,monospace; } mark.ind { background:var(--warn-bg); color:var(--warn); box-shadow:inset 0 0 0 1px var(--warn-line); font:inherit; }
+  .lato { overflow:auto; padding:18px 18px; border-left:1px solid var(--line); } h2 { margin:0 0 4px; font-size:14px; font-weight:600; } .lato p { margin:0 0 12px; font-size:12.5px; color:var(--ink2); }
+  #indizi { display:grid; gap:8px; margin-bottom:22px; } #indizi li { padding:10px 12px; border-radius:11px; background:var(--warn-bg); box-shadow:inset 0 0 0 1px var(--warn-line); }
+  #indizi small { display:block; color:var(--warn); } #indizi b { display:block; font-weight:500; overflow-wrap:anywhere; }
+  #copri { display:flex; gap:6px; } #copri input { flex:1; min-width:0; height:36px; padding:0 11px; border:1px solid #cfd2cc; border-radius:9px; background:var(--bg); }
+  .b { height:38px; padding:0 15px; border:0; border-radius:9px; background:var(--bg); box-shadow:inset 0 0 0 1px var(--line); font-weight:500; } .b:hover { background:var(--bg2); } .b:disabled { opacity:.5; cursor:default; }
+  .b.pri { height:42px; padding:0 20px; background:var(--acc); box-shadow:none; font-weight:600; } .b.pri:hover { background:var(--acc2); }
+  #indizi .b { height:28px; margin-top:7px; padding:0 10px; font-size:12.5px; }
+  footer { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:14px 18px 14px 24px; border-top:1px solid var(--line); } #esito { flex:1; min-width:180px; margin:0; font-size:12.5px; color:var(--ink2); } #esito.male { color:var(--err); font-weight:600; }
+  #vuoto { margin:auto; padding:30px; text-align:center; } #vuoto p { color:var(--ink2); }
+  @media (max-width:860px) { body { display:block; height:auto; } aside { padding:14px 12px 4px; } #lista { max-height:170px; } main { margin:8px; } .centro { display:block; } .lato { border-left:0; border-top:1px solid var(--line); } footer { position:sticky; bottom:0; background:var(--bg); } footer .b { flex:1; } #esito { flex-basis:100%; } }
+</style>
+</head>
+<body>
+<aside>
+  <div class="marca"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#101411"/><g transform="translate(4.8 4.8) scale(.85)"><path d="M26.6 22.647L26.6 11A5.4 5.4 0 0 1 37.4 11L37.4 22.647A10.8 10.8 0 0 0 42.8 32L52.887 37.823A5.4 5.4 0 0 1 47.487 47.177L37.4 41.353L37.4 53A5.4 5.4 0 0 1 26.6 53L26.6 41.353L16.513 47.177A5.4 5.4 0 0 1 11.113 37.823L21.2 32L11.113 26.177A5.4 5.4 0 0 1 16.513 16.823L26.6 22.647Z" fill="#fff"/><circle cx="48.2" cy="22.647" r="6.6" fill="#d4f06b"/></g></svg>Clin</div>
+  <p class="conta" id="conta" role="status"></p>
+  <ul id="lista"></ul>
+</aside>
+<main>
+  <section id="vuoto"><h1 data-t>Niente da controllare</h1><p data-t>Quando un’IA chiede un documento, la copia compare qui. Senza il suo ok non la riceve.</p></section>
+  <header class="una" hidden><h1 id="nome"></h1><p data-t>Questo è ciò che riceverà l’IA. Non è ancora partito nulla: leggerlo e decidere.</p></header>
+  <div class="centro una" hidden>
+    <div id="foglio" tabindex="0"></div>
+    <div class="lato">
+      <h2 data-t>Da guardare a mano</h2>
+      <p id="spiega"></p>
+      <ul id="indizi"></ul>
+      <div id="manca"><h2 data-t>Manca qualcosa?</h2><p data-t>Scrivere il nome o la frase da coprire.</p>
+      <form id="copri"><input id="parola" autocomplete="off"><button class="b" data-t>Copri</button></form></div>
+    </div>
+  </div>
+  <footer class="una" hidden>
+    <p id="esito" role="status"></p>
+    <button class="b" id="tutte" type="button"></button>
+    <button class="b" id="no" type="button" data-t>No, trattieni</button>
+    <button class="b pri" id="ok" type="button" data-t>Ok, può andare all’IA</button>
+  </footer>
+</main>
+<script nonce="{{nonce}}">
+const L = {
+  en: { "Ruolo pubblico o persona nota": "Public role or well-known person", "Lavoro riconoscibile": "Recognisable job", "Evento riconoscibile": "Recognisable event", "Caso unico o raro": "Unique or rare case", "Piccola località": "Small place", "Età molto avanzata": "Very old age", "Famiglia riconoscibile": "Recognisable family", "Segno particolare": "Distinguishing mark",
+    "Niente da controllare": "Nothing to check", "Quando un’IA chiede un documento, la copia compare qui. Senza il suo ok non la riceve.": "When an AI asks for a document, the copy appears here. Without your ok the AI does not receive it.",
+    "Questo è ciò che riceverà l’IA. Non è ancora partito nulla: leggerlo e decidere.": "This is what the AI will receive. Nothing has been sent yet: read it and decide.", "Da guardare a mano": "Check by hand", "Manca qualcosa?": "Anything missing?",
+    "Scrivere il nome o la frase da coprire.": "Type the name or phrase to cover.", "Copri": "Cover", "No, trattieni": "No, hold back", "Ok, può andare all’IA": "Ok, it can go to the AI", "da controllare": "to check", "trattenuta": "held back",
+    "Frasi che potrebbero far riconoscere la persona anche senza il nome. L’elenco può essere incompleto.": "Phrases that could reveal who the person is even without the name. The list may be incomplete.",
+    "Nessuna frase segnalata. Il controllo automatico può sbagliare: leggere comunque il testo.": "No phrase flagged. The automatic check can miss some: please read the text anyway.",
+    "Le pagine sono immagini: le frasi che fanno riconoscere la persona vanno cercate a occhio.": "The pages are images: phrases that reveal the person must be looked for by eye.",
+    "Anteprima non disponibile. Aprire il file e controllarlo prima di decidere:": "Preview not available. Open the file and check it before deciding:", "Testo molto lungo: qui se ne vede solo la prima parte. Il resto è nel file:": "Very long text: only the first part is shown here. The rest is in the file:",
+    "Approvata: ora l’IA può leggerla.": "Approved: the AI can now read it.", "Trattenuta: l’IA non la riceve.": "Held back: the AI does not receive it.", "Coperto. Ricontrollare prima di approvare.": "Covered. Check again before approving.", "Approva tutte": "Approve all", "Confermare: approvare senza leggerle": "Confirm: approve without reading", "Clin non risponde: chiudere questa pagina e ripetere la richiesta.": "Clin is not responding: close this page and repeat the request.", "Pagina": "Page" },
+  fr: { "Ruolo pubblico o persona nota": "Fonction publique ou personne connue", "Lavoro riconoscibile": "Métier reconnaissable", "Evento riconoscibile": "Événement reconnaissable", "Caso unico o raro": "Cas unique ou rare", "Piccola località": "Petite localité", "Età molto avanzata": "Âge très avancé", "Famiglia riconoscibile": "Famille reconnaissable", "Segno particolare": "Signe particulier",
+    "Niente da controllare": "Rien à vérifier", "Quando un’IA chiede un documento, la copia compare qui. Senza il suo ok non la riceve.": "Quand une IA demande un document, la copie apparaît ici. Sans votre accord, elle ne la reçoit pas.",
+    "Questo è ciò che riceverà l’IA. Non è ancora partito nulla: leggerlo e decidere.": "Voici ce que l’IA recevra. Rien n’est encore parti : lisez et décidez.", "Da guardare a mano": "À vérifier à la main", "Manca qualcosa?": "Il manque quelque chose ?",
+    "Scrivere il nome o la frase da coprire.": "Écrivez le nom ou la phrase à masquer.", "Copri": "Masquer", "No, trattieni": "Non, retenir", "Ok, può andare all’IA": "Ok, peut aller à l’IA", "da controllare": "à vérifier", "trattenuta": "retenue",
+    "Frasi che potrebbero far riconoscere la persona anche senza il nome. L’elenco può essere incompleto.": "Phrases qui pourraient faire reconnaître la personne même sans son nom. La liste peut être incomplète.",
+    "Nessuna frase segnalata. Il controllo automatico può sbagliare: leggere comunque il testo.": "Aucune phrase signalée. Le contrôle automatique peut se tromper : lisez quand même le texte.",
+    "Le pagine sono immagini: le frasi che fanno riconoscere la persona vanno cercate a occhio.": "Les pages sont des images : cherchez à l’œil les phrases qui font reconnaître la personne.",
+    "Anteprima non disponibile. Aprire il file e controllarlo prima di decidere:": "Aperçu indisponible. Ouvrez le fichier et vérifiez-le avant de décider :", "Testo molto lungo: qui se ne vede solo la prima parte. Il resto è nel file:": "Texte très long : seule la première partie est affichée. Le reste est dans le fichier :",
+    "Approvata: ora l’IA può leggerla.": "Approuvée : l’IA peut maintenant la lire.", "Trattenuta: l’IA non la riceve.": "Retenue : l’IA ne la reçoit pas.", "Coperto. Ricontrollare prima di approvare.": "Masqué. Vérifiez encore avant d’approuver.", "Approva tutte": "Tout approuver", "Confermare: approvare senza leggerle": "Confirmer : approuver sans lire", "Clin non risponde: chiudere questa pagina e ripetere la richiesta.": "Clin ne répond pas : fermez cette page et répétez la demande.", "Pagina": "Page" },
+  de: { "Ruolo pubblico o persona nota": "Öffentliches Amt oder bekannte Person", "Lavoro riconoscibile": "Erkennbarer Beruf", "Evento riconoscibile": "Erkennbares Ereignis", "Caso unico o raro": "Einzigartiger oder seltener Fall", "Piccola località": "Kleiner Ort", "Età molto avanzata": "Sehr hohes Alter", "Famiglia riconoscibile": "Erkennbare Familie", "Segno particolare": "Besonderes Merkmal",
+    "Niente da controllare": "Nichts zu prüfen", "Quando un’IA chiede un documento, la copia compare qui. Senza il suo ok non la riceve.": "Wenn eine KI ein Dokument anfordert, erscheint die Kopie hier. Ohne Ihr Ok erhält sie es nicht.",
+    "Questo è ciò che riceverà l’IA. Non è ancora partito nulla: leggerlo e decidere.": "Das wird die KI erhalten. Noch wurde nichts gesendet: lesen und entscheiden.", "Da guardare a mano": "Von Hand prüfen", "Manca qualcosa?": "Fehlt etwas?",
+    "Scrivere il nome o la frase da coprire.": "Namen oder Satz eingeben, der verdeckt werden soll.", "Copri": "Verdecken", "No, trattieni": "Nein, zurückhalten", "Ok, può andare all’IA": "Ok, darf zur KI", "da controllare": "zu prüfen", "trattenuta": "zurückgehalten",
+    "Frasi che potrebbero far riconoscere la persona anche senza il nome. L’elenco può essere incompleto.": "Sätze, an denen die Person auch ohne Namen erkennbar sein könnte. Die Liste kann unvollständig sein.",
+    "Nessuna frase segnalata. Il controllo automatico può sbagliare: leggere comunque il testo.": "Kein Satz markiert. Die automatische Prüfung kann irren: den Text trotzdem lesen.",
+    "Le pagine sono immagini: le frasi che fanno riconoscere la persona vanno cercate a occhio.": "Die Seiten sind Bilder: verräterische Sätze bitte selbst suchen.",
+    "Anteprima non disponibile. Aprire il file e controllarlo prima di decidere:": "Keine Vorschau. Datei öffnen und vor der Entscheidung prüfen:", "Testo molto lungo: qui se ne vede solo la prima parte. Il resto è nel file:": "Sehr langer Text: hier steht nur der erste Teil. Der Rest ist in der Datei:",
+    "Approvata: ora l’IA può leggerla.": "Freigegeben: Die KI kann es jetzt lesen.", "Trattenuta: l’IA non la riceve.": "Zurückgehalten: Die KI erhält es nicht.", "Coperto. Ricontrollare prima di approvare.": "Verdeckt. Vor der Freigabe nochmals prüfen.", "Approva tutte": "Alle freigeben", "Confermare: approvare senza leggerle": "Bestätigen: ohne Lesen freigeben", "Clin non risponde: chiudere questa pagina e ripetere la richiesta.": "Clin antwortet nicht: Seite schließen und Anfrage wiederholen.", "Pagina": "Seite" },
+};
+const lingua = navigator.language.slice(0, 2), t = (s) => L[lingua]?.[s] || s, $ = (s) => document.querySelector(s);
+const el = (tag, testo, cls) => { const e = document.createElement(tag); if (testo != null) e.textContent = testo; if (cls) e.className = cls; return e; };
+if (L[lingua]) document.documentElement.lang = lingua;
+for (const e of document.querySelectorAll("[data-t]")) e.textContent = t(e.textContent.trim());
+let voci = [], una = null, occupato = false, fine = 0;
+
+async function chiedi(via, corpo) {
+  const r = await fetch(via, corpo && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.errore);
+  return d;
+}
+function dici(msg, male = false) { $("#esito").textContent = msg ? t(msg) : ""; $("#esito").classList.toggle("male", male); }
+const attese = () => voci.filter((v) => v.stato === "attesa");
+
+function elenco() {
+  const n = attese().length;
+  document.title = (n ? `(${n}) ` : "") + "Clin";
+  $("#conta").textContent = `${n} ${t("da controllare")}`;
+  $("#lista").replaceChildren(...voci.map((v) => {
+    const li = el("li"), b = el("button"); b.type = "button";
+    if (una?.id === v.id) b.setAttribute("aria-current", "true");
+    b.append(el("b", v.nome), el("span", t(v.stato === "attesa" ? "da controllare" : "trattenuta")));
+    b.addEventListener("click", () => mostra(v.id));
+    li.append(b); return li;
+  }));
+  $("#tutte").hidden = n < 2; $("#tutte").textContent = `${t("Approva tutte")} (${n})`; delete $("#tutte").dataset.sicuro;
+}
+async function aggiorna() {
+  if (occupato) return;
+  try {
+    const nuove = await chiedi("voci"); fine = 0;
+    if (JSON.stringify(nuove) !== JSON.stringify(voci)) { voci = nuove; elenco(); }
+    if (una && !voci.some((v) => v.id === una.id)) una = null;
+    if (!una) { if (attese().length) await mostra(attese()[0].id); else vuoto(true); }
+  } catch (_) { if (++fine > 2) { vuoto(true); $("#vuoto p").textContent = t("Clin non risponde: chiudere questa pagina e ripetere la richiesta."); } }
+}
+function vuoto(si) { $("#vuoto").hidden = !si; for (const e of document.querySelectorAll(".una")) e.hidden = si; }
+
+async function mostra(id) { disegna(await chiedi(`voce?id=${encodeURIComponent(id)}`)); dici(""); }
+function disegna(d) {
+  una = d; vuoto(false); elenco();
+  $("#nome").textContent = d.nome;
+  const f = $("#foglio"); f.replaceChildren(); f.scrollTop = 0;
+  for (let n = 0; n < d.pagine; n++) { const i = el("img"); i.loading = "lazy"; i.alt = `${t("Pagina")} ${n + 1}`; i.src = `pagina?id=${encodeURIComponent(d.id)}&n=${n}&v=${d.impronta.slice(0, 12)}`; f.append(i); }
+  if (!d.pagine && d.testo) {
+    const pre = el("pre"), rx = /\[[A-Z_]+_\d+\]|\b[A-Z]{2,4}-\d{4,}\b/g;
+    const codici = (s) => { let da = 0; for (const m of s.matchAll(rx)) { pre.append(s.slice(da, m.index), el("mark", m[0])); da = m.index + m[0].length; } pre.append(s.slice(da)); };
+    // posizioni calcolate da Python in caratteri, non in unita' UTF-16
+    const punti = [...d.testo]; let da = 0;
+    for (const i of d.indizi) { if (i.inizio < da || i.fine > punti.length) continue; codici(punti.slice(da, i.inizio).join("")); pre.append(el("mark", punti.slice(i.inizio, i.fine).join(""), "ind")); da = i.fine; }
+    codici(punti.slice(da).join(""));
+    if (d.tagliato) f.append(el("p", `${t("Testo molto lungo: qui se ne vede solo la prima parte. Il resto è nel file:")} ${d.percorso}`));
+    f.append(pre);
+  }
+  if (!d.pagine && !d.testo) f.append(el("p", `${t("Anteprima non disponibile. Aprire il file e controllarlo prima di decidere:")} ${d.percorso}`));
+  $("#spiega").textContent = t(d.indizi.length ? "Frasi che potrebbero far riconoscere la persona anche senza il nome. L’elenco può essere incompleto."
+    : d.pagine && !d.leggibile ? "Le pagine sono immagini: le frasi che fanno riconoscere la persona vanno cercate a occhio."
+    : "Nessuna frase segnalata. Il controllo automatico può sbagliare: leggere comunque il testo.");
+  $("#indizi").replaceChildren(...d.indizi.map((i) => {
+    const li = el("li"); li.append(el("small", t(i.tipo)), el("b", i.testo));
+    if (d.rifabile) { const b = el("button", t("Copri"), "b"); b.type = "button"; b.addEventListener("click", () => copri(i.testo)); li.append(b); }
+    return li;
+  }));
+  $("#manca").hidden = !d.rifabile; $("#no").hidden = d.stato !== "attesa";
+}
+async function lavora(fn) {
+  if (occupato) return;
+  occupato = true; for (const b of document.querySelectorAll("main button")) b.disabled = true;
+  try { await fn(); } catch (err) { dici(err.message, true); } finally { occupato = false; for (const b of document.querySelectorAll("main button")) b.disabled = false; }
+}
+const copri = (parola) => lavora(async () => { disegna(await chiedi("copri", { id: una.id, parola })); dici("Coperto. Ricontrollare prima di approvare."); });
+const decidi = (ok) => lavora(async () => {
+  await chiedi("decidi", { id: una.id, impronta: una.impronta, ok });
+  una = null; voci = await chiedi("voci"); elenco();
+  if (attese().length) { await mostra(attese()[0].id); dici(ok ? "Approvata: ora l’IA può leggerla." : "Trattenuta: l’IA non la riceve."); } else vuoto(true);
+});
+$("#ok").addEventListener("click", () => decidi(true));
+$("#no").addEventListener("click", () => decidi(false));
+$("#copri").addEventListener("submit", (e) => { e.preventDefault(); const p = $("#parola").value.trim(); if (p) copri(p).then(() => { $("#parola").value = ""; }); });
+$("#tutte").addEventListener("click", (e) => {
+  const b = e.currentTarget;
+  if (!b.dataset.sicuro) { b.dataset.sicuro = "1"; b.textContent = `${t("Confermare: approvare senza leggerle")} (${attese().length})`; return; }
+  lavora(async () => {
+    for (const v of attese()) { const d = await chiedi(`voce?id=${encodeURIComponent(v.id)}`); await chiedi("decidi", { id: d.id, impronta: d.impronta, ok: true }); }
+    una = null; voci = await chiedi("voci"); elenco(); vuoto(true);
+  });
+});
+aggiorna(); setInterval(aggiorna, 2000);
+</script>
+</body>
+</html>

@@ -88,7 +88,8 @@ export async function scrivi(conf, messaggi, signal) {
     testo = (r.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
     fine = r.stop_reason === "max_tokens" ? "length" : r.stop_reason;
   } else {
-    const r = await chiama(conf, "/chat/completions", { model: conf.modello, messages: [{ role: "system", content: SISTEMA }, ...messaggi] }, signal);
+    const r = await chiama(conf, "/chat/completions", { model: conf.modello, messages: [{ role: "system", content: SISTEMA }, ...messaggi],
+      ...(conf.tipo === "clin" && { approvato: true }) }, signal);   // qui si arriva solo da «Ok, può andare all'IA»
     const c = r.choices?.[0];
     testo = c?.message?.content || ""; fine = c?.finish_reason; letti = r.usage?.prompt_tokens;
   }

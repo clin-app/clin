@@ -29,7 +29,7 @@
       <span class="eyebrow">Per gli addetti ai lavori</span>
       <h1>Guida tecnica di <span class="clin">/Clin</span></h1>
       <p class="lede">Come <span class="clin">/Clin</span> riconosce e sostituisce i dati personali, come si integra negli agenti e nei sistemi dell’ospedale, che cosa garantisce e dove si ferma. Per IT, DPO, ricercatori e sviluppatori.</p>
-      <div class="doc-meta"><span>Versione 2.7</span><span>Licenza AGPL-3.0</span><span>Elaborazione locale</span></div>
+      <div class="doc-meta"><span>Versione 2.8</span><span>Licenza AGPL-3.0</span><span>Elaborazione locale</span></div>
     </div>
 
     <!-- ===================================================== 1 -->
@@ -86,12 +86,42 @@
       <p>Si attiva solo sulle pagine di ChatGPT, Claude, Gemini, Copilot e Mistral. Ferma ciò che si incolla o si trascina nella chat (testo, PDF, Word, PowerPoint, Excel, email, foto), lo pseudonimizza sul computer e mostra una finestra di controllo prima dell’invio.</p>
       <ul>
         <li><b>Tutto dentro l’estensione</b>: motore, lettura dei PDF, OCR e modello per i dati personali (CLINER, eseguito nel browser). Da sola non fa richieste di rete (ne fa la barra laterale verso l’IA scelta, e l’account della struttura se collegato); la versione per il Chrome Web Store scarica il modello una sola volta, con verifica dell’impronta SHA-256.</li>
-        <li><b>Finestra di controllo</b>: anteprima del documento coperto e dati trovati per tipo, ciascuno con un interruttore; una parola sfuggita si aggiunge a mano. Con un clic sull’etichetta le si dà un altro nome; le due frecce in basso annullano e ripetono. La lingua si sceglie nel pannello. Un testo breve senza dati personali passa senza domande.</li>
+        <li><b>Finestra di controllo</b>: anteprima del documento coperto e dati trovati per tipo, ciascuno con un interruttore; una parola sfuggita si aggiunge a mano. Con un clic sull’etichetta le si dà un altro nome; le due frecce in basso annullano e ripetono. La lingua si sceglie nel pannello. Solo con «Ok, può andare all’IA» il contenuto entra nella chat, anche quando è breve o non c’è nulla da coprire (<a href="#approvazione">l’ok di una persona</a>).</li>
         <li><b>Al sito arriva</b> lo stesso tipo di file, con i dati sostituiti (per le email e i vecchi documenti Word un file di testo, per i TIFF un PDF): nei PDF ridisegnati c’è anche un livello di testo già pseudonimizzato.</li>
         <li><b>Risposta con i nomi veri</b> in un pannello che la pagina della chat non può leggere.</li>
         <li>Senza estensione, un file trascinato nella chat raggiunge subito il fornitore, prima di qualsiasi pseudonimizzazione.</li>
         <li><b>Stesso risultato dell’app e della skill</b>: stesso motore (gli stessi file Python, eseguiti con Pyodide), stesso modello CLINER e stessa soglia. La build dell’estensione ricompila ogni volta il motore e si ferma se non è identico a quello del computer. Prova: <code>tools/confronto_estensione.py</code> (150 referti sintetici: stessi 1660 dati tolti, testi identici) e <code>tools/confronto_file.py</code> (gli stessi referti come PDF e come scansioni, riletti con l’OCR).</li>
       </ul>
+    </section>
+
+    <!-- ===================================================== approvazione -->
+    <section id="approvazione">
+      <h2>L’ok di una persona</h2>
+      <p class="intro">Niente di ciò che passa da <span class="clin">/Clin</span> arriva a un’IA prima che una persona abbia visto il contenuto esatto e detto «Ok, può andare all’IA». Non c’è un’opzione per disattivarlo.</p>
+      <h3 id="approvazione-dove">Dove si dà l’ok</h3>
+      <table>
+        <thead><tr><th>Uso</th><th>Che cosa resta fermo fino all’ok</th></tr></thead>
+        <tbody>
+          <tr><td>App nel browser</td><td>Copia, condivisione e salvataggio del testo; nella scheda Ricerca il download di ogni file</td></tr>
+          <tr><td>Estensione e barra laterale</td><td>Ogni testo o file, anche breve e senza dati trovati; con l’account della struttura anche il servizio rifiuta le richieste non approvate</td></tr>
+          <tr><td>App desktop</td><td>Le copie compaiono in Risultati, con il contenuto accanto ai pulsanti; entrano nella cartella dei risultati solo dopo l’ok. Vale anche per gli appunti</td></tr>
+          <tr><td>Agenti (<code>/clin</code>, letture, MCP)</td><td>La copia. Si apre una pagina sul computer; l’agente aspetta o riceve «in attesa»</td></tr>
+          <tr><td>Riga di comando</td><td>Copie e output destinati ad altri programmi. <code>clin approva</code> apre la pagina, <code>clin approva --terminale</code> chiede nel terminale</td></tr>
+          <tr><td>Servizio HTTP</td><td>La risposta: <code>202</code> finché nessuno ha deciso, <code>403</code> se la copia è stata trattenuta (<a href="#api">API</a>)</td></tr>
+        </tbody>
+      </table>
+      <h3 id="approvazione-come">Come funziona</h3>
+      <ul>
+        <li><b>Sala d’attesa</b>: le copie nascono nella cartella dati di <span class="clin">/Clin</span>, che gli agenti non possono leggere, e passano nella cartella di lavoro solo dopo l’ok.</li>
+        <li><b>L’ok vale per ciò che si è visto</b>: è legato all’impronta SHA-256 del contenuto mostrato. Se il documento o la copertura cambiano, la copia torna in attesa.</li>
+        <li><b>Tre scelte</b>: «Ok, può andare all’IA», «No, trattieni», oppure coprire altro e ricontrollare. Chiudere la pagina equivale a non decidere.</li>
+        <li><b>Un agente non può approvare</b>: la guardia gli nega <code>clin approva</code>, che senza un terminale interattivo si rifiuta di partire; nel servizio l’ok richiede la chiave di ripristino.</li>
+        <li><b>Pagina di controllo</b>: risponde solo su 127.0.0.1, con un indirizzo segreto che cambia ogni volta, e si chiude da sola.</li>
+        <li><b>«Approva tutte»</b> serve per le cartelle numerose: chiede conferma, ma chi la usa si assume la responsabilità di non aver letto ogni copia.</li>
+      </ul>
+      <h3 id="indizi">Frasi da guardare a mano</h3>
+      <p>Una persona può essere riconoscibile anche senza nome. <span class="clin">/Clin</span> segnala, senza toglierle, le frasi di otto tipi: ruolo pubblico o persona nota, lavoro riconoscibile, evento riconoscibile, caso unico o raro, piccola località, età molto avanzata, famiglia riconoscibile, segno particolare. Un clic su «Copri» le toglie. Funziona in italiano, inglese, francese e tedesco, con regole scritte (<code>clin_indizi.py</code>): l’elenco può essere incompleto e non sostituisce la lettura.</p>
+      <div class="callout"><b>Che cosa resta fuori.</b> Il testo scritto a mano nella chat e ciò che si incolla con la protezione in pausa non passano da <span class="clin">/Clin</span>. I modelli locali (CLINER, Ollama) leggono l’originale, ma senza farlo uscire dal computer.</div>
     </section>
 
     <!-- ===================================================== barra laterale -->
@@ -232,12 +262,12 @@
       <h2>Negli agenti di coding</h2>
       <p class="intro">Con Claude Code, Codex e Antigravity la protezione non si affida alle istruzioni date al modello: gli hook dell’agente intercettano letture, comandi e messaggi prima che il contenuto venga inviato.</p>
       <h3 id="attivazione">Attivazione</h3>
-      <p><code>/clin</code> nella cartella dei dati la protegge e crea le copie in <code>Clin_anonimizzati/</code>, sottocartelle comprese; ripetuto, rielabora solo i file nuovi o cambiati. <code>/clin stato</code> mostra che cosa è attivo, <code>/clin off</code> disattiva la protezione. Articoli e linee guida si escludono con <code>clin escludi</code>.</p>
+      <p><code>/clin</code> nella cartella dei dati la protegge e crea le copie; dopo l’ok dell’utente passano in <code>Clin_anonimizzati/</code>, sottocartelle comprese; ripetuto, rielabora solo i file nuovi o cambiati. <code>/clin stato</code> mostra che cosa è attivo, <code>/clin off</code> disattiva la protezione. Articoli e linee guida si escludono con <code>clin escludi</code>.</p>
       <h3 id="guardia">Che cosa fa la guardia</h3>
       <table>
         <thead><tr><th>Evento</th><th>Effetto</th></tr></thead>
         <tbody>
-          <tr><td>Lettura di un originale</td><td>L’agente riceve la copia con le etichette; se la pseudonimizzazione non riesce, la lettura viene negata</td></tr>
+          <tr><td>Lettura di un originale</td><td>L’agente riceve la copia con le etichette, dopo l’<a href="#approvazione">ok dell’utente</a>; se la pseudonimizzazione non riesce, la lettura viene negata</td></tr>
           <tr><td>Comandi sugli originali</td><td><code>cat</code>, <code>head</code>, ricerche, script che li aprono: negati</td></tr>
           <tr><td>Elenchi degli originali</td><td><code>ls</code>, <code>find</code>, <code>tree</code>, Glob su una cartella con documenti originali: negati, perché i nomi dei file possono contenere quelli dei pazienti; si elenca <code>Clin_anonimizzati/</code></td></tr>
           <tr><td>Output dei comandi</td><td>Ripulito dai dati personali (Claude Code)</td></tr>
@@ -265,6 +295,7 @@
 <pre><code>Gestionale --export--> /export_raw       (solo Clin, sola lettura)
                             |
                  clin copie --uscita /dati_anon   (solo file nuovi)
+                 clin approva --terminale         (l'ok di una persona)
                             v
                        /dati_anon <-- strumenti del worker <--> modello
                                       /verifica, /controlla  (chiave agente)
@@ -282,9 +313,12 @@
           <tr><td><code>POST /verifica</code></td><td>agente</td><td>Conta i dati originali noti ancora presenti in un testo</td></tr>
           <tr><td><code>POST /controlla</code></td><td>agente</td><td>Ammette un testo nella memoria dell’agente solo senza dati di pazienti</td></tr>
           <tr><td><code>POST /ripristina</code></td><td>ripristino</td><td>Riporta ai dati reali; con la chiave dell’agente risponde 403</td></tr>
+          <tr><td><code>GET /attesa</code>, <code>GET /attesa/&lt;id&gt;</code></td><td>ripristino</td><td>Elenco delle copie da controllare; contenuto, impronta e frasi da guardare di una copia</td></tr>
+          <tr><td><code>POST /approva</code></td><td>ripristino</td><td>Decisione di una persona: <code>id</code>, <code>impronta</code>, <code>ok</code> vero o falso</td></tr>
           <tr><td><code>GET /stato</code></td><td>entrambe</td><td>Stato del servizio</td></tr>
         </tbody>
       </table>
+      <p><code>/pseudonimizza</code> e <code>/filtra_immagine</code> rispondono <code>202</code> («in_attesa») finché una persona non approva e <code>403</code> («trattenuto») se dice no; la stessa richiesta, ripetuta dopo l’ok, riceve il contenuto. Una consegna approvata si conserva 7 giorni.</p>
       <p>Ogni uscita verso l’agente viene riletta: se contiene ancora un dato originale noto, la risposta è 422 e il contenuto non esce. Le stesse operazioni sono funzioni Python in <code>clin_api.py</code>.</p>
       <h3 id="hl7">HL7 v2 e FHIR</h3>
       <p>Trattati campo per campo con regole fisse: PID, NK1, PV1, ORC, OBR, OBX, RXE, RXA, SPM, NTE; risorse Patient, Practitioner, RelatedPerson e i riferimenti tra risorse. Dei segmenti anagrafici restano solo i campi necessari (per esempio il sesso); stanza e letto diventano codici, il reparto resta; le date vengono spostate in qualsiasi campo, anche dentro le componenti (inizio terapia in RXE-1); testo libero e segmenti sconosciuti passano dal motore; gli allegati in base64 dentro FHIR vengono tolti.</p>
@@ -384,14 +418,15 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
       </ul>
       <p>Prova su un ospedale inventato, con moduli e sigle tutti suoi (<code>addestramento/prova_ospedale.py</code>, 40 cartelle mai viste): con 30 cartelle controllate e circa 3 minuti di allenamento su un Mac recente.</p>
       <table>
-        <thead><tr><th>Configurazione</th><th>Dati coperti</th><th>Parole coperte per sbaglio</th></tr></thead>
+        <thead><tr><th>Configurazione</th><th>Dati coperti</th><th>Cartelle senza nemmeno un dato sfuggito</th><th>Parole coperte per sbaglio</th></tr></thead>
         <tbody>
-          <tr><td>Appena installato</td><td>423 su 480 (88,1%)</td><td>55</td></tr>
-          <tr><td>Con personale e sede</td><td>433 su 480 (90,2%)</td><td>55</td></tr>
-          <tr><td>Con i campi dei moduli</td><td>473 su 480 (98,5%)</td><td>55</td></tr>
-          <tr><td>Con CLINER adattato</td><td>476 su 480 (99,2%)</td><td>7</td></tr>
+          <tr><td>Appena installato</td><td>423 su 480 (88,1%)</td><td>1 su 40</td><td>55</td></tr>
+          <tr><td>Con personale e sede</td><td>433 su 480 (90,2%)</td><td>2 su 40</td><td>55</td></tr>
+          <tr><td>Con i campi dei moduli</td><td>473 su 480 (98,5%)</td><td>34 su 40</td><td>55</td></tr>
+          <tr><td>Con CLINER adattato</td><td>475 su 480 (99,0%)</td><td>35 su 40</td><td>7</td></tr>
         </tbody>
       </table>
+      <p>La colonna che conta di più è quella delle cartelle: con 12 dati per documento, l’88% di dati coperti lascia pulita una cartella su 40. Anche dopo l’adattamento 5 cartelle su 40 hanno ancora un dato in chiaro, ed è il motivo dell’<a href="#approvazione">ok di una persona</a>.</p>
       <p>È un modulo solo, sempre uguale: in un ospedale vero, con documenti più vari, il risultato cambia. Per questo l’app mostra la misura fatta sulle cartelle di quell’ospedale.</p>
       <h3 id="ospedale-cruscotto">Seguire l’avanzamento dal cruscotto</h3>
       <p>Chi ha un <a href="#piattaforma">account della struttura</a> vede nella voce «Personalizzazione» a che punto è ogni ospedale. Il computer si collega con un codice creato lì, mostrato una volta sola; un codice nuovo annulla il precedente. Partono otto numeri interi: persone, sedi, campi, cartelle, cartelle controllate, dati coperti prima e dopo, modello adattato sì o no. Qualsiasi altra cosa viene rifiutata.</p>
@@ -422,7 +457,7 @@ clin ospedale collega                    # codice del cruscotto; scollega, stato
         <li><b>Scritture concorrenti</b>: due processi che assegnano codici insieme non si cancellano a vicenda; le tabelle vengono fuse al salvataggio.</li>
         <li><b>Modello locale</b>: CLINER su un socket accessibile solo all’utente, senza porte di rete; con Ollama è ammesso soltanto 127.0.0.1.</li>
         <li><b>Registro</b> (<code>registro.jsonl</code>): ora, operazione, dimensione e impronta dell’ingresso, esito. Nessun dato personale.</li>
-        <li><b>Verifica delle copie</b>: <code>clin verifica CARTELLA</code> conta i dati originali noti ancora presenti, file per file, senza mostrarli. Utile come prova nella DPIA.</li>
+        <li><b>Verifica delle copie</b>: <code>clin verifica CARTELLA</code> conta i dati originali noti ancora presenti, file per file, senza mostrarli. Utile come prova nella <a href="#modelli">valutazione d’impatto</a>.</li>
       </ul>
     </section>
 
@@ -442,6 +477,7 @@ irm https://clin-app.github.io/clin/install.ps1 | iex                    # app d
         <tbody>
           <tr><td><code>testo FILE</code></td><td>Stampa il testo pseudonimizzato di un documento</td></tr>
           <tr><td><code>copie PERCORSO [--uscita DIR]</code></td><td>Copie pseudonimizzate di un file o di una cartella</td></tr>
+          <tr><td><code>approva [--terminale]</code></td><td>Mostra ciò che aspetta l’<a href="#approvazione">ok di una persona</a>, nel browser o nel terminale</td></tr>
           <tr><td><code>pseudonimizza FILE|-</code></td><td>Testo, HL7, FHIR o CSV da file o stdin a stdout</td></tr>
           <tr><td><code>immagine IN OUT.png</code></td><td>Screenshot o foto con i dati coperti</td></tr>
           <tr><td><code>appunti</code> / <code>ripristina</code></td><td>Pseudonimizza gli appunti / rimette i dati reali</td></tr>
@@ -504,11 +540,26 @@ irm https://clin-app.github.io/clin/install.ps1 | iex                    # app d
       <div class="callout"><b>Che cosa resta al titolare.</b> Scegliere per chi il dato deve essere anonimo, valutare le altre informazioni a cui quei soggetti possono arrivare, decidere se cancellare gli originali, e confermare colonna per colonna ciò che un programma non può sapere: una colonna con un nome insolito può descrivere qualcosa che altri conoscono della persona.</div>
     </section>
 
+    <!-- ===================================================== modelli DPO -->
+    <section id="modelli">
+      <h2>Modelli per il DPO</h2>
+      <p class="intro">Tre documenti Word già impostati sul funzionamento di <span class="clin">/Clin</span>. Le parti da completare sono evidenziate. Sono tracce di lavoro, non pareri legali: li approvano il titolare e il DPO.</p>
+      <table>
+        <thead><tr><th>Modello</th><th>Quando serve</th><th>Riferimenti</th></tr></thead>
+        <tbody>
+          <tr><td><a href="modelli/clin-valutazione-impatto.docx" download>Valutazione d’impatto</a></td><td>Prima di iniziare a usare l’IA su documenti clinici. Contiene rischi, misure, tabella per i risultati della prova e corrispondenza con il Decalogo del Garante</td><td>Art. 35 GDPR; Decalogo del Garante sull’IA in sanità (2023)</td></tr>
+          <tr><td><a href="modelli/clin-informativa-pazienti.docx" download>Informativa ai pazienti</a></td><td>Sempre: il paziente ha diritto di sapere che si usa l’IA. Comprende un testo breve per la sala d’attesa e una nota per il personale</td><td>Artt. 13 e 14 GDPR; art. 7, c. 3, L. 132/2025</td></tr>
+          <tr><td><a href="modelli/clin-comunicazione-garante.docx" download>Comunicazione al Garante</a></td><td>Solo per la ricerca che realizza sistemi di IA in sanità, nei casi dell’art. 8. Il trattamento può iniziare dopo trenta giorni, salvo blocco. Non riguarda di per sé l’uso quotidiano per la cura</td><td>Art. 8, c. 5, L. 132/2025</td></tr>
+        </tbody>
+      </table>
+      <p>Per la sezione sulla misura dell’efficacia bastano i numeri mostrati dopo l’<a href="#ospedale-adattamento">adattamento</a>: dati coperti e, soprattutto, cartelle in cui non è sfuggito nulla.</p>
+    </section>
+
     <!-- ===================================================== 9 -->
     <section id="limiti">
       <h2>Limiti e responsabilità</h2>
       <ul>
-        <li>I dati pseudonimizzati restano dati personali (GDPR, considerando 26; Linee guida EDPB 02/2026): servono comunque base giuridica, DPIA e, per i fornitori di IA, un accordo sul trattamento. Quando un file può dirsi anonimo: <a href="#anonimato">Anonimato e linee guida europee</a>.</li>
+        <li>I dati pseudonimizzati restano dati personali (GDPR, considerando 26; Linee guida EDPB 02/2026): servono comunque base giuridica, DPIA (<a href="#modelli">modelli</a>) e, per i fornitori di IA, un accordo sul trattamento. Quando un file può dirsi anonimo: <a href="#anonimato">Anonimato e linee guida europee</a>.</li>
         <li><span class="clin">/Clin</span> riduce il rischio; non sostituisce la verifica di chi lo usa. Le pagine lette con l’OCR richiedono sempre un controllo visivo.</li>
         <li>Il controllo in uscita del servizio confronta solo dati già visti da <span class="clin">/Clin</span>; i nomi mai incontrati si riconoscono dalle regole e dal modello locale.</li>
         <li>Un nome presente nel nome di un file originale resta visibile negli elenchi della cartella; le copie hanno nomi già ripuliti.</li>

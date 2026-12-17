@@ -39,6 +39,8 @@ def modello() -> str:
 
 def richiesta(corpo: dict) -> dict:
     """Messaggi «chat completions» -> richiesta Gemini. Ogni campo diverso da ruolo e testo si ignora."""
+    if corpo.get("approvato") is not True:
+        raise Rifiuto(428, "manca l'ok di una persona: aggiornare l'estensione Clin")
     sistema, contenuti = [], []
     messaggi = corpo.get("messages")
     if not isinstance(messaggi, list) or not messaggi:

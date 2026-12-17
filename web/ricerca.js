@@ -213,9 +213,22 @@ export function initRicerca({ getPy, modelEntities, readDoc }) {
     const ul = $("st-files");
     ul.replaceChildren(...outputs.map((o) => {
       const li = document.createElement("li");
-      const b = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: clinLingua.t("Scarica") });
-      b.addEventListener("click", () => download(o.name, o.blob));
-      li.append(Object.assign(document.createElement("span"), { textContent: o.name }), b);
+      // prima si guarda il contenuto, poi compare «Scarica»
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: clinLingua.t("Controlla") });
+      const testo = Object.assign(document.createElement("pre"), { className: "st-vista", hidden: true, tabIndex: 0 });
+      let visto = false, approvato = false;
+      b.addEventListener("click", async () => {
+        if (approvato) { download(o.name, o.blob); return; }
+        if (visto) { approvato = true; b.textContent = clinLingua.t("Scarica"); testo.hidden = true; return; }
+        b.disabled = true;
+        try {
+          const file = new File([o.blob], o.name);
+          testo.textContent = TABLE.test(o.name) ? await onDisk(file, (p) => getPy().table_text(p)) : await o.blob.text();
+          testo.hidden = false; visto = true;
+          b.textContent = clinLingua.t("Ok, può andare all’IA");
+        } catch (err) { say(`Impossibile mostrare ${o.name}: ${err.message}`, true); } finally { b.disabled = false; }
+      });
+      li.append(Object.assign(document.createElement("span"), { textContent: o.name }), b, testo);
       return li;
     }));
     $("st-warn").replaceChildren(...verdicts.map((v) => Object.assign(document.createElement("p"), {

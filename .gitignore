@@ -32,3 +32,6 @@ release/
 
 # Addestramento del modello: ambiente, dati generati, pesi (pesanti, rigenerabili)
 addestramento/lavoro/
+
+# modelli per il DPO scaricabili dal sito (tools/modelli.py)
+!docs/modelli/*.docx

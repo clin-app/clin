@@ -17,7 +17,10 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 os.environ["CLIN_LLM"] = "0"
+os.environ["CLIN_FINESTRA"] = "0"
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+import persona  # noqa: E402
 sys.path.insert(0, str(ROOT / "web"))
 
 import clin  # noqa: E402
@@ -65,7 +68,7 @@ class TestTxtEDocxInLotto(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertFalse(is_table_file(txt))
-        clin_mcp.tool_crea_copie_anonime({"percorso": str(self.root)})
+        persona.crea({"percorso": str(self.root)})
         outs = list((self.root / "Clin_anonimizzati").glob("*.txt"))
         self.assertEqual(len(outs), 1)
         self.assertNotIn("rossi", outs[0].name.lower())
@@ -78,7 +81,7 @@ class TestTxtEDocxInLotto(unittest.TestCase):
         sub = self.root / "reparto" / "2026"
         sub.mkdir(parents=True)
         (sub / "referto_rossi.txt").write_text(f"Paziente: ROSSI MARIO, CF {CF}\nFebbre da 3 giorni.\n", encoding="utf-8")
-        first = clin_mcp.tool_crea_copie_anonime({"percorso": str(self.root)})
+        first = persona.crea({"percorso": str(self.root)})
         outs = [clin_mcp.copy_of(self.root, sub / "referto_rossi.txt")]
         self.assertTrue(outs[0].is_file())
         self.assertNotIn("reparto", str(outs[0].relative_to(self.root)))   # anche le cartelle: nomi neutri
@@ -87,9 +90,9 @@ class TestTxtEDocxInLotto(unittest.TestCase):
         self.assertIn("1 su 1.", first)
         index = (self.root / "Clin_anonimizzati" / clin_mcp.INDEX_NAME).read_text(encoding="utf-8")
         self.assertNotIn("rossi", index.lower())  # l'indice non contiene i nomi dei file originali
-        self.assertIn("non rielaborate", clin_mcp.tool_crea_copie_anonime({"percorso": str(self.root)}))
+        self.assertIn("non rielaborate", persona.crea({"percorso": str(self.root)}))
         (sub / "referto_rossi.txt").write_text(f"Paziente: ROSSI MARIO, CF {CF}\nAfebbrile.\n", encoding="utf-8")
-        self.assertNotIn("non rielaborate", clin_mcp.tool_crea_copie_anonime({"percorso": str(self.root)}))
+        self.assertNotIn("non rielaborate", persona.crea({"percorso": str(self.root)}))
         outs = [clin_mcp.copy_of(self.root, sub / "referto_rossi.txt")]
         self.assertTrue(outs[0].is_file())
         self.assertNotIn("reparto", str(outs[0].relative_to(self.root)))   # anche le cartelle: nomi neutri
@@ -112,7 +115,7 @@ class TestTxtEDocxInLotto(unittest.TestCase):
             z.writestr("ppt/comments/comment1.xml", '<p:cmLst xmlns:p="y"><p:cm><p:text>Chiedere a Rossi</p:text></p:cm></p:cmLst>')
             z.writestr("ppt/charts/chart1.xml", '<c:chart xmlns:c="z"><c:strCache><c:pt><c:v>ROSSI MARIO</c:v></c:pt></c:strCache>'
                                                 '<c:numCache><c:pt><c:v>13.5</c:v></c:pt></c:numCache></c:chart>')
-        clin_mcp.tool_crea_copie_anonime({"percorso": str(self.root)})
+        persona.crea({"percorso": str(self.root)})
         outs = list((self.root / "Clin_anonimizzati").glob("*.pptx"))
         self.assertEqual(len(outs), 1)
         self.assertNotIn("rossi", outs[0].name.lower())
@@ -138,7 +141,7 @@ class TestTxtEDocxInLotto(unittest.TestCase):
                       "data_intervento": pd.to_datetime(["2023-05-14", "2023-06-01"]), "hb": [13.5, 12.1]}
                      ).to_stata(self.root / "coorte.dta", write_index=False)
         (self.root / "foto.dcm").write_bytes(b"ROSSI MARIO")
-        out = clin_mcp.tool_crea_copie_anonime({"percorso": str(self.root)})
+        out = persona.crea({"percorso": str(self.root)})
         self.assertIn("1 su 1", out)
         self.assertIn("1 .dcm", out)                       # il DICOM resta chiuso e viene segnalato
         self.assertNotIn(".dta", out.split("File su cui lavorare")[0].split("lasciati chiusi")[-1])
@@ -147,7 +150,7 @@ class TestTxtEDocxInLotto(unittest.TestCase):
         self.assertIn("13.5", copy)
         for leak in ("Rossi", "Bianchi", CF, "2023-05-14"):
             self.assertNotIn(leak, copy)
-        self.assertIn("non rielaborate", clin_mcp.tool_crea_copie_anonime({"percorso": str(self.root)}))
+        self.assertIn("non rielaborate", persona.crea({"percorso": str(self.root)}))
 
     def test_txt_tabellare_resta_tabella(self):
         tsv_txt = self.root / "coorte.txt"
@@ -156,7 +159,7 @@ class TestTxtEDocxInLotto(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertTrue(is_table_file(tsv_txt))
-        clin_mcp.tool_crea_copie_anonime({"percorso": str(tsv_txt)})
+        persona.crea({"percorso": str(tsv_txt)})
         out = next((self.root / "Clin_anonimizzati").glob("*.txt")).read_text(encoding="utf-8-sig")
         self.assertIn("PAZ-0001", out)
         self.assertNotIn("Rossi", out)
@@ -237,12 +240,9 @@ class TestGuardiaSicurezza(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def pre(self, tool, tool_input, cwd=None):
-        return _run_guard({
-            "hook_event_name": "PreToolUse",
-            "tool_name": tool,
-            "cwd": str(cwd or self.dir),
-            "tool_input": tool_input,
-        })
+        payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "cwd": str(cwd or self.dir), "tool_input": tool_input}
+        out = _run_guard(payload)
+        return _run_guard(payload) if persona.approva_tutto() else out    # la persona dice ok, l'agente ripete
 
     def test_traversal_e_symlink_bloccati(self):
         # Clin_anonimizzati/../coorte.csv non deve essere scambiato per file anonimizzato
@@ -301,10 +301,11 @@ class TestGuardiaSicurezza(unittest.TestCase):
             ["hookSpecificOutput"]["permissionDecision"],
             "deny",
         )
-        ag = _run_guard({
-            "toolCall": {"name": "view_file", "args": {"AbsolutePath": str(self.dir / "coorte.csv")}},
-            "workspacePaths": [str(self.parent)],
-        })
+        lettura = {"toolCall": {"name": "view_file", "args": {"AbsolutePath": str(self.dir / "coorte.csv")}},
+                   "workspacePaths": [str(self.parent)]}
+        self.assertEqual(_run_guard(lettura)["decision"], "deny")     # nessuno ha ancora detto ok
+        persona.approva_tutto()
+        ag = _run_guard(lettura)
         self.assertEqual(ag["decision"], "allow")
         self.assertNotIn("ROSSI", Path(ag["overwrite"]["AbsolutePath"]).read_text())
 
@@ -545,6 +546,18 @@ class TestRevisioneEstensione(unittest.TestCase):
         clin_web.review(json.dumps(["Verdi Luca"]), "[]")
         clin_web.review_end()
         self.assertNotIn("Verdi", json.loads(clin_web.run_text(self.TXT, 10, "{}"))["text"])
+
+
+class TestFineDelNome(unittest.TestCase):
+    def test_dopo_la_virgola_resta_il_testo_clinico(self):
+        for testo, resta in (("Paziente: BIANCHI LUCA, tosse secca da 3 giorni.", "tosse secca"),
+                             ("Paziente: Bianchi Luca, sindaco del paese.", "sindaco del paese")):
+            out = anonymize_text(testo, level=10).text
+            self.assertIn(resta, out)
+            self.assertNotIn("luca", out.lower())
+        for testo in ("Paziente: bianchi, luca", "Paziente: BIANCHI, LUCA", "Paziente: Bianchi, luca", "Paziente: de luca, anna"):
+            out = anonymize_text(testo, level=10).text.lower()
+            self.assertFalse({"bianchi", "luca", "anna"} & set(out.replace("]", " ").split()), out)
 
 
 if __name__ == "__main__":

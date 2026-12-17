@@ -530,20 +530,21 @@ def impara_campi(esempi_verificati: List[dict]) -> List[list]:
 
 
 def misura(prova: List[dict]) -> Dict[str, Any]:
-    """Su cartelle controllate da una persona: quanti dati Clin copre (per almeno il 90% dei caratteri) e quante
-    parole copre senza motivo."""
-    dati = coperti = inutili = 0
+    """Su cartelle controllate da una persona: quanti dati Clin copre (per almeno il 90% dei caratteri) quante
+    parole copre senza motivo e quante cartelle restano del tutto pulite (nemmeno un dato sfuggito)."""
+    dati = coperti = inutili = pulite = 0
     for e in prova:
         tratti = proposta(e["testo"])
-        dentro = set()
+        dentro, prima = set(), dati - coperti
         for s, f, _ in tratti:
             dentro.update(range(s, f))
         for s, f, _ in e["dati"]:
             lettere = [i for i in range(s, f) if e["testo"][i].isalnum()]
             dati += 1
             coperti += sum(i in dentro for i in lettere) >= 0.9 * len(lettere)
+        pulite += dati - coperti == prima
         inutili += sum(1 for s, f, _ in tratti if not any(a < f and s < b for a, b, _ in e["dati"]))
-    return {"cartelle": len(prova), "dati": dati, "coperti": coperti, "inutili": inutili}
+    return {"cartelle": len(prova), "dati": dati, "coperti": coperti, "inutili": inutili, "pulite": pulite}
 
 
 # --------------------------------------------------------------------------- adattamento di CLINER

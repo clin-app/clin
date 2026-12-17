@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 from unittest import mock
 from pathlib import Path
@@ -18,6 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 os.environ["CLIN_LLM"] = "0"  # test deterministici: solo regole, nessun modello locale
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+import persona  # noqa: E402
 
 try:
     import pymupdf as fitz  # noqa: E402
@@ -370,13 +373,23 @@ class TestServerMcp(unittest.TestCase):
             {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
              "params": {"name": "anonimizza_documento", "arguments": {"percorso": "/etc/hosts"}}},
         ]
-        proc = subprocess.run(
-            [sys.executable, str(ROOT / "clin.py"), "mcp"],
-            input="\n".join(json.dumps(m) for m in msgs) + "\n",
-            capture_output=True, text=True, timeout=60,
-            env={"CLIN_CARTELLE": str(d), "PATH": "/usr/bin:/bin", "HOME": str(d), "CLIN_LLM": "0"},
-        )
-        replies = {r["id"]: r for r in map(json.loads, proc.stdout.splitlines())}
+        dati = d / "dati-di-prova"
+
+        def giro():
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "clin.py"), "mcp"],
+                input="\n".join(json.dumps(m) for m in msgs) + "\n",
+                capture_output=True, text=True, timeout=60,
+                env={"CLIN_CARTELLE": str(d), "PATH": "/usr/bin:/bin", "HOME": str(d), "CLIN_LLM": "0", "CLIN_FINESTRA": "0", "CLIN_DATI": str(dati)},
+            )
+            return {r["id"]: r for r in map(json.loads, proc.stdout.splitlines())}
+        prima = giro()[3]["result"]
+        self.assertTrue(prima["isError"])            # nessuno ha ancora detto ok: solo l'avviso, niente del documento
+        self.assertIn("approvata", prima["content"][0]["text"])
+        self.assertNotIn("PAZ-", prima["content"][0]["text"])
+        with mock.patch("clin.MAP_DIR", dati):
+            self.assertEqual(persona.approva_tutto(), 1)
+        replies = giro()
         self.assertEqual(replies[1]["result"]["serverInfo"]["name"], "clin")
         self.assertEqual(len(replies[2]["result"]["tools"]), 2)
         out = replies[3]["result"]["content"][0]["text"]

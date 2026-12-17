@@ -247,9 +247,9 @@ Per chi usa le chat IA nel browser (per esempio sul PC del reparto), l'estension
   raggruppati per tipo, ciascuno con il suo interruttore per lasciarlo in chiaro. Una
   parola sfuggita si aggiunge scrivendola o selezionandola nell'anteprima, un clic sul
   segnaposto gli cambia nome, le frecce annullano e ripetono. Solo con
-  «Inserisci nella chat» (Cmd/Ctrl+Invio) testo o file arrivano al sito; Esc annulla;
-- un testo breve (fino a 400 caratteri) in cui non c'è nulla da coprire entra nella
-  chat senza passare dalla finestra di controllo;
+  «Ok, può andare all'IA» (Cmd/Ctrl+Invio) testo o file arrivano al sito; Esc annulla;
+- la finestra si apre sempre, anche per un testo breve in cui non c'è nulla da coprire, e segnala
+  le frasi che potrebbero far riconoscere la persona senza il nome;
 - il documento viene letto una volta sola per revisione (pagine, OCR e risultati del
   modello restano in memoria): ogni correzione ricalcola solo la copertura, in una
   frazione di secondo. Le pagine scansionate si leggono in parallelo (fino a 3 worker
@@ -579,9 +579,22 @@ Guida completa, API ed esempi di strumenti per il worker: [deploy/README.md](dep
 Dalla sezione «Ospedale» dell'app (o con `clin ospedale`) Clin impara l'elenco del personale, i campi dei moduli e, riallenando
 gli ultimi strati di CLINER, il modo di scrivere di quell'ospedale. Tutto resta sul computer; il miglioramento si misura su
 cartelle mai usate per imparare, e un file cifrato porta il profilo sulle altre postazioni. Su un ospedale
-inventato, 40 cartelle mai viste: dati coperti dall'88,1% al 99,2%, parole coperte per sbaglio da 55 a 7
+inventato, 40 cartelle mai viste: dati coperti dall'88,1% al 99%, cartelle senza nemmeno un dato sfuggito da 1 a 35, parole coperte per sbaglio da 55 a 7
 (`addestramento/prova_ospedale.py`).
 Passi, controlli e limiti: [guida tecnica](https://clin-app.github.io/clin/guida.html#ospedale).
+
+## L'ok di una persona
+
+Niente di ciò che passa da Clin arriva a un'IA prima che una persona abbia visto il contenuto e detto «Ok, può andare all'IA»:
+app nel browser, estensione, app desktop, agenti, riga di comando e servizio HTTP. Le copie aspettano in una cartella che gli
+agenti non possono leggere; l'ok vale solo per il contenuto mostrato. Da terminale: `clin approva` (pagina locale) oppure
+`clin approva --terminale`. Clin segnala anche gli indizi indiretti (ruoli pubblici, eventi, casi rari), da guardare a mano.
+Dettagli: [guida tecnica](https://clin-app.github.io/clin/guida.html#approvazione).
+
+## Modelli per il DPO
+
+In `docs/modelli/`, da completare: valutazione d'impatto, informativa ai pazienti, comunicazione al Garante (art. 8 L. 132/2025).
+Si rigenerano con `python3 tools/modelli.py`. [Quando servono](https://clin-app.github.io/clin/guida.html#modelli).
 
 ## Cosa viene riconosciuto
 

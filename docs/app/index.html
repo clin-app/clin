@@ -71,8 +71,8 @@
         <canvas id="canvas"></canvas>
         <p class="hint">Toccare una parola per oscurarla o scoprirla.</p>
         <div class="row">
-          <button class="btn" id="share-img" type="button">Condividi immagine</button>
-          <button class="btn" id="save-img" type="button">Salva immagine</button>
+          <button class="btn esce" id="share-img" type="button" disabled>Condividi immagine</button>
+          <button class="btn esce" id="save-img" type="button" disabled>Salva immagine</button>
         </div>
       </div>
       <pre id="result" translate="no"></pre>
@@ -86,6 +86,11 @@
         </div>
         <div id="rv-chips" class="chips"></div>
       </div>
+      <section id="indizi" class="indizi" hidden>
+        <b>Da guardare a mano</b>
+        <p class="hint">Frasi che possono far riconoscere la persona anche senza il nome.</p>
+        <ul></ul>
+      </section>
       <button id="selb" type="button" hidden></button>
       <form id="ph-edit" class="ph-edit" hidden>
         <p id="ph-orig" translate="no"></p>
@@ -96,8 +101,9 @@
         </div>
       </form>
       <div class="row row-main">
-        <button class="btn-dark" id="copy" type="button">Copia per la chat</button>
-        <button class="btn" id="share" type="button">Condividi</button>
+        <button class="btn-dark" id="approva" type="button">Ok, può andare all’IA</button>
+        <button class="btn-dark esce" id="copy" type="button" disabled hidden>Copia per la chat</button>
+        <button class="btn esce" id="share" type="button" disabled hidden>Condividi</button>
       </div>
       <p class="notes" id="notes"></p>
       <p class="next">Poi: incollare nella chat (Claude, ChatGPT, Gemini…) e chiedere, per esempio, la lettera di dimissione. Copiare la risposta e passare a <b>2 · Ripristina</b>.</p>
@@ -112,7 +118,7 @@
       </div>
       <ol class="flow">
         <li><b>Pseudonimizzare</b><span>Trascinare i documenti o incollare il testo, poi «Pseudonimizza».</span></li>
-        <li><b>Chiedere all'IA</b><span>«Copia per la chat» e incollare in Claude, ChatGPT o Gemini.</span></li>
+        <li><b>Chiedere all'IA</b><span>Leggere, premere «Ok, può andare all’IA», poi copiare e incollare in Claude, ChatGPT o Gemini.</span></li>
         <li><b>Ripristinare</b><span>Incollare la risposta in «2 · Ripristina»: tornano i nomi veri.</span></li>
       </ol>
     </div>
@@ -201,7 +207,7 @@
     <div class="help-grid">
       <ol>
         <li>Trascinare qui i PDF della cartella e incollare i testi copiati, poi «Pseudonimizza».</li>
-        <li>«Copia per la chat» e incollare nella chat dell'IA, chiedendo ciò che serve (lettera di dimissione, riassunto, consulenza).</li>
+        <li>Leggere il risultato e premere «Ok, può andare all’IA»: solo allora si può copiare e incollare nella chat, chiedendo ciò che serve (lettera di dimissione, riassunto, consulenza).</li>
         <li>Copiare la risposta, aprire «Ripristina», incollarla: i nomi veri tornano al loro posto.</li>
       </ol>
       <div>

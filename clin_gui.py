@@ -218,6 +218,18 @@ class AnonymizeWorker(QThread):
             self.finished_signal.emit(0, 0)
 
 
+OK_IA = "Ok, può andare all’IA"
+
+
+def testo_indizi(testo: str) -> str:
+    """Frasi che possono far riconoscere la persona anche senza il nome: un avviso per chi controlla."""
+    import clin_indizi
+    trovati = clin_indizi.trova(testo, 8)
+    if not trovati:
+        return t("Nessuna frase da segnalare. Il controllo automatico può sbagliare: leggere comunque.")
+    return t("Da guardare a mano") + "\n" + "\n".join(f"{t(i['tipo'])}: {i['testo']}" for i in trovati)
+
+
 # --------------------------------------------------------------------------
 # Dialoghi
 # --------------------------------------------------------------------------
@@ -589,6 +601,8 @@ class HowItWorksDialog(CardDialog):
          "oscura pure \"MARIO\" e \"ROSSI\" da soli. <b>Mantieni invariate</b> usa le righe "
          "intere ed ha priorità assoluta: le parole protette vengono sottratte "
          "dall'oscuramento, il resto della corrispondenza viene comunque rimosso."),
+        ("check", "L'ok prima dell'IA",
+         "Ogni copia aspetta in <b>Risultati</b>: un clic ne mostra il contenuto esatto. Passa nella cartella solo dopo <b>Ok, può andare all'IA</b>; con <b>No, trattieni</b> resta fuori. Sotto la copia sono segnalate le frasi che potrebbero far riconoscere la persona anche senza il nome: vanno guardate a mano."),
         ("shield", "Sicurezza dell'output",
          "Il testo non viene coperto ma <b>rimosso dal contenuto</b> del PDF. Con l'opzione "
          "attiva vengono ripuliti anche metadati, annotazioni, allegati, segnalibri e link. Al "
@@ -639,12 +653,35 @@ class HowItWorksDialog(CardDialog):
         self.card_layout.addWidget(btn, 0, Qt.AlignRight)
 
 
+class ApprovaDialog(CardDialog):
+    """Testo degli appunti: torna negli appunti solo dopo l'ok di chi lo legge."""
+
+    def __init__(self, parent, testo: str):
+        super().__init__(parent, "Controlla prima di inviare", "Questo è ciò che riceverà l’IA. Senza il suo ok negli appunti non resta nulla.", 640, "eye")
+        self.resize(660, 560)
+        view = QTextEdit()
+        view.setReadOnly(True)
+        view.setPlainText(testo)
+        view.setProperty("translate", False)
+        self.card_layout.addWidget(view, 1)
+        self.card_layout.addWidget(caption(testo_indizi(testo), WARNING, 12.5))
+        row = QHBoxLayout()
+        no = make_button("No, trattieni", None, "ghost")
+        no.clicked.connect(self.reject)
+        ok = make_button(OK_IA, "check", "primary")
+        ok.clicked.connect(self.accept)
+        row.addWidget(no)
+        row.addStretch()
+        row.addWidget(ok)
+        self.card_layout.addLayout(row)
+
+
 class ReportDialog(CardDialog):
     """Riepilogo dell'elaborazione con esportazione CSV."""
 
     def __init__(self, parent_main, batch: BatchResult, elapsed: float, output_dir: Path):
         super().__init__(parent_main, "Elaborazione completata",
-                         "Riepilogo per documento", 680, "check")
+                         "Ora vanno controllate: senza il suo ok nessuna copia entra nella cartella dei risultati.", 680, "check")
         self.batch = batch
         self.output_dir = output_dir
         self.resize(700, 560)
@@ -695,7 +732,7 @@ class ReportDialog(CardDialog):
         btn_open.clicked.connect(
             lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.output_dir)))
         )
-        btn_ok = make_button("Chiudi", None, "primary")
+        btn_ok = make_button("Controlla le copie", None, "primary")
         btn_ok.clicked.connect(self.accept)
         row.addWidget(btn_csv)
         row.addWidget(btn_open)
@@ -1586,7 +1623,7 @@ class ClinMainWindow(QMainWindow):
     # Stessa pianta del cruscotto: barra grigia a sinistra, pannello bianco con titolo, azione e sezione aperta.
     PAGES = (
         ("Documenti", "folder", "Scegliere i documenti, controllare che cosa viene coperto, avviare"),
-        ("Risultati", "download", "Le copie pseudonimizzate, pronte per l’IA"),
+        ("Risultati", "download", "Leggere ogni copia e dire se può andare all’IA"),
         ("Termini", "list", "Parole da coprire sempre o da lasciare in chiaro"),
         ("Opzioni", "settings", "Che cosa fare di immagini, etichette e metadati"),
         ("Ospedale", "target", "Clin impara il personale e le cartelle di questo ospedale"),
@@ -1908,7 +1945,7 @@ class ClinMainWindow(QMainWindow):
         self.btn_select_out_dir = make_button("Cambia cartella", "folder", "secondary",
                                               "Scegli la cartella di output")
         self.btn_select_out_dir.clicked.connect(self.select_output_folder)
-        self.btn_open_folder = make_button("Apri cartella dei risultati", "external", "primary")
+        self.btn_open_folder = make_button("Apri cartella dei risultati", "external", "secondary")
         self.btn_open_folder.clicked.connect(self.open_output_folder)
         for button in (self.btn_report, self.btn_select_out_dir, self.btn_open_folder):
             head.addWidget(button)
@@ -1931,10 +1968,102 @@ class ClinMainWindow(QMainWindow):
         self.output_tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
         self.output_tree.header().setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.output_tree.itemClicked.connect(self.on_output_tree_item_clicked)
-        self.lbl_no_results = caption("Le copie compaiono qui dopo l’avvio. Un clic su una copia la mostra nell’anteprima.", MUTED, 12.5)
+        self.lbl_no_results = caption("Le copie compaiono qui dopo l’avvio. Un clic su una copia la mostra.", MUTED, 12.5)
         out.body.addWidget(self.lbl_no_results)
-        out.body.addWidget(self.output_tree, 1)
+        self.vista = QTextEdit()      # la copia in attesa, com'e': si approva cio' che si ha davanti
+        self.vista.setReadOnly(True)
+        self.vista.setProperty("translate", False)
+        corpo = QHBoxLayout()
+        corpo.setSpacing(12)
+        corpo.addWidget(self.output_tree, 2)
+        corpo.addWidget(self.vista, 3)
+        out.body.addLayout(corpo, 1)
+
+        # l'ok di chi guarda: senza, la copia resta nella zona d'attesa di Clin e non entra nella cartella
+        self._vista = None      # (id, impronta) della copia in attesa aperta nell'anteprima
+        self.lbl_indizi = caption("", WARNING, 12.5)
+        self.lbl_indizi.setWordWrap(True)
+        self.btn_tutte = make_button("Approva tutte", None, "ghost")
+        self.btn_tutte.clicked.connect(self.approve_all)
+        self.btn_no = make_button("No, trattieni", None, "secondary")
+        self.btn_no.clicked.connect(lambda: self.decide(False))
+        self.btn_ok = make_button(OK_IA, "check", "primary")
+        self.btn_ok.clicked.connect(lambda: self.decide(True))
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(self.btn_tutte)
+        row.addStretch()
+        row.addWidget(self.btn_no)
+        row.addWidget(self.btn_ok)
+        out.body.addWidget(self.lbl_indizi)
+        out.body.addLayout(row)
         return out
+
+    def waiting(self) -> list:
+        """Copie dei risultati in attesa di una risposta."""
+        import clin_approva
+        return [v for v in clin_approva.voci(clin_approva.deposito(self.output_folder)) if v["stato"] == "attesa"]
+
+    def show_waiting(self, v: dict) -> None:
+        import clin_approva
+        self._vista = (v["id"], clin_approva.impronta(v["file"]))
+        self.open_page(1)
+        testo = clin_approva.testo(v)
+        self.vista.clear()
+        if v["file"].suffix.lower() in clin_approva.IMMAGINE:
+            import fitz
+            with fitz.open(v["file"]) as doc:
+                n = len(doc)
+            cur = self.vista.textCursor()
+            for i in range(min(n, 40)):      # shortcut: 40 pagine in memoria, anteprima a richiesta se servono documenti piu' lunghi
+                img = QImage.fromData(clin_approva._pagina(v["id"], i))
+                cur.insertImage(img.scaledToWidth(min(img.width(), max(320, self.vista.viewport().width() - 24)), Qt.SmoothTransformation))
+                cur.insertBlock()
+            if n > 40:
+                cur.insertText(t(f"Qui si vedono 40 pagine su {n}. Le altre sono nel file:") + f" {v['file']}")
+            self.vista.moveCursor(QTextCursor.Start)
+            QTimer.singleShot(0, lambda: self.vista.verticalScrollBar().setValue(0))    # a pagine disposte
+        else:
+            self.vista.setPlainText(testo or f"{t('Anteprima non disponibile. Aprire il file e controllarlo prima di decidere:')} {v['file']}")
+        self.lbl_indizi.setText(testo_indizi(testo))
+        self.update_decision()
+
+    def update_decision(self) -> None:
+        n = len(self.waiting())
+        for b in (self.btn_ok, self.btn_no, self.lbl_indizi, self.vista):
+            b.setVisible(self._vista is not None)
+        self.btn_tutte.setVisible(n > 1)
+        self.btn_tutte.setText(t(f"Approva tutte ({n})"))
+
+    def decide(self, ok: bool) -> None:
+        import clin_approva
+        if self._vista is None:
+            return
+        try:
+            clin_approva.decidi(*self._vista, ok)
+            self.set_status("Approvata: ora è nella cartella dei risultati" if ok else "Trattenuta: resta fuori dalla cartella dei risultati")
+        except (KeyError, ValueError, OSError) as exc:
+            self.log(str(exc), "error")
+            self.set_status("La copia è cambiata: va riletta")
+        self.next_waiting()
+
+    def next_waiting(self) -> None:
+        self._vista = None
+        self.refresh_worktrees()
+        attese = self.waiting()
+        if attese:
+            self.show_waiting(attese[0])
+
+    def approve_all(self) -> None:
+        import clin_approva
+        attese = self.waiting()
+        if QMessageBox.question(self, "Approvare senza leggere?",
+                                f"{len(attese)} copie entreranno nella cartella dei risultati senza che nessuno le abbia lette una per una. Procedere?",
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        for v in attese:
+            clin_approva.decidi(v["id"], clin_approva.impronta(v["file"]), True)
+        self.next_waiting()
 
     def build_preview_panel(self) -> QWidget:
         card = QWidget()
@@ -2147,7 +2276,7 @@ class ClinMainWindow(QMainWindow):
         import clin
         try:
             if action == "appunti":
-                msg = clin.clip_anonymize()
+                msg = clin.clip_anonymize(lambda testo: testo if ApprovaDialog(self, testo).exec() == QDialog.Accepted else None)
             elif action == "ripristina":
                 msg = clin.clip_restore()
             elif action == "dimentica":
@@ -2336,6 +2465,19 @@ class ClinMainWindow(QMainWindow):
         self.update_selection_label()
 
         self.output_tree.clear()
+        attese = self.waiting()
+        if attese:
+            wait_root = QTreeWidgetItem(self.output_tree, [t(f"{len(attese)} da controllare"), ""])
+            wait_root.setForeground(0, QColor(WARNING))
+            for v in attese:
+                child = QTreeWidgetItem(wait_root, [v["file"].name, human_size(v["file"].stat().st_size)])
+                child.setData(0, Qt.UserRole, str(v["file"]))
+                child.setData(0, Qt.UserRole + 1, v["id"])
+                child.setIcon(0, icon(FILE_ICONS.get(v["file"].suffix.lower(), "page"), WARNING, 14))
+                child.setForeground(1, QColor(FAINT))
+                child.setToolTip(0, v["nome"])
+            wait_root.setExpanded(True)
+        done = 0
         if self.output_folder and self.output_folder.exists():
             out_files = sorted(
                 p for p in self.output_folder.iterdir()
@@ -2357,13 +2499,14 @@ class ClinMainWindow(QMainWindow):
                 child.setForeground(1, QColor(FAINT))
                 child.setToolTip(0, str(out_pdf))
             out_root.setExpanded(True)
+            done = len(out_files)
+        self.update_decision()
 
         self.preview_widget.search_dirs = [self.input_folder] + [
             p.parent for p in self.input_files
         ]
-        done = out_root.childCount() if self.output_tree.topLevelItemCount() else 0
-        self.stat_done.set(done, "copie pronte" if done else "nessuna copia")
-        self.nav[1].set_count(done)
+        self.stat_done.set(len(attese) or done, "da controllare" if attese else "copie pronte" if done else "nessuna copia")
+        self.nav[1].set_count(len(attese) or done)
         # il primo documento si apre da solo: il pannello di destra non resta vuoto
         if self._opened not in self.input_files and not self.preview_widget.has_document():
             self.files_stack.setCurrentIndex(1 if self.input_files else 0)
@@ -2583,6 +2726,12 @@ class ClinMainWindow(QMainWindow):
 
     def on_output_tree_item_clicked(self, item, col):
         path_str = item.data(0, Qt.UserRole)
+        in_attesa = next((v for v in self.waiting() if v["id"] == item.data(0, Qt.UserRole + 1)), None)
+        if in_attesa:
+            self.show_waiting(in_attesa)
+            return
+        self._vista = None
+        self.update_decision()
         if path_str and Path(path_str).is_file():
             if self.open_document(Path(path_str)):
                 self.set_status(f"Risultato · {Path(path_str).name}")
@@ -2606,6 +2755,7 @@ class ClinMainWindow(QMainWindow):
             QMessageBox.information(self, "Nessun documento da elaborare", msg)
             return
 
+        import clin_approva
         try:
             self.output_folder.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
@@ -2626,7 +2776,7 @@ class ClinMainWindow(QMainWindow):
 
         self.worker = AnonymizeWorker(
             file_paths=files,
-            output_dir=self.output_folder,
+            output_dir=clin_approva.deposito(self.output_folder),     # nella cartella dei risultati solo con l'ok
             level=MAX_LEVEL,
             remove_images=self.chk_images.isChecked(),
             custom_text=self.txt_custom.toPlainText(),
@@ -2670,7 +2820,7 @@ class ClinMainWindow(QMainWindow):
             self.log(f"{res.input_path.name} · {res.error}", "error")
             return
         if res.output_path:
-            ORIGINS[res.output_path.resolve()] = res.input_path
+            ORIGINS[res.output_path.resolve()] = ORIGINS[(self.output_folder / res.output_path.name).resolve()] = res.input_path
         self._session = [self._session[0] + 1, self._session[1] + res.redactions]
         for label, value in zip(self.lbl_session, self._session):
             label.setText(str(value))
@@ -2679,7 +2829,10 @@ class ClinMainWindow(QMainWindow):
             self.log(f"   {res.input_path.name} · {t(w)}", "warn")
 
     def on_batch_ready(self, batch: BatchResult):
+        import clin_approva
         self._batch = batch
+        clin_approva.segna(clin_approva.deposito(self.output_folder),
+                           {r.output_path.name: str(r.input_path) for r in batch.results if r.output_path}, sovrascrivi=self.overwrite)
 
     def on_finished(self, processed: int, total_redactions: int):
         elapsed = time.time() - self._start_time
@@ -2705,6 +2858,7 @@ class ClinMainWindow(QMainWindow):
             self.btn_report.setEnabled(True)
             self.show_last_report(elapsed)
             self.open_page(1)
+            self.next_waiting()
 
     def show_last_report(self, elapsed: Optional[float] = None):
         if not self._batch or not self._batch.results:

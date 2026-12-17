@@ -219,6 +219,13 @@ function disegnaControllo() {
   $("#dati").replaceChildren(...[...chiari].filter(([ph]) => !gruppi.has(ph)).map(([ph, veri]) => riga(ph, veri, false)),
     ...[...gruppi].map(([ph, veri]) => riga(ph, veri, true)));
   if (!gruppi.size && !chiari.size) $("#dati").append(el("p", "nota", "Nessun dato personale riconosciuto."));
+  $("#indizi").hidden = !r.indizi.length;
+  $("#indizi ul").replaceChildren(...r.indizi.map((i) => {
+    const li = el("li"), d = el("div"), frase = el("span", "", i.testo);
+    frase.translate = false; d.append(frase, el("small", "", i.tipo)); li.append(d);
+    if (!i.testo.match(CODICE)) { const b = el("button", "b", "Copri"); b.type = "button"; b.addEventListener("click", () => aggiungi(i.testo)); li.append(b); }
+    return li;
+  }));
   $("#note-motore").hidden = !r.notes.length; $("#note-motore").textContent = r.notes.map(t).join(" ");
   destinazione();
 }
@@ -262,7 +269,7 @@ function destinazione() {
   const riga = $("#destino");
   riga.textContent = !pronta() ? "Prima scegliere l’IA che scrive."
     : inLocale(conf.url) ? "Scrive un’IA su questo computer: il testo non esce." : `Parte solo questo testo, verso ${new URL(conf.url).hostname}`;
-  $("#scrivi").textContent = pronta() ? "È tutto coperto, scrivi" : "Scegli l’IA";
+  $("#scrivi").textContent = pronta() ? "Ok, può andare all’IA" : "Scegli l’IA";
 }
 $("#scrivi").addEventListener("click", async () => {
   if (!pronta()) { $("#apri-ia").click(); return; }

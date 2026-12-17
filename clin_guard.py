@@ -5,8 +5,9 @@ Intercetta ciò che sta per raggiungere il modello e lo fa passare da Clin:
 
 * PreToolUse / Read   un documento (PDF, Word, Excel, CSV, TXT...) viene
                       anonimizzato in locale e Claude legge solo la copia con
-                      segnaposto (`updatedInput`). Se Clin non riesce, la
-                      lettura viene negata: mai l'originale.
+                      segnaposto (`updatedInput`), dopo che una persona l'ha
+                      approvata (clin_approva.py). Se Clin non riesce o manca
+                      l'ok, la lettura viene negata: mai l'originale.
 * PreToolUse / Bash   comandi che aprono documenti originali (cat, head,
                       pandas...) vengono negati con l'indicazione di usare Clin.
 * PreToolUse / Grep   ricerche dentro documenti originali vengono negate.
@@ -59,7 +60,7 @@ _SAFE_CMDS = {"ls", "find", "stat", "file", "du", "mkdir", "touch", "wc",
 _SEARCH_CMDS = {"grep", "egrep", "fgrep", "rg", "ripgrep", "ag", "ack"}
 _SHELL_WRAPPERS = {"sh", "bash", "zsh", "dash", "ksh"}
 # sottocomandi di clin.py riservati all'utente: rivelano dati reali o smontano la protezione
-_USER_ONLY = {"originale", "ripristina", "dimentica", "disinstalla", "escludi", "servizio", "chiave"}
+_USER_ONLY = {"originale", "ripristina", "dimentica", "disinstalla", "escludi", "servizio", "chiave", "approva"}
 
 
 def is_anonymized(path: Path) -> bool:
@@ -262,16 +263,21 @@ def _abs(raw: str, cwd: str) -> Path:
 # --------------------------------------------------------------------------
 # Read: si legge la copia anonimizzata
 # --------------------------------------------------------------------------
+ATTESA_LETTURA = 600     # secondi in cui la lettura aspetta la persona (l'hook ne ha 900)
+
+
 def anonymized_copy(path: Path) -> Path:
-    """Testo anonimizzato del documento in ~/.clin/letture (permessi 600)."""
+    """Testo anonimizzato del documento in ~/.clin/letture, dopo l'ok di una persona (altrimenti clin_approva.Attesa)."""
+    import clin_approva
+    st = path.stat()
+    key = hashlib.sha256(f"ok|{path.resolve()}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest()[:24]
+    # niente nome originale nel percorso
+    return clin_approva.passa(READS_DIR, f"{key}.txt", str(path.resolve()), lambda: _reading_text(path), ATTESA_LETTURA)
+
+
+def _reading_text(path: Path) -> str:
     import clin
     from clin_text import anonymize_file
-
-    st = path.stat()
-    key = hashlib.sha256(f"{path.resolve()}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest()[:24]
-    target = READS_DIR / f"{key}.txt"  # niente nome originale nel percorso
-    if target.exists():
-        return target
     # stessa tabella segnaposto della modalita' appunti: [PAZIENTE_1] e' la stessa
     # persona in ogni file letto nella sessione
     previous = clin.load_mapping()
@@ -280,17 +286,13 @@ def anonymized_copy(path: Path) -> Path:
     anonymize_engine.DATE_SHIFT = clin_settings.date_shift()
     res = anonymize_file(path, allowed_roots=None, previous=previous)
     clin.save_mapping(res.mapping)
-    READS_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     header = (f"[Documento pseudonimizzato in locale da Clin. {res.summary()} "
               "I segnaposto tra parentesi quadre sostituiscono dati personali."
               + (" Le date sono spostate di 400 anni esatti (2023 diventa 2423): giorno, mese e intervalli sono "
                  "veri; scriverle cosi' come sono, Clin le riporta a quelle vere."
                  if anonymize_engine.DATE_SHIFT == clin_settings.CALENDAR_SHIFT else "") + "]\n")
     notes = "".join(f"[{n}]\n" for n in res.notes)
-    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        fh.write(header + notes + "\n" + res.text)
-    return target
+    return header + notes + "\n" + res.text
 
 
 def on_read(data: dict) -> None:
@@ -306,6 +308,7 @@ def on_read(data: dict) -> None:
         return
     if not raw or not needs_guard(path) or not path.exists():
         return
+    import clin_approva
     from clin_text import SUPPORTED_SUFFIXES
     if path.suffix.lower() not in SUPPORTED_SUFFIXES:
         _deny(f"Clin: formato {path.suffix} non leggibile direttamente. Per SPSS, Stata e SAS usare la copia "
@@ -314,6 +317,9 @@ def on_read(data: dict) -> None:
         return
     try:
         copy = anonymized_copy(path)
+    except clin_approva.Attesa as exc:
+        _deny(str(exc))
+        return
     except Exception as exc:  # mai l'originale: in caso di errore si nega
         _deny(f"Clin: impossibile pseudonimizzare {path.name} ({exc.__class__.__name__}). "
               "Lettura bloccata per proteggere i dati del paziente.")
@@ -701,11 +707,15 @@ def antigravity(data: dict) -> None:
         _out({"decision": "deny", "reason": DATA_DENIED})
         return
     if name in _AG_READ:
+        import clin_approva
         for key, value in strings.items():
             path = _abs(value, cwd)
             if needs_guard(path) and path.exists():
                 try:
                     copy = anonymized_copy(path)
+                except clin_approva.Attesa as exc:
+                    _out({"decision": "deny", "reason": str(exc)})
+                    return
                 except Exception as exc:
                     _out({"decision": "deny", "reason": f"Clin: impossibile pseudonimizzare {path.name} "
                                                          f"({exc.__class__.__name__}): lettura bloccata."})

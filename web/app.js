@@ -61,7 +61,7 @@ async function boot() {
   try {
     const { loadPyodide } = await import("./vendor/pyodide/pyodide.mjs");
     const pyodide = await loadPyodide({ indexURL: new URL("vendor/pyodide/", location.href).href });
-    for (const f of ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_anonimato.py", "clin_formati.py", "clin_ospedale.py", "clin_web.py"]) {
+    for (const f of ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_anonimato.py", "clin_formati.py", "clin_indizi.py", "clin_ospedale.py", "clin_web.py"]) {
       const src = await (await fetch(`py/${f}`, { cache: "no-cache" })).text();
       pyodide.FS.writeFile(f, src);
     }
@@ -224,8 +224,29 @@ function drawResult(text, found) {
   $("selb").hidden = true;
 }
 
+// niente si copia, si condivide o si salva prima che chi guarda abbia detto ok; ogni modifica lo richiede di nuovo
+function approva(ok) {
+  $("approva").hidden = ok;
+  for (const b of document.querySelectorAll("#out .esce")) b.disabled = !ok;
+  $("copy").hidden = $("share").hidden = !ok;
+}
+
 function show(res) {
   $("out").hidden = false;
+  approva(false);
+  const indizi = JSON.parse(py.indizi(res.text));
+  $("indizi").hidden = !indizi.length;
+  $("indizi").querySelector("ul").replaceChildren(...indizi.map((i) => {
+    const li = document.createElement("li"), d = document.createElement("div");
+    d.append(Object.assign(document.createElement("span"), { textContent: i.testo, translate: false }), Object.assign(document.createElement("small"), { textContent: i.tipo }));
+    li.append(d);
+    if (!/\[[A-Z_]+_\d+\]/.test(i.testo)) {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Copri" });
+      b.addEventListener("click", () => cover(i.testo));
+      li.append(b);
+    }
+    return li;
+  }));
   $("summary").textContent = res.summary;
   drawResult(res.text, res.found || []);
   $("notes").textContent = (res.notes || []).map(clinLingua.t).join(" ");
@@ -379,7 +400,7 @@ async function process() {
     out.summary = `${docs === 1 ? "1 documento" : docs + " documenti"} · ${n} dati personali sostituiti con segnaposto.`;
     out.notes = notes.concat(out.notes || []);
     show(out);
-    status("Fatto. Controllare il risultato prima di incollarlo nella chat.");
+    status("Fatto. Leggere il risultato e, se va bene, dare l’ok.");
   } catch (err) {
     console.error(err);
     status("Errore durante l'elaborazione: " + err.message, true);
@@ -489,6 +510,7 @@ function toggleWord(ev) {
   const i = image.words.findIndex(({ bbox: b }) => x >= b.x0 - 4 && x <= b.x1 + 4 && y >= b.y0 - 4 && y <= b.y1 + 4);
   if (i < 0) return;
   image.redacted.has(i) ? image.redacted.delete(i) : image.redacted.add(i);
+  approva(false);
   drawImage();
 }
 
@@ -578,6 +600,8 @@ document.addEventListener("pointerdown", (e) => { if (open && !$("ph-edit").cont
   pick.addEventListener("change", () => { try { localStorage.setItem(LANG_KEY, pick.value); } catch (_) {} use(pick.value); });
 }
 const forChat = () => $("result").textContent;
+$("approva").addEventListener("click", () => { approva(true); status("Approvato: ora si può copiare."); $("copy").focus(); });
+$("result").addEventListener("copy", (e) => { if ($("copy").disabled) { e.preventDefault(); status("Prima leggere il testo e dare l’ok.", true); } });
 $("copy").addEventListener("click", () => copy(forChat(), "Copiato: incollarlo nella chat dell'IA."));
 $("share").addEventListener("click", async () => {
   if (!(await share({ text: forChat() }))) copy(forChat(), "Testo copiato.");

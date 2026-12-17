@@ -14,7 +14,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 os.environ["CLIN_LLM"] = "0"
+os.environ["CLIN_FINESTRA"] = "0"
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+import persona  # noqa: E402
 
 import tabular_engine  # noqa: E402
 
@@ -164,7 +167,7 @@ class TestCopieConOmonimi(unittest.TestCase):
             pdf.new_page().insert_text((60, 80), f"Paziente: {name}, nato il {birth}", fontsize=11)
             pdf.save(self.dir / fn)
 
-        clin_mcp.tool_crea_copie_anonime({"percorso": str(self.dir)})
+        persona.crea({"percorso": str(self.dir)})
         copie = self.dir / "Clin_anonimizzati"
         rows = clin_mcp.copy_of(self.dir, self.dir / "registro.csv").read_text().splitlines()[1:]
         codes = [r.split(",")[0] for r in rows]

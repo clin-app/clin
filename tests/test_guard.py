@@ -12,7 +12,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 os.environ["CLIN_LLM"] = "0"
+os.environ["CLIN_FINESTRA"] = "0"
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+import persona  # noqa: E402
 
 import clin_guard  # noqa: E402
 
@@ -47,8 +50,9 @@ class TestGuardia(unittest.TestCase):
         anonymize_engine.DATE_SHIFT = None   # le date spostate valgono solo per i punti d'ingresso degli agenti
 
     def pre(self, tool, tool_input):
-        return run({"hook_event_name": "PreToolUse", "tool_name": tool, "cwd": str(self.dir),
-                    "tool_input": tool_input})
+        payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "cwd": str(self.dir), "tool_input": tool_input}
+        out = run(payload)
+        return run(payload) if persona.approva_tutto() else out    # la persona dice ok, l'agente ripete
 
     def test_read_reindirizzato_alla_copia(self):
         out = self.pre("Read", {"file_path": "coorte.csv"})["hookSpecificOutput"]
@@ -82,7 +86,7 @@ class TestGuardia(unittest.TestCase):
         (self.dir / "Rossi Mario" / "Mario_Rossi_cartella_clinica.txt").write_text(
             "Diagnosi: polmonite. Il sig. Rossi tollera la terapia.\n", encoding="utf-8")
         (self.dir / "ESPOSITO ANNA 12-03-1950.txt").write_text("Controllo tra 6 mesi.\n", encoding="utf-8")
-        out = clin_mcp.tool_crea_copie_anonime({"percorso": str(self.dir)})
+        out = persona.crea({"percorso": str(self.dir)})
         names = [str(f.relative_to(self.dir / "Clin_anonimizzati")) for f in (self.dir / "Clin_anonimizzati").rglob("*")
                  if not f.name.startswith(".")]
         for n in names:
@@ -91,7 +95,7 @@ class TestGuardia(unittest.TestCase):
         copia = clin_mcp.copy_of(self.dir, self.dir / "Rossi Mario" / "Mario_Rossi_cartella_clinica.txt")
         self.assertNotIn("Rossi", copia.read_text())           # il nome del file tolto anche dal testo
         # stesso codice alla seconda volta; nei risultati il codice torna il nome vero del file
-        self.assertIn("non rielaborate", clin_mcp.tool_crea_copie_anonime({"percorso": str(self.dir)}))
+        self.assertIn("non rielaborate", persona.crea({"percorso": str(self.dir)}))
         self.assertEqual(copia, clin_mcp.copy_of(self.dir, self.dir / "Rossi Mario" / "Mario_Rossi_cartella_clinica.txt"))
         code = copia.name.split("_")[0]
         (self.dir / "analisi").mkdir()
@@ -182,7 +186,7 @@ class TestGuardia(unittest.TestCase):
         wb.active.append(["Paziente", "Data di nascita", "Data intervento", "Data decesso", "Note"])
         wb.active.append(["ROSSI MARIO", datetime.datetime(1950, 3, 12), datetime.datetime(2023, 5, 14), "20/11/2023", "ok"])
         wb.save(self.dir / "registro.xlsx")
-        out = clin_mcp.tool_crea_copie_anonime({"percorso": str(self.dir)})
+        out = persona.crea({"percorso": str(self.dir)})
         self.assertIn("spostate di 400 anni esatti", out)
         days = clin_settings.date_shift(create=False)
         self.assertGreaterEqual(days, 80000)
@@ -219,7 +223,7 @@ class TestGuardia(unittest.TestCase):
         doc = Document()
         doc.add_paragraph("Paziente: Luca Verdi, nato il 03/04/1961. Ricoverato per polmonite.")
         doc.save(self.dir / "nota_verdi.docx")
-        clin_mcp.tool_crea_copie_anonime({"percorso": str(self.dir)})
+        persona.crea({"percorso": str(self.dir)})
         copie = self.dir / "Clin_anonimizzati"
         word = [f for f in copie.iterdir() if f.suffix == ".docx"]
         self.assertEqual(len(word), 1)
@@ -304,7 +308,7 @@ class TestGuardia(unittest.TestCase):
         with zipfile.ZipFile(self.dir / "lettera.docx", "w") as z:
             z.writestr("[Content_Types].xml", "<Types/>")
             z.writestr("word/document.xml", f'<w:document xmlns:w="x"><w:body>{body}</w:body></w:document>')
-        clin_mcp.tool_crea_copie_anonime({"percorso": str(self.dir)})
+        persona.crea({"percorso": str(self.dir)})
         copies = self.dir / "Clin_anonimizzati"
         for text in (clin_mcp.copy_of(self.dir, self.dir / "lettera.txt").read_text(), _docx_text(clin_mcp.copy_of(self.dir, self.dir / "lettera.docx"))):
             for moved in ("12/03/2358", "02/11/2423", "09/11/2423", "4 novembre 2423", "marzo 2421", "Leucociti 2400"):
@@ -392,7 +396,7 @@ class TestGuardia(unittest.TestCase):
         clin_settings.save({"percorsi_esclusi": [str((self.dir / "articoli").resolve())]})
         self.assertEqual(self.pre("Bash", {"command": "cat articoli/linee_guida.txt"}), {})
         self.assertEqual(self.pre("Read", {"file_path": "articoli/linee_guida.txt"}), {})
-        clin_mcp.tool_crea_copie_anonime({"percorso": str(self.dir)})
+        persona.crea({"percorso": str(self.dir)})
         self.assertFalse((self.dir / "Clin_anonimizzati" / "articoli").exists())
         # l'agente non puo' allargare l'elenco da solo
         self.assertEqual(self.pre("Bash", {"command": f"python3 {ROOT / 'clin.py'} escludi ."})
@@ -454,8 +458,11 @@ class TestGuardia(unittest.TestCase):
             self.assertEqual(run({"hook_event_name": "UserPromptSubmit", "cwd": str(self.dir), "prompt": ok}), {}, ok)
 
     def test_antigravity(self):
-        out = run({"toolCall": {"name": "view_file", "args": {"AbsolutePath": str(self.dir / "coorte.csv")}},
-                   "workspacePaths": [str(self.dir)]})
+        lettura = {"toolCall": {"name": "view_file", "args": {"AbsolutePath": str(self.dir / "coorte.csv")}},
+                   "workspacePaths": [str(self.dir)]}
+        self.assertEqual(run(lettura)["decision"], "deny")     # nessuno ha ancora detto ok
+        persona.approva_tutto()
+        out = run(lettura)
         self.assertEqual(out["decision"], "allow")
         self.assertNotIn("ROSSI", Path(out["overwrite"]["AbsolutePath"]).read_text(encoding="utf-8"))
         out = run({"toolCall": {"name": "run_command", "args": {"CommandLine": "cat coorte.csv",

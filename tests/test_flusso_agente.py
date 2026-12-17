@@ -16,6 +16,8 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+import persona  # noqa: E402
 
 import anonymize_engine as ae  # noqa: E402
 import clin  # noqa: E402
@@ -208,6 +210,16 @@ class TestServizio(unittest.TestCase):
             except OSError:
                 time.sleep(0.1)
         self.assertEqual(call("/stato", None)[0], 401)
+        code, out = call("/pseudonimizza", "a" * 32, {"contenuto": REFERTO})
+        self.assertEqual((code, out["stato"]), (202, "in_attesa"))      # senza l'ok di una persona non torna nulla
+        self.assertNotIn("PAZ-", json.dumps(out))
+        self.assertEqual(call("/attesa", "a" * 32)[0], 404)               # l'agente non vede la coda
+        voce = call("/attesa", "r" * 32)[1]["voci"][0]["id"]
+        vista = call(f"/attesa/{voce}", "r" * 32)[1]
+        ok = {"id": voce, "impronta": vista["impronta"], "ok": True}
+        self.assertEqual(call("/approva", "a" * 32, ok)[0], 403)          # e non si approva da solo
+        self.assertEqual(call("/approva", "r" * 32, {**ok, "impronta": "0"})[0], 400)   # vale solo per cio' che si e' visto
+        self.assertEqual(call("/approva", "r" * 32, ok)[0], 200)
         code, out = call("/pseudonimizza", "a" * 32, {"contenuto": REFERTO})
         self.assertEqual(code, 200)
         self.assertIn("PAZ-0001", out["contenuto"])

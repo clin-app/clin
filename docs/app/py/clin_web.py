@@ -268,6 +268,12 @@ def review_found():
     return json.dumps([list(t) for t in _found()], ensure_ascii=False)
 
 
+def indizi(text):
+    """Frasi che possono far riconoscere la persona anche senza il nome: un avviso, decide chi controlla."""
+    import clin_indizi
+    return json.dumps(clin_indizi.trova(text), ensure_ascii=False)
+
+
 def review_end():
     from clin_text import set_review
     set_review((), (), record=False)

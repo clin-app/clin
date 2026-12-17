@@ -18,6 +18,7 @@ RETE OSPEDALIERA                                                        FORNITOR
 Gestionale ──export──▶ /export_raw (solo container clin, sola lettura)
                            │
                      clin copie --uscita /dati_anon      (job notturno o a evento)
+                     clin approva --terminale            (l'ok di una persona)
                            │   tabelle di corrispondenza + registro: volume dati_clin, cifrato
                            ▼
                        /dati_anon ◀── worker dell'agente (solo strumenti personalizzati) ◀──▶ Claude
@@ -40,10 +41,12 @@ Nel file `.env` (permessi 600, fuori dal repository): `CLIN_TOKEN_AGENTE`, `CLIN
 ```bash
 docker compose -f deploy/docker-compose.yml up -d
 docker compose -f deploy/docker-compose.yml exec clin python clin.py copie /export_raw --uscita /dati_anon
+docker compose -f deploy/docker-compose.yml exec clin python clin.py approva --terminale
 ```
 
 Il secondo comando va pianificato (es. ogni mattina alle 6:30, e a ogni nuovo export di microbiologia):
-rielabora solo i file nuovi o cambiati.
+rielabora solo i file nuovi o cambiati. Il terzo lo esegue **una persona**: le copie compaiono in `/dati_anon` solo dopo il suo ok,
+e fino ad allora l'agente non le vede. In alternativa la struttura collega un proprio programma a `/attesa` e `/approva`.
 
 Senza Docker: `CLIN_DATI=/percorso/dati CLIN_TOKEN_AGENTE=… CLIN_TOKEN_RIPRISTINO=… python3 clin.py servizio`,
 con un utente di sistema dedicato proprietario di `CLIN_DATI`, diverso da quello dell'agente.
@@ -74,7 +77,14 @@ Tutte le richieste con `Authorization: Bearer <chiave>`.
 | `POST /verifica` | agente | `{"contenuto": "..."}` | `{"residui", "ammesso"}` |
 | `POST /controlla` | agente | `{"contenuto": "..."}` | `{"ammesso", "motivi"}` |
 | `POST /ripristina` | **ripristino** | `{"contenuto": "..."}` | `{"contenuto"}` con i dati reali |
+| `GET /attesa`, `GET /attesa/<id>` | **ripristino** | | elenco delle copie da controllare; `{"nome", "impronta", "file_base64", "testo", "indizi"}` |
+| `POST /approva` | **ripristino** | `{"id", "impronta", "ok": true}` | `{"stato"}`: approvato o trattenuto |
 | `GET /stato` | entrambe | | stato del servizio |
+
+`/pseudonimizza` e `/filtra_immagine` rispondono `202` con `"stato": "in_attesa"` finché una persona non decide, `403` con
+`"trattenuto"` se dice no. La stessa richiesta, ripetuta dopo l'ok, riceve `200` e il contenuto; le consegne approvate si cancellano
+dopo 7 giorni. L'ok è legato all'impronta SHA-256 del contenuto mostrato. Chi guarda gli schermi con un agente (computer use) deve
+prevedere un'approvazione per ogni schermata nuova.
 
 Ogni uscita verso l'agente viene riletta: se contiene ancora un dato originale noto (nome, codice fiscale,
 recapito già visti) la risposta è `422` e il contenuto non viene restituito. Con la chiave dell'agente
@@ -141,7 +151,7 @@ spostate.
 - Il controllo in uscita trova solo i dati già visti da Clin: un nome mai comparso in nessun documento si
   riconosce dalle regole e dal modello locale, non dal confronto.
 - I dati pseudonimizzati restano dati personali (GDPR, considerando 26): servono comunque DPIA, base giuridica
-  e accordo con il fornitore del modello.
+  e accordo con il fornitore del modello. Modelli da completare: [guida tecnica](https://clin-app.github.io/clin/guida.html#modelli).
 
 ## Su misura per un ospedale
 

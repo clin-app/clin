@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ["CLIN_LLM"] = "0"
+os.environ["CLIN_FINESTRA"] = "0"
 
 import clin_formati
 import clin_ocr

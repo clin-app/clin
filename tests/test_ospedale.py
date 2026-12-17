@@ -5,10 +5,12 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ["CLIN_LLM"] = "0"
+os.environ["CLIN_FINESTRA"] = "0"
 
 import clin_ospedale as O  # noqa: E402
 import clin_settings  # noqa: E402
@@ -99,6 +101,14 @@ class TestOspedale(unittest.TestCase):
             t = testo.format(1000 + i, "Olmo Vittani" if i == 0 else "apiretico")
             es.append({"testo": t, "dati": [[15, 22, "Numero di cartella o codice interno"]] + ([[t.index("Olmo"), t.index("Olmo") + 12, "Persona"]] if i == 0 else [])})
         self.assertEqual(O.impara_campi(es), [["Codice utente", "Numero di cartella o codice interno"]])
+
+    def test_cartelle_del_tutto_pulite(self):
+        testo = "Vede Rossi e Bianchi."
+        cart = {"testo": testo, "dati": [[5, 10, "Persona"], [13, 20, "Persona"]]}
+        for tratti, atteso in (([(5, 10, "Persona"), (13, 20, "Persona")], (2, 1)), ([(5, 10, "Persona")], (1, 0))):
+            with mock.patch.object(O, "proposta", lambda _t: tratti):
+                m = O.misura([cart])
+            self.assertEqual((m["coperti"], m["pulite"]), atteso)
 
     def test_le_cartelle_di_misura_non_servono_a_imparare(self):
         tutti = [{"nome": str(i), "testo": str(i), "dati": [], "verificato": i < 10} for i in range(30)]

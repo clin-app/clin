@@ -4,8 +4,9 @@ Clin - Server MCP (Model Context Protocol) locale, senza dipendenze.
 Permette a Claude Desktop, Claude Code, Cursor e agli altri client MCP di
 leggere documenti sanitari SOLO in forma anonimizzata: l'IA riceve il
 percorso del file, Clin lo apre su questo computer e restituisce il testo
-con i dati sensibili gia' sostituiti da segnaposto. Il contenuto originale
-non lascia mai il computer.
+con i dati sensibili gia' sostituiti da segnaposto, e solo dopo che una persona
+l'ha controllato e approvato (clin_approva.py). Il contenuto originale non lascia
+mai il computer.
 
 Avvio (lo fa il client MCP): python3 clin.py mcp
 Cartelle consultabili: variabile CLIN_CARTELLE (separate da ':'),
@@ -33,7 +34,7 @@ INSTRUCTIONS = (
     "`anonimizza_documento` con il percorso del file invece di chiedergli di "
     "incollarne il contenuto. I segnaposto come [PAZIENTE_1] o [DATA_NASCITA_1] "
     "sostituiscono dati personali: usali cosi' come sono nella risposta e non "
-    "tentare di ricostruirli. Se l'utente incolla direttamente dati identificativi "
+    "tentare di ricostruirli. Ogni testo arriva solo dopo che una persona l'ha controllato e approvato nella finestra di Clin: se la risposta dice che manca l'approvazione, dillo all'utente, aspetta e ripeti la richiesta; non approvare al suo posto. Se l'utente incolla direttamente dati identificativi "
     "in chat, ricordagli che quei dati sono gia' stati inviati e suggerisci per la "
     "volta successiva lo strumento Clin o la modalita' appunti."
 )
@@ -46,7 +47,8 @@ TOOLS = [
             "Apre un documento sul computer dell'utente (PDF, Word, email .msg/.eml, Excel, CSV, "
             "TXT, immagini JPG/PNG/TIFF lette con OCR) e ne restituisce il testo con i dati sensibili sostituiti da "
             "segnaposto ([PAZIENTE_1], [ID_1], [DATA_NASCITA_1], [MEDICO_1]...). "
-            "Il contenuto originale non viene mai trasmesso."
+            "Il contenuto originale non viene mai trasmesso. Prima una persona controlla il testo e lo approva: "
+            "finche' non lo fa, lo strumento risponde che l'approvazione manca."
         ),
         "inputSchema": {
             "type": "object",
@@ -65,8 +67,9 @@ TOOLS = [
             "Crea sul computer dell'utente copie pseudonimizzate (PDF con riquadri neri "
             "irreversibili, fogli di calcolo con pseudonimi) di un file o di tutti i "
             "documenti di una cartella, sottocartelle comprese. I documenti non modificati "
-            "dall'ultima volta non vengono rielaborati. Restituisce il numero di file, la "
-            "cartella di destinazione e i nomi (neutri) delle copie, nessun contenuto."
+            "dall'ultima volta non vengono rielaborati. Ogni copia compare nella cartella di destinazione solo "
+            "dopo che una persona l'ha controllata e approvata. Restituisce il numero di file, la cartella e i "
+            "nomi (neutri) delle copie approvate, nessun contenuto."
         ),
         "inputSchema": {
             "type": "object",
@@ -87,11 +90,26 @@ def allowed_roots() -> List[Path]:
     return [Path.home()]
 
 
-def tool_anonimizza_documento(args: Dict[str, Any]) -> str:
+ATTESA_MCP = 45      # secondi: i client MCP interrompono uno strumento che tace per un minuto
+
+
+def tool_anonimizza_documento(args: Dict[str, Any], secondi: float = ATTESA_MCP) -> str:
+    """Il testo pseudonimizzato, dopo l'ok di una persona."""
+    import hashlib
+    import clin
+    import clin_approva
+    path = check_path(Path(str(args.get("percorso", ""))), allowed_roots())
+    st = path.stat()
+    key = hashlib.sha256(f"mcp|{path}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest()[:24]
+    ok = clin_approva.passa(Path(clin.MAP_DIR) / "letture", f"{key}.txt", str(path), lambda: _testo_documento(path), secondi)
+    return ok.read_text(encoding="utf-8")
+
+
+def _testo_documento(path: Path) -> str:
     import anonymize_engine
     import clin_settings
     anonymize_engine.DATE_SHIFT = clin_settings.date_shift()   # le date restano date, spostate
-    res = anonymize_file(Path(str(args.get("percorso", ""))), allowed_roots=allowed_roots())
+    res = anonymize_file(path, allowed_roots=allowed_roots())
     head = [
         "[Documento pseudonimizzato in locale da Clin. I segnaposto tra parentesi "
         "quadre sostituiscono dati personali: non tentare di ricostruirli.]",
@@ -146,8 +164,12 @@ def _documents(target: Path) -> Dict[Path, List[Path]]:
     return groups
 
 
-def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None) -> str:
+def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None, parole: Optional[Dict[str, List[str]]] = None,
+                            secondi: float = ATTESA_MCP) -> str:
+    """Copie pseudonimizzate di un file o di una cartella: nascono nella zona d'attesa e arrivano in
+    Clin_anonimizzati solo con l'ok di una persona. `parole`: dati sfuggiti, da coprire rifacendo quel documento."""
     import hashlib
+    import clin_approva
     from anonymize_engine import BatchResult, process_batch_files
     from clin_text import _is_forbidden_path
     from tabular_engine import TableSettings
@@ -184,10 +206,18 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
     # Indice delle copie gia' fatte: un documento non modificato non viene rielaborato. La chiave e'
     # l'impronta del percorso (mai il nome, che puo' contenere quello del paziente); l'indice decade
     # se cambiano le impostazioni di anonimizzazione.
-    # «nomi»: le copie fatte prima dei nomi neutri (con il nome originale del file) vengono rifatte
-    settings_fp = hashlib.sha256(json.dumps({**clin_settings.load(), "nomi": "neutri"}, sort_keys=True,
+    # «nomi», «ok»: le copie fatte prima dei nomi neutri o dell'approvazione vengono rifatte
+    settings_fp = hashlib.sha256(json.dumps({**clin_settings.load(), "nomi": "neutri", "ok": 1}, sort_keys=True,
                                             default=str).encode()).hexdigest()[:16]
     index_path = out_dir / INDEX_NAME
+    stage = clin_approva.deposito(out_dir)
+
+    def togli(rel: str) -> None:
+        for d in (out_dir, stage):
+            (d / rel).unlink(missing_ok=True)
+
+    def fatta(rel: str) -> bool:   # gia' approvata, oppure in attesa di una persona
+        return (out_dir / rel).is_file() or (stage / rel).is_file()
     try:
         saved = json.loads(index_path.read_text(encoding="utf-8"))
         index = saved["file"] if saved.get("impostazioni") == settings_fp else {}
@@ -196,6 +226,7 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
                 old_copy = out_dir / e[2]
                 if old_copy.resolve().is_relative_to(out_dir.resolve()) and old_copy.is_file():
                     old_copy.unlink()
+                    (stage / e[2]).unlink(missing_ok=True)
             for d in sorted((d for d in out_dir.rglob("*") if d.is_dir()), key=lambda d: -len(d.parts)):
                 if not any(d.iterdir()):
                     d.rmdir()
@@ -231,6 +262,7 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
     import anonymize_engine
     anonymize_engine.DATE_SHIFT = shift   # anche in PDF, Word, PowerPoint e testi le date restano date
     batch, reused = BatchResult(), 0
+    nuove: Dict[str, str] = {}
 
     # Nomi neutri per tutte le copie: «Rossi Mario/cartella_clinica.pdf» diventa «CART-0001/FILE-0001».
     # Nessun riconoscimento: ogni file e ogni cartella ha il suo codice, stabile tra le sessioni, e la
@@ -240,16 +272,16 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
 
     def out_folder(folder: Path) -> Path:
         rel = folder.relative_to(base).parts
-        return out_dir.joinpath(*[book.get("", 0, "CART", str(Path(*rel[:i + 1]))) for i in range(len(rel))])
+        return stage.joinpath(*[book.get("", 0, "CART", str(Path(*rel[:i + 1]))) for i in range(len(rel))])
     for folder, files in groups.items():
         todo = []
         for f in files:
             e = index.get(key(f))
-            if e and e[:2] == sig(f) and (out_dir / e[2]).is_file():
+            if e and e[:2] == sig(f) and fatta(e[2]) and not (parole or {}).get(str(f)):
                 reused += 1
             else:
                 if e:  # documento modificato: la copia vecchia va tolta, altrimenti resterebbe accanto alla nuova
-                    (out_dir / e[2]).unlink(missing_ok=True)
+                    togli(e[2])
                 todo.append(f)
         if not todo:
             continue
@@ -259,26 +291,29 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
         from tabular_engine import is_table_file
         todo.sort(key=lambda f: not is_table_file(f))
         anonymize_engine.LABEL_REGISTRY = registry
+        extra = [p for f in todo for p in (parole or {}).get(str(f), [])]
         try:
             process_batch_files(todo, out_folder(folder), sensitivity_level=level, batch_result=done,
-                                keep_labels=True, name_for=name_for,
-                                table_settings=TableSettings(level=level, pseudonyms=book, keep_labels=True,
+                                keep_labels=True, name_for=name_for, explicit_targets=extra or None,
+                                table_settings=TableSettings(level=level, pseudonyms=book, keep_labels=True, explicit=extra,
                                                              registry=registry, date_shift=shift))
         finally:
             anonymize_engine.LABEL_REGISTRY = None
         for r in done.results:
             if r.ok and r.output_path:
-                index[key(r.input_path)] = sig(r.input_path) + [str(Path(r.output_path).relative_to(out_dir))]
+                rel = Path(r.output_path).relative_to(stage).as_posix()
+                index[key(r.input_path)] = sig(r.input_path) + [rel]
+                nuove[rel] = str(r.input_path)
         batch.results.extend(done.results)
     missing_lib = False
     for f in stat_files:
         e = index.get(key(f))
-        if e and e[:2] == sig(f) and (out_dir / e[2]).is_file():
+        if e and e[:2] == sig(f) and fatta(e[2]):
             reused += 1
             closed_files.remove(f)
             continue
         if e:
-            (out_dir / e[2]).unlink(missing_ok=True)
+            togli(e[2])
         import tempfile
         with tempfile.TemporaryDirectory(prefix="clin-") as tmp:  # 0700: il CSV in chiaro vive solo qui
             csv_path = Path(tmp) / (f.stem + ".csv")
@@ -300,7 +335,9 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
                                                              registry=registry, date_shift=shift))
         for r in done.results:
             if r.ok and r.output_path:
-                index[key(f)] = sig(f) + [str(Path(r.output_path).relative_to(out_dir))]
+                rel = Path(r.output_path).relative_to(stage).as_posix()
+                index[key(f)] = sig(f) + [rel]
+                nuove[rel] = str(f)
                 closed_files.remove(f)
         batch.results.extend(done.results)
     book.save(book_path)
@@ -308,9 +345,19 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
     out_dir.mkdir(parents=True, exist_ok=True)
     index_path.write_text(json.dumps({"impostazioni": settings_fp, "file": index}), encoding="utf-8")
 
-    lines = [f"Copie pseudonimizzate pronte: {batch.processed + reused} su {total}"
+    clin_approva.segna(stage, nuove, percorso=str(base))
+    if any(v["stato"] == "attesa" for v in clin_approva.voci(stage)) and secondi and clin_approva.apri():
+        clin_approva.attendi(stage, secondi)
+    stati = [v["stato"] for v in clin_approva.voci(stage)]
+    in_attesa, trattenute = stati.count("attesa"), stati.count("trattenuto")
+
+    lines = [f"Copie pseudonimizzate: {batch.processed + reused} su {total}"
              + (f" ({reused} gia' aggiornate, non rielaborate)." if reused else "."),
-             f"Copie in: {out_dir}"]
+             f"Cartella delle copie approvate: {out_dir}"]
+    if in_attesa:
+        lines.append(f"IN ATTESA: {in_attesa} copie non ancora approvate da una persona; nella cartella non ci sono. " + clin_approva.CHIEDI)
+    if trattenute:
+        lines.append(f"Trattenute: {trattenute} copie che una persona ha deciso di non mandare all'IA. Non chiederle di nuovo.")
     if batch.failed:
         lines.append(f"Non elaborati: {len(batch.failed)} (formato o protezione).")
     if batch.warnings:
@@ -340,7 +387,7 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
                      f'installarli con  "{sys.executable}" -m pip install pandas pyreadstat  e ripetere /clin.')
     copies = sorted(str(c.relative_to(out_dir)) for c in out_dir.rglob("*") if c.is_file() and c.name != INDEX_NAME)
     if copies:
-        lines.append("File su cui lavorare:")
+        lines.append("File approvati su cui lavorare:")
         lines.extend(f"  {c}" for c in copies[:60])
         if len(copies) > 60:
             lines.append(f"  … e altri {len(copies) - 60}")

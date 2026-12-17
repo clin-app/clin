@@ -21,7 +21,7 @@ async function boot() {
   if (!booting) booting = (async () => {
     const { loadPyodide } = await import("./vendor/pyodide/pyodide.mjs");
     const pyodide = await loadPyodide({ indexURL: new URL("vendor/pyodide/", location.href).href });
-    for (const f of ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_formati.py", "clin_ospedale.py", "clin_web.py"]) {
+    for (const f of ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_formati.py", "clin_indizi.py", "clin_ospedale.py", "clin_web.py"]) {
       pyodide.FS.writeFile(f, await (await fetch(`py/${f}`)).text());
     }
     pyodide.runPython("import sys; sys.path.insert(0, '.')");
@@ -525,7 +525,7 @@ function tiffPdf(data) {
 
 async function redact(items, state) {
   await boot();
-  const files = [], notes = [];
+  const files = [], notes = [], testi = [];   // testi: cio' che riceve l'IA, per cercare gli indizi indiretti
   try {
     for (const it of items) {
       const data = it.bytes, slot = it.slot || (it.slot = {});
@@ -544,14 +544,14 @@ async function redact(items, state) {
         await withNer([viaFS(data, ext, (p) => py.extract(p))]);
         const { r, bytes: b } = viaFSout(data, ext, (i, o) => py.redact_docx(i, o, JSON.stringify(state.map)));
         state.map = { ...state.map, ...JSON.parse(r).mapping }; out = b;
-        try { previewText = viaFS(b, ext, (p) => py.extract(p)).slice(0, 12000); } catch (_) {}
+        try { testi.push(viaFS(b, ext, (p) => py.extract(p))); previewText = testi.at(-1).slice(0, 12000); } catch (_) {}
       } else if (it.kind === "tabella" || it.kind === "Excel") {
         if (it.kind === "Excel") await excelReady();
         await withNer([viaFS(data, ext, (p) => py.table_text(p, true))]);
         const { r, bytes: b } = viaFSout(data, ext, (i, o) => py.redact_table(i, o, JSON.stringify(state.book || {}), JSON.stringify(state.map)));
         const res = JSON.parse(r);
         state.book = res.book; state.map = { ...state.map, ...res.mapping }; out = b;
-        try { previewText = viaFS(b, ext, (p) => py.table_text(p)).slice(0, 12000); } catch (_) {}
+        try { testi.push(viaFS(b, ext, (p) => py.table_text(p, true))); previewText = viaFS(b, ext, (p) => py.table_text(p)).slice(0, 12000); } catch (_) {}
       } else {  // testo semplice, email, vecchi .doc e .rtf: un file di testo con i segnaposto
         const text = viaFS(data, ext, (p) => py.extract(p));
         if (!/^\.(txt|md)$/.test(ext)) { outExt = ".txt"; type = "text/plain"; }
@@ -559,7 +559,9 @@ async function redact(items, state) {
         const res = JSON.parse(py.run_bundle(JSON.stringify([{ titolo: "", pagine: [text] }]), 10, JSON.stringify(state.map)));
         state.map = { ...state.map, ...res.mapping }; out = new TextEncoder().encode(res.text);
         previewText = (res.text || "").slice(0, 12000);
+        testi.push(res.text || "");
       }
+      for (const pagina of boxes) testi.push(pagina.map((b) => b[5] || b[4]).join(" "));
       if (nerNote && !notes.includes(nerNote)) notes.push(nerNote);
       const name = py.safe_name(stem, JSON.stringify(state.map)) + outExt;
       files.push({ name, type, data: b64of(out), pages, boxes, previewText });
@@ -567,7 +569,7 @@ async function redact(items, state) {
   } finally {
     py.set_ner("");
   }
-  return { files, mapping: state.map, book: state.book || {}, notes };
+  return { files, mapping: state.map, book: state.book || {}, notes, testi };
 }
 
 let job = null;  // revisione in corso: { id, items } con i file gia' decodificati e le pagine lette
@@ -598,6 +600,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
             ? await anonymize(items, msg.previous || {})
             : await redact(items, { map: msg.previous || {}, book: msg.book || {} });
           res.found = JSON.parse(py.review_found());
+          res.indizi = JSON.parse(py.indizi(res.text ?? res.testi.join("\n\n"))).map(({ tipo, testo }) => ({ tipo, testo }));
+          delete res.testi;
           report("Pronto.", 100);
           reply(res);
         } finally {

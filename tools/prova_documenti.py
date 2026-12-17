@@ -86,9 +86,10 @@ def main() -> int:
     try:
         write_documents(study)
         (data / "impostazioni.json").write_text(json.dumps({"modello_locale": False, "motore": "ollama"}))
-        env = dict(os.environ, CLIN_DATI=str(data), CLIN_CARTELLE=str(study))
+        env = dict(os.environ, CLIN_DATI=str(data), CLIN_CARTELLE=str(study), CLIN_FINESTRA="0")
         clin = [sys.executable, str(ROOT / "clin.py")]
         subprocess.run(clin + ["avvia", str(study)], env=env, capture_output=True, text=True, check=True)
+        subprocess.run([sys.executable, str(ROOT / "tests" / "persona.py")], env=env, check=True)   # la persona dice ok
         copies = study / "Clin_anonimizzati"
         print(f"{'copia':<22}{'date spostate':<16}{'date vere':<12}{'dati personali':<16}contenuto clinico")
         for name in ("lettera.txt", "lettera.docx", "lettera.pdf", "lettera_scansione.pdf"):

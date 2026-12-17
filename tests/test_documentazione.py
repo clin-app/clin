@@ -32,7 +32,8 @@ class TestDocumentazione(unittest.TestCase):
         self.assertFalse(missing, f"comandi da descrivere nella guida tecnica (Installazione e comandi): {missing}")
 
     def test_ogni_percorso_dell_api_e_documentato(self):
-        routes = set(re.findall(r'path == "(/[a-z_]+)"', read("clin_api.py")))
+        routes = set(re.findall(r'path (?:==|\.startswith\()\s*"(/[a-z_]+)"', read("clin_api.py").replace('path.startswith("', 'path == "')))
+        self.assertTrue({"/attesa", "/approva"} <= routes)
         self.assertTrue(routes)
         for doc in (GUIDA, SERVER):
             missing = sorted(r for r in routes if r not in read(doc))
@@ -108,6 +109,25 @@ class TestDocumentazione(unittest.TestCase):
         self.assertEqual(len(accetta), 8)
         for doc in (GUIDA, SERVER, "docs/privacy.html"):
             self.assertIn("otto numeri", read(doc), doc)
+
+    def test_ok_di_una_persona(self):
+        """L'approvazione e' spiegata a tutti, e nessuna pagina promette piu' un passaggio senza domande."""
+        for doc in (HOME, GUIDA, SERVER, "README.md", "integrations/claude-code/PLUGIN.md", "integrations/claude-code/clin/SKILL.md"):
+            self.assertRegex(read(doc), r"Ok, può andare all['’]IA|ok di una persona", doc)
+            self.assertNotIn("senza domande", read(doc), doc)
+        guida = read(GUIDA).lower()
+        for tipo in re.findall(r'^    "([^"]+)": \[', read("clin_indizi.py"), re.M):
+            self.assertIn(tipo.lower(), guida, "indizio da citare nella guida")
+
+    def test_modelli_per_il_dpo(self):
+        """Ogni modello generato da tools/modelli.py esiste ed e' raggiungibile da homepage e guida."""
+        nomi = re.findall(r'"([\w-]+)"', re.search(r"^MODELLI = \{(.*?)\}", read("tools/modelli.py"), re.M).group(1))
+        self.assertEqual(len(nomi), 3)
+        self.assertIn("\n!docs/modelli/*.docx", read(".gitignore"), "senza eccezione i modelli non vengono pubblicati")
+        for nome in nomi:
+            self.assertTrue((ROOT / f"docs/modelli/clin-{nome}.docx").is_file(), nome)
+            for doc in (HOME, GUIDA):
+                self.assertIn(f'href="modelli/clin-{nome}.docx"', read(doc), doc)
 
     def test_lingue_dell_interfaccia(self):
         langs = re.search(r"LANGS = \{(.*?)\}", read("clin_lingua.py")).group(1)

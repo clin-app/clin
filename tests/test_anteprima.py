@@ -63,12 +63,14 @@ class TestFinestra(unittest.TestCase):
         from unittest import mock
         from PySide6.QtCore import QSettings
         self.app = QApplication.instance() or QApplication([])
+        import clin
         import clin_gui
         tmp = tempfile.mkdtemp()
         store = QSettings(str(Path(tmp) / "prova.ini"), QSettings.IniFormat)
         for k, v in {"paths/input": tmp, "lists/whitelist": "Pediatria", **prefs}.items():
             store.setValue(k, v)
         for p in (mock.patch.dict(os.environ, {"CLIN_LLM": "0", "CLIN_DATI": tmp}),
+                  mock.patch.object(clin, "MAP_DIR", Path(tmp) / "dati"), mock.patch.object(clin, "MAP_FILE", Path(tmp) / "dati" / "tabella.json"),
                   mock.patch.object(clin_gui, "QSettings", lambda *a: store)):
             p.start()
             self.addCleanup(p.stop)
@@ -118,7 +120,12 @@ class TestFinestra(unittest.TestCase):
             worker.wait(50)
             self.app.processEvents()
         self.assertEqual(w.pages.currentIndex(), 1)           # finito: si arriva alle copie
+        self.assertEqual(list(w.output_folder.iterdir()), [])  # ma nella cartella non c'e' nulla finche' una persona non dice ok
         self.assertEqual(w.output_tree.topLevelItem(0).childCount(), 1)
+        self.assertFalse(w.btn_ok.isHidden())
+        w.decide(True)
+        self.assertEqual(len(list(w.output_folder.iterdir())), 1)
+        self.assertTrue(w.btn_ok.isHidden())
         w.clear_input_files()
         self.assertFalse(w.preview_widget.has_document())
         self.assertEqual(w.files_stack.currentIndex(), 0)

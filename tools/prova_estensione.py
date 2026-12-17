@@ -105,11 +105,23 @@ async def main():
             await asyncio.sleep(1)
         print("motore pronto in %.1fs" % (time.time() - t0), st)
         await page.bring_to_front()
-        # A: testo breve senza dati -> entra senza revisione
+        # A: anche un testo breve senza dati aspetta l'ok; gli indizi indiretti sono segnalati e si coprono con un clic
         await page.evaluate(PASTE, "riassumi in tre punti")
+        await page.locator(".dlg-b").wait_for(state="visible", timeout=60000)
+        assert await page.evaluate("document.querySelector('#t').value") == "" and await page.locator(".ind").count() == 0
+        await page.locator(".go").click()
         await page.wait_for_function("document.querySelector('#t').value.includes('riassumi')", timeout=60000)
-        print("A ok: passaggio diretto, dialog nascosto =", await page.locator(".ov").is_hidden())
+        print("A ok: entra solo dopo l'approvazione, dialog nascosto =", await page.locator(".ov").is_hidden())
         await page.evaluate("document.querySelector('#t').value=''")
+        await page.evaluate(PASTE, "Uomo di 60 anni, sindaco del paese, caduto alla sagra.")
+        await page.locator(".ind").first.wait_for(timeout=60000)
+        n = await page.locator(".ind").count()
+        await page.screenshot(path=str(SP / "shot_indizi_.png"))
+        await page.locator(".ind .b").first.click()
+        await page.wait_for_function(f"document.querySelector('clin-panel').shadowRoot.querySelectorAll('.ind').length === {n - 1} && !document.querySelector('clin-panel').shadowRoot.querySelector('.dlg').classList.contains('updating')", timeout=60000)
+        print("  indizi segnalati:", n, "| dopo «Copri»:", n - 1)
+        await page.keyboard.press("Escape"); await asyncio.sleep(.3)
+        assert await page.evaluate("document.querySelector('#t').value") == ""
         # B: testo clinico -> revisione
         t = time.time(); await page.evaluate(PASTE, TXT)
         await page.locator(".dlg-b").wait_for(state="visible", timeout=120000)
@@ -236,7 +248,7 @@ async def main():
                 assert "[CASO_A_1]" not in await pills()
                 await page.locator(".redo").click(); await wait("[CASO_A_1]")
                 await page.evaluate(f"(() => {{ const s = {R}.querySelector('.lang select'); s.value = 'de'; s.dispatchEvent(new Event('change')); }})()")
-                await page.wait_for_function(f"{R}.querySelector('.go').textContent.includes('In den Chat')", timeout=5000)
+                await page.wait_for_function(f"{R}.querySelector('.go').textContent.includes('darf zur KI')", timeout=5000)
                 assert "Rossi" in " ".join(await page.locator(".it-v").all_inner_texts())
                 await page.screenshot(path=str(SP / "shot_tedesco_.png"))
                 await page.evaluate(f"(() => {{ const s = {R}.querySelector('.lang select'); s.value = 'it'; s.dispatchEvent(new Event('change')); }})()")

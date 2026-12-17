@@ -37,7 +37,7 @@
     <details class="nav-g" name="menu"><summary>Risorse</summary>
       <div class="nav-p">
         <div class="nav-col"><p>Imparare</p>
-          <a href="guida.html">Guida tecnica</a><a href="#installazione">Installazione</a><a href="#domande">Domande frequenti</a><a href="guida.html#limiti">Limiti e responsabilità</a></div>
+          <a href="guida.html">Guida tecnica</a><a href="#installazione">Installazione</a><a href="#domande">Domande frequenti</a><a href="guida.html#limiti">Limiti e responsabilità</a><a href="guida.html#modelli">Modelli per il DPO</a></div>
         <div class="nav-col"><p>Progetto</p>
           <a href="https://github.com/clin-app/clin">Codice sorgente ↗</a><a href="https://github.com/clin-app/clin/releases/latest">Note di versione ↗</a><a href="privacy.html">Privacy</a><a href="#sostieni">Sostieni</a></div>
         <a class="nav-carta" href="guida.html#sicurezza"><span class="nav-quadro"><canvas class="ascii-fig" data-shape="lucchetto" data-tone="dark" aria-hidden="true"></canvas></span><b>Come Clin protegge i dati</b><small>Che cosa resta sul computer e che cosa riceve l’IA, per IT e DPO.</small></a>
@@ -89,10 +89,10 @@
         </div>
         <div>
           <p class="lede">Tra i documenti e l’IA c’è sempre <span class="clin">/Clin</span>, che lavora sul tuo computer.</p>
-          <p class="sub">Trova nomi, codici, date e recapiti e li sostituisce con etichette come [PAZIENTE_1]. L’IA ragiona sul caso senza sapere di chi si tratta; quando risponde, <span class="clin">/Clin</span> rimette i nomi veri al loro posto. L’elenco che collega etichette e nomi non lascia mai il computer.</p>
+          <p class="sub">Trova nomi, codici, date e recapiti e li sostituisce con etichette come [PAZIENTE_1]. Ti mostra il risultato e aspetta: <b>niente arriva all’IA finché una persona non dice «Ok, può andare»</b>. L’IA ragiona sul caso senza sapere di chi si tratta; quando risponde, <span class="clin">/Clin</span> rimette i nomi veri al loro posto. L’elenco che collega etichette e nomi non lascia mai il computer.</p>
         </div>
       </div>
-      <div class="dataflow" role="img" aria-label="Schema: i documenti originali restano sul computer; Clin riconosce e copre i dati personali; all’IA arrivano solo segnaposto; la risposta torna a Clin, che con la tabella dei segnaposto conservata in locale rimette i nomi veri nei risultati.">
+      <div class="dataflow" role="img" aria-label="Schema: i documenti originali restano sul computer; Clin riconosce e copre i dati personali; dopo l’ok di una persona all’IA arrivano solo segnaposto; la risposta torna a Clin, che con la tabella dei segnaposto conservata in locale rimette i nomi veri nei risultati.">
         <svg viewBox="0 0 1080 560" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
             <symbol id="fl-stk" viewBox="0 0 96 82">
@@ -127,7 +127,8 @@
           <path class="fl-line" d="M170 146H320" marker-end="url(#fl-ag)"/>
           <text class="fl-s" x="245" y="134" text-anchor="middle">PDF, Word, Excel</text>
           <path class="fl-line" d="M670 146H882" marker-end="url(#fl-ag)"/>
-          <text class="fl-s" x="738" y="134" text-anchor="middle">Solo segnaposto</text>
+          <text class="fl-t" x="738" y="134" text-anchor="middle">Dopo il tuo ok</text>
+          <text class="fl-s" x="738" y="172" text-anchor="middle">solo segnaposto</text>
 
           <path class="fl-line fl-blue" d="M495 240V318" marker-end="url(#fl-ab)"/>
           <text class="fl-t fl-tb" x="512" y="276">Tabella dei segnaposto</text>
@@ -193,9 +194,9 @@
         </div>
       </div>
       <div class="features four">
-        <a class="feature feature-link" href="#reparto"><span class="n">01</span><h3>Nel browser</h3><p>Senza installare nulla: si trascinano i documenti, si copia il testo pulito nella chat, si rimettono i nomi nella risposta.</p></a>
-        <a class="feature feature-link" href="#estensione"><span class="n">02</span><h3>Nella chat</h3><p>Un’estensione per Chrome ed Edge controlla ciò che si incolla in ChatGPT, Claude o Gemini prima che parta.</p></a>
-        <a class="feature feature-link" href="#valore"><span class="n">03</span><h3>Con un agente</h3><p>In Claude Code, Codex o Antigravity si scrive <code>/clin</code>: l’agente analizza cartelle intere, ma solo su copie pseudonimizzate.</p></a>
+        <a class="feature feature-link" href="#reparto"><span class="n">01</span><h3>Nel browser</h3><p>Senza installare nulla: si trascinano i documenti, si controlla e si copia il testo pulito nella chat, si rimettono i nomi nella risposta.</p></a>
+        <a class="feature feature-link" href="#estensione"><span class="n">02</span><h3>Nella chat</h3><p>Un’estensione per Chrome ed Edge copre ciò che si incolla in ChatGPT, Claude o Gemini e chiede l’ok prima che parta.</p></a>
+        <a class="feature feature-link" href="#valore"><span class="n">03</span><h3>Con un agente</h3><p>In Claude Code, Codex o Antigravity si scrive <code>/clin</code>: l’agente analizza cartelle intere, ma solo su copie pseudonimizzate e approvate da te.</p></a>
         <a class="feature feature-link" href="#agenti"><span class="n">04</span><h3>In ospedale</h3><p>Come filtro per gli agenti che lavorano da soli sui dati dei ricoverati, dentro la rete dell’ospedale.</p></a>
       </div>
       <p class="deep"><a class="btn-deep" href="guida.html#forme" target="_blank" rel="noopener">Approfondisci<span aria-hidden="true"> ↗</span><span class="sr"> (guida tecnica, nuova scheda)</span></a></p>
@@ -218,7 +219,7 @@
       </div>
       <div class="features four">
         <div class="feature"><span class="n">01</span><h3>Trascinare</h3><p>PDF, Word, email, foto dei referti e testi copiati dalla cartella informatizzata, anche tutti insieme.</p></div>
-        <div class="feature"><span class="n">02</span><h3>Copiare</h3><p>«Copia per la chat» e incollare in Claude, ChatGPT o Gemini con la richiesta: «Scrivi la lettera di dimissione».</p></div>
+        <div class="feature"><span class="n">02</span><h3>Approvare e copiare</h3><p>Leggere il testo coperto, premere «Ok, può andare all’IA», poi copiarlo in Claude, ChatGPT o Gemini con la richiesta.</p></div>
         <div class="feature"><span class="n">03</span><h3>Ripristinare</h3><p>Incollare la risposta in <span class="clin">/Clin</span>: segnaposto e codici tornano ai nomi e ai dati reali.</p></div>
         <div class="feature"><span class="n">04</span><h3>Riportare</h3><p>«Copia con i dati reali» e incollare la lettera nella cartella clinica. Nessun dato è uscito dal computer.</p></div>
       </div>
@@ -245,9 +246,9 @@
         </div>
       </div>
       <div class="features four">
-        <div class="feature"><span class="n">01</span><h3>Incollare o trascinare</h3><p>PDF, Word, PowerPoint, email, foto, Excel e testi, direttamente nella chat. Un testo breve senza dati personali passa senza domande.</p></div>
+        <div class="feature"><span class="n">01</span><h3>Incollare o trascinare</h3><p>PDF, Word, PowerPoint, email, foto, Excel e testi, direttamente nella chat.</p></div>
         <div class="feature"><span class="n">02</span><h3>Controllare</h3><p>Anteprima reale del documento coperto: clic su un riquadro per lasciare il dato in chiaro, selezione di una parola sfuggita per coprirla. Ogni scelta si può annullare.</p></div>
-        <div class="feature"><span class="n">03</span><h3>Inserire</h3><p>«Inserisci nella chat»: il sito riceve il file pseudonimizzato. Ogni correzione si applica in una frazione di secondo, anche sui documenti lunghi.</p></div>
+        <div class="feature"><span class="n">03</span><h3>Dare l’ok</h3><p>Il sito riceve il file pseudonimizzato solo dopo «Ok, può andare all’IA». <span class="clin">/Clin</span> segnala anche le frasi che potrebbero far riconoscere la persona senza il nome.</p></div>
         <div class="feature"><span class="n">04</span><h3>Rileggere</h3><p>Il pannello di <span class="clin">/Clin</span> mostra la risposta dell’IA con i nomi veri, in un’area che la pagina della chat non può leggere.</p></div>
       </div>
       <p class="note">Installazione in tre passi: <a class="link-in" href="#via-estensione">vedi Installazione</a>. Per aggiornarla: sostituire il contenuto della cartella con il nuovo zip e premere ⟳ sulla scheda Clin. In arrivo anche sul Chrome Web Store.</p>
@@ -600,6 +601,7 @@
           <p class="sub">La protezione non si affida alla buona volontà del modello: con gli agenti, <span class="clin">/Clin</span> blocca le letture degli originali prima che avvengano.</p>
         </div>
         <ul class="checks">
+          <li><span><b>Decide una persona</b>Ogni testo e ogni file aspetta un ok esplicito. Se dopo l’ok cambia qualcosa, <span class="clin">/Clin</span> lo chiede di nuovo.</span></li>
           <li><span><b>Nessun invio</b>I documenti vengono elaborati sul computer. Internet serve solo per installarlo.</span></li>
           <li><span><b>Cancellazione vera</b>Nei PDF i dati vengono tolti dal file, non solo coperti da un rettangolo nero, e il risultato viene ricontrollato.</span></li>
           <li><span><b>L’elenco dei nomi resta a te</b>Il collegamento tra etichette e nomi veri è leggibile solo da te e non viene mai mandato all’IA.</span></li>
@@ -611,10 +613,13 @@
         <h3>Limiti</h3>
         <ul class="plainlist">
           <li>Un nome scritto a mano o poco leggibile in una scansione può sfuggire: le pagine scansionate vanno ricontrollate.</li>
+          <li>Una persona può essere riconoscibile anche senza nome, per un ruolo, un evento o un caso raro: <span class="clin">/Clin</span> segnala queste frasi, ma l’elenco può essere incompleto.</li>
+          <li>Ciò che si scrive a mano nella chat dell’IA non passa da <span class="clin">/Clin</span>.</li>
           <li>Un nome nel nome di un file originale resta visibile nell’elenco della cartella; le copie hanno nomi già ripuliti.</li>
           <li><span class="clin">/Clin</span> riduce il rischio, ma non sostituisce il controllo di chi lo usa né le valutazioni richieste dal GDPR.</li>
         </ul>
       </div>
+      <p class="note"><b>Per il DPO.</b> Tre modelli Word da completare: <a class="link-in" href="modelli/clin-valutazione-impatto.docx" download>valutazione d’impatto</a>, <a class="link-in" href="modelli/clin-informativa-pazienti.docx" download>informativa ai pazienti</a>, <a class="link-in" href="modelli/clin-comunicazione-garante.docx" download>comunicazione al Garante</a>. <a class="link-in" href="guida.html#modelli">Quando servono</a>.</p>
       <p class="deep"><a class="btn-deep" href="guida.html#sicurezza" target="_blank" rel="noopener">Approfondisci<span aria-hidden="true"> ↗</span><span class="sr"> (guida tecnica, nuova scheda)</span></a></p>
     </div>
   </section>
@@ -750,6 +755,7 @@
         </div>
         <div class="faq">
           <details><summary>Che cosa riceve l’agente?</summary><p>Testo con segnaposto stabili ([PAZIENTE_1], [ID_1], [DATA_1]…) oppure fogli di calcolo con pseudonimi (PAZ-0001). A ogni persona corrisponde sempre lo stesso segnaposto, quindi l’analisi resta coerente.</p></details>
+          <details><summary>L’IA può ricevere qualcosa senza il mio ok?</summary><p>No, per tutto ciò che passa da <span class="clin">/Clin</span>: browser, estensione, app, agenti e servizi dell’ospedale aspettano l’approvazione di una persona. Fa eccezione ciò che si scrive a mano nella chat o che si incolla dopo aver messo in pausa la protezione.</p></details>
           <details><summary>Come si ripristinano i dati originali nella risposta?</summary><p>Con <code>clin.py ripristina</code> la risposta copiata viene ricondotta ai dati originali, in locale. Un segnaposto inesistente resta visibile invece di essere attribuito a un’altra persona.</p></details>
           <details><summary>È possibile collegare più fogli dello stesso studio?</summary><p>Sì. Gli pseudonimi sono assegnati per tipo di dato e restano invariati in tutti i file e in tutte le sessioni: lo stesso codice fiscale corrisponde sempre allo stesso ID, lo stesso paziente allo stesso PAZ.</p></details>
           <details><summary>È necessaria una connessione di rete?</summary><p>Soltanto per l’installazione. Pseudonimizzazione, OCR e modello linguistico funzionano in locale, anche senza rete. Serve la rete se si chiede di scrivere a un’IA che non è sul computer.</p></details>

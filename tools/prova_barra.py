@@ -136,6 +136,7 @@ async def main():
         await foto("7_ia_locale"); await pg.click("#ia-salva")
         await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=30000)
         approvato = await pg.evaluate("document.querySelector('#testo').textContent")
+        assert "può andare" in await pg.inner_text("#scrivi"); await pg.wait_for_timeout(700); await foto("4b_ok")
         await pg.click("#scrivi"); await pg.wait_for_timeout(300); await foto("8_scrive")
         await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=600000); await foto("9_lettera")
         lettera = await pg.inner_text("#lettera"); allarmi = await pg.inner_text("#allarmi")

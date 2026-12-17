@@ -24,7 +24,7 @@ BRANCH = "plugin"
 FILES = [
     ".claude-plugin/plugin.json", ".claude-plugin/icon.png", "bin/clin", "skills/clin/SKILL.md", "scripts/fetch_ocr_model.py",
     "integrations/claude-code/clin/SKILL.md", "LICENSE",
-    "anonymize_engine.py", "clin.py", "clin_formati.py", "clin_guard.py", "clin_lingue.py", "clin_llm.py", "clin_mcp.py", "clin_ospedale.py", "clin_adatta.py",
+    "anonymize_engine.py", "assets/approva.html", "clin.py", "clin_approva.py", "clin_formati.py", "clin_guard.py", "clin_indizi.py", "clin_lingue.py", "clin_llm.py", "clin_mcp.py", "clin_ospedale.py", "clin_adatta.py",
     "clin_ner.py", "clin_ocr.py", "clin_results.py", "clin_settings.py", "clin_text.py", "tabular_engine.py",
     "clin_api.py", "clin_sanitario.py", "assets/generali.jsonl.gz",
 ]

@@ -158,11 +158,12 @@ def run(mode: str, base: Path, n: int, seed: int = 7) -> dict:
     truth = base / mode / "verita"
     analyse(study / "registro_TAVI.xlsx", study / "follow_up.csv", truth)
 
-    env = dict(os.environ, CLIN_DATI=str(data), CLIN_CARTELLE=str(study))
+    env = dict(os.environ, CLIN_DATI=str(data), CLIN_CARTELLE=str(study), CLIN_FINESTRA="0")
     clin = [sys.executable, str(ROOT / "clin.py")]
     (data / "impostazioni.json").write_text(json.dumps({"date_calendario": mode == "calendario", "modello_locale": False,
                                                        "motore": "ollama"}))
     out = subprocess.run(clin + ["avvia", str(study)], env=env, capture_output=True, text=True, check=True).stdout
+    subprocess.run([sys.executable, str(ROOT / "tests" / "persona.py")], env=env, check=True)   # la persona dice ok
     copies = study / "Clin_anonimizzati"
     from clin_mcp import copy_of   # le copie hanno nomi neutri (FILE-0001): si trovano dall'indice
     reg = copy_of(study, next(study.glob("registro*.xlsx")))

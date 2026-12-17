@@ -234,7 +234,7 @@ class TestScrittura(Base):
         _, self.m = self.account("m@clin.test")
 
     def scrivi(self, testo, **altro):
-        return self.chiama("/v1/chat/completions", {"messages": [{"role": "system", "content": "regole"}, {"role": "user", "content": testo}], **altro}, self.m, web=False)
+        return self.chiama("/v1/chat/completions", {"messages": [{"role": "system", "content": "regole"}, {"role": "user", "content": testo}], "approvato": True, **altro}, self.m, web=False)
 
     def test_bozza_solo_in_ue(self):
         stato, r = self.scrivi("Dimettere [PAZIENTE_1], PA 130/80.", tools=[{"googleSearch": {}}], model="altro")
@@ -248,6 +248,11 @@ class TestScrittura(Base):
     def test_rifiuta_dati_in_chiaro(self):
         for dato in ("CF RSSMRA58C12L219X", "tel 333 1234567", "IBAN IT60X0542811101000000123456"):
             self.assertEqual(self.scrivi(f"Paziente: {dato}")[0], 422, dato)
+        self.assertEqual(self.viste, [])
+
+    def test_senza_ok_di_una_persona_non_parte_nulla(self):
+        for valore in (False, None, "true", 1):
+            self.assertEqual(self.scrivi("Febbre.", approvato=valore)[0], 428, valore)
         self.assertEqual(self.viste, [])
 
     def test_limite_e_abbonamento(self):

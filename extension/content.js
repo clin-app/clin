@@ -19,7 +19,6 @@
   ];
   const MARKDOWN = ".standard-markdown, .markdown, [data-testid='chatgpt-writing-block']";
   const PH = /\[[A-Z_]+_\d+\]|\b[A-Z]{2,4}-\d{4}\b/;
-  const QUIET_MAX = 400;  // caratteri: sotto questa soglia un testo senza dati personali entra senza revisione
   let active = true, busy = false, passing = false;
 
   // Dopo un aggiornamento o un ricaricamento dell'estensione questo script resta nella pagina ma non puo' piu'
@@ -242,6 +241,9 @@
       .it .sw:checked::after { transform: translateX(14px); }
       .it.off { background: var(--warn-bg); box-shadow: inset 0 0 0 1px var(--warn-line); }
       .it.off .it-p { background: transparent; color: var(--warn); }
+      .ind { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; padding: 7px 8px; border-radius: 9px; background: var(--warn-bg); box-shadow: inset 0 0 0 1px var(--warn-line); font-size: 13.5px; font-weight: 550; overflow-wrap: anywhere; }
+      .ind small { display: block; font-size: 11.5px; font-weight: 500; color: var(--warn); }
+      .ind .b { flex: none; height: 28px; padding: 0 10px; font-size: 12.5px; }
       .none { margin: 8px 6px; font-size: 13px; color: var(--ink3); }
       .add { flex: none; display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); }
       .add input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 13.5px; }
@@ -435,7 +437,7 @@
             <button class="b cancel" type="button">Chiudi senza inserire</button>
             <button class="b retry" type="button" hidden>Riprova</button>
             <button class="b dl" type="button" hidden>${I.down}Scarica</button>
-            <button class="b pri go" type="button" disabled>Inserisci nella chat <kbd>⌘↵</kbd></button>
+            <button class="b pri go" type="button" disabled>Ok, può andare all’IA <kbd>⌘↵</kbd></button>
           </footer>
         </section>
         <button class="selb" type="button" hidden>Copri la selezione</button>
@@ -952,15 +954,15 @@
     dlg.focus();
   }
 
-  async function startReview(op, items, label, finish, quiet = false) {
+  async function startReview(op, items, label, finish) {
     ensureMounted();
     if (rv) {
       toast("Concludere prima la revisione aperta di Clin.", true);
       return;
     }
-    rv = { op, items, label, finish, quiet, job: crypto.randomUUID(), delivered: false,
+    rv = { op, items, label, finish, job: crypto.randomUUID(), delivered: false,
            ms: 0, nuovi: 0, keep: new Set(), kept: new Map(), result: null, fileIdx: 0, pageIdx: 0, zoom: 100, past: [], future: [] };
-    if (!quiet) openDialog();
+    openDialog();      // sempre: niente entra nella chat senza l'ok di chi guarda
     await rerun();
   }
 
@@ -994,12 +996,6 @@
       if (!r?.ok) throw new Error(r?.error || "motore non disponibile");
       if (!mine.result) mine.ms = Date.now() - inizio;
       mine.result = r;
-      if (mine.quiet && ov.hidden && !(r.found || []).length) {  // nulla da coprire: entra senza domande
-        say("Nessun dato personale");
-        await commit();
-        return;
-      }
-      if (ov.hidden) openDialog();
       $(".load").hidden = true;
       $(".dlg-b").hidden = false;
       dlg.classList.remove("updating");
@@ -1009,7 +1005,6 @@
     } catch (err) {
       if (rv !== mine) return;
       conta("errore");
-      if (ov.hidden) openDialog();
       dlg.classList.remove("updating");
       const msg = String(err?.message || err);
       const reload = /Extension context invalidated|message port closed/i.test(msg);
@@ -1135,6 +1130,22 @@
     rows.sort((a, b) => rank(a[0]) - rank(b[0]));
     const list = $(".list");
     list.replaceChildren();
+    // frasi che possono far riconoscere la persona anche senza il nome: un avviso, decide chi guarda
+    if (r.indizi?.length) {
+      list.append(el("p", "gk", "Da guardare a mano"));
+      for (const i of r.indizi) {
+        const row = el("div", "ind"), v = el("div"), frase = el("span", "", i.testo);
+        frase.translate = false;
+        v.append(frase, el("small", "", i.tipo));
+        row.append(v);
+        if (!/\[[A-Z_]+_\d+\]/.test(i.testo)) {
+          const b = el("button", "b", "Copri"); b.type = "button";
+          b.addEventListener("click", () => addWord(i.testo));
+          row.append(b);
+        }
+        list.append(row);
+      }
+    }
     let current = null;
     for (const [ph, originals, on] of rows) {
       const k = kindOf_(ph);
@@ -1331,7 +1342,7 @@
         const entry = { title: "Testo incollato", pages: [], text: r.text, file: null, count, time: nowTime() };
         remember(entry);
         toast(`Testo inserito: ${count} ${count === 1 ? "dato coperto" : "dati coperti"}.`, false, 6000, { label: "Rivedi", fn: () => openLightbox(entry) });
-      }, text.length <= QUIET_MAX);
+      });
     } catch (err) {
       console.warn("[Clin handle]", err);
       toast(`Errore di Clin (${err?.message || err}). Nulla è stato inviato.`, true, 8000);

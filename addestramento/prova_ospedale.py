@@ -71,7 +71,7 @@ def main():
     def riga(nome):
         m = O.misura(prova)
         righe[nome] = m
-        print(f"{nome:34} coperti {m['coperti']}/{m['dati']} ({100 * m['coperti'] / m['dati']:.1f}%)  di troppo {m['inutili']}", flush=True)
+        print(f"{nome:34} coperti {m['coperti']}/{m['dati']} ({100 * m['coperti'] / m['dati']:.1f}%)  pulite {m['pulite']}/{m['cartelle']}  di troppo {m['inutili']}", flush=True)
 
     print(esempi[0]["testo"])
     riga("Clin appena installato")

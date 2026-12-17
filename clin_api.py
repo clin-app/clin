@@ -13,7 +13,8 @@ restituisce al modello va considerato inviato al fornitore.
   controlla(testo da salvare in memoria)       -> ammesso solo se non contiene dati di pazienti
 
 Ogni uscita verso l'agente viene riletta: se contiene ancora un valore originale noto (un nome, un codice
-fiscale gia' visti) viene bloccata. Ogni operazione finisce nel registro (registro.jsonl, senza dati personali).
+fiscale gia' visti) viene bloccata. Dal servizio HTTP, poi, nulla torna a chi ha la chiave dell'agente prima dell'ok
+di una persona (clin_approva.py): finche' manca, la risposta e' 202 «in_attesa». Ogni operazione finisce nel registro (registro.jsonl, senza dati personali).
 """
 from __future__ import annotations
 
@@ -225,10 +226,45 @@ def controlla(contenuto: str) -> Dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- servizio HTTP
+def _consegna(richiesta: Dict[str, Any], crea, est: str, nome: str) -> Dict[str, Any]:
+    """Il risultato di una richiesta, se una persona l'ha approvato. La stessa richiesta, ripetuta dopo l'ok, riceve il
+    contenuto: la chiave e' l'impronta della richiesta. Le consegne si cancellano dopo una settimana."""
+    import time
+    import clin_approva
+    casa = Path(clin.MAP_DIR) / "consegne"
+    chiave = hashlib.sha256(json.dumps(richiesta, sort_keys=True).encode()).hexdigest()[:32]
+    for f in casa.glob("*") if casa.is_dir() else ():
+        if time.time() - f.stat().st_mtime > 7 * 86400:
+            f.unlink(missing_ok=True)
+    pronto, info = casa / (chiave + est), casa / (chiave + ".info.json")
+    if not pronto.is_file():
+        dep = clin_approva.deposito(casa)
+        rel = pronto.name
+        if not (dep / rel).is_file():
+            dati, extra = crea()
+            (dep / rel).write_bytes(dati)
+            casa.mkdir(mode=0o700, parents=True, exist_ok=True)
+            info.write_text(json.dumps(extra, ensure_ascii=False), encoding="utf-8")
+            clin_approva.segna(dep, {rel: nome or "Richiesta di un programma"})
+        stato = next(v["stato"] for v in clin_approva.voci(dep) if v["id"] == f"{dep.name}/{rel}")
+        return {"stato": "in_attesa" if stato == "attesa" else "trattenuto"}
+    return {"stato": "approvato", "dati": pronto.read_bytes(), **json.loads(info.read_text(encoding="utf-8"))}
+
+
+def _vista(ident: str) -> Dict[str, Any]:
+    """Una copia in attesa, per il programma con cui la struttura fa controllare (chiave del ripristino, mai l'agente)."""
+    import clin_approva
+    v = clin_approva.voce(ident)
+    return {"id": ident, "nome": v["nome"], "stato": v["stato"], "impronta": clin_approva.impronta(v["file"]),
+            "file_base64": base64.b64encode(v["file"].read_bytes()).decode(), "testo": clin_approva.testo(v), "indizi": clin_approva.indizi(v)}
+
+
 def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
     """Servizio locale. Due chiavi d'accesso con permessi diversi:
       CLIN_TOKEN_AGENTE      pseudonimizza, filtra_immagine, verifica, controlla, stato
-      CLIN_TOKEN_RIPRISTINO  anche ripristina (solo il servizio che manda le segnalazioni al team)
+      CLIN_TOKEN_RIPRISTINO  anche ripristina, attesa e approva (solo il programma usato dalle persone del team)
+    Le risposte di pseudonimizza e filtra_immagine arrivano all'agente solo dopo l'ok di una persona: 202 «in_attesa»,
+    403 «trattenuto». Si approva con `clin approva --terminale` sul server, oppure con /attesa e /approva.
     L'agente riceve solo la prima: non puo' risalire ai dati reali. Le tabelle stanno nella cartella dati di
     questo processo (CLIN_DATI), che l'agente non deve poter leggere (altro utente o altro container)."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -266,7 +302,22 @@ def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
             if self.path == "/stato":
                 return self._send(200, {"stato": "attivo", "date_spostate": bool(clin_settings.date_shift()),
                                         "tabelle_cifrate": bool(os.environ.get("CLIN_CHIAVE"))})
+            if self.path.startswith("/attesa") and self._role() == "ripristino":
+                import clin_approva
+                ident = self.path.removeprefix("/attesa").lstrip("/")
+                try:
+                    return self._send(200, _vista(ident) if ident else {"voci": [{k: v[k] for k in ("id", "nome", "stato")} for v in clin_approva.voci()]})
+                except KeyError:
+                    return self._send(404, {"errore": "questa copia non e' piu' in attesa"})
             self._send(404, {"errore": "percorso sconosciuto"})
+
+        def _rispondi(self, r: Dict[str, Any], corpo) -> None:
+            """200 con il contenuto approvato, 202 se una persona deve ancora guardarlo, 403 se ha detto no."""
+            if r["stato"] == "approvato":
+                return self._send(200, corpo(r))
+            self._send(202 if r["stato"] == "in_attesa" else 403, {
+                "stato": r["stato"], "messaggio": "In attesa dell'ok di una persona: ripetere la stessa richiesta dopo l'approvazione."
+                if r["stato"] == "in_attesa" else "Una persona ha deciso di non mandare questo contenuto all'IA."})
 
         def do_POST(self) -> None:
             role = self._role()
@@ -282,14 +333,32 @@ def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
                 body = json.loads(self.rfile.read(n) or b"{}")
                 path = self.path.rstrip("/")
                 if path == "/pseudonimizza":
+                    nome = str(body.get("nome", ""))
                     if "file_base64" in body:
-                        r = pseudonimizza_file(base64.b64decode(body["file_base64"]), body.get("nome", "file"))
-                        r["dati"] = base64.b64encode(r["dati"]).decode()
-                        return self._send(200, r)
-                    return self._send(200, pseudonimizza(body["contenuto"], body.get("nome", ""), body.get("schema")))
+                        def crea():
+                            r = pseudonimizza_file(base64.b64decode(body["file_base64"]), nome or "file")
+                            return r["dati"], {"nome": r["nome"], "avvisi": r["avvisi"]}
+                        ext = Path(nome).suffix.lower()
+                        ext = ".pdf" if ext in ae.clin_ocr.IMAGE_SUFFIXES else ".txt" if ext in ae.TEXT_ONLY_SUFFIXES else ext
+                        return self._rispondi(_consegna(body, crea, ext, nome), lambda r: {
+                            "nome": r["nome"], "dati": base64.b64encode(r["dati"]).decode(), "avvisi": r["avvisi"]})
+
+                    def crea():
+                        r = pseudonimizza(body["contenuto"], nome, body.get("schema"))
+                        return r["contenuto"].encode("utf-8"), {"tipo": r["tipo"]}
+                    return self._rispondi(_consegna(body, crea, ".txt", nome), lambda r: {"tipo": r["tipo"], "contenuto": r["dati"].decode("utf-8")})
                 if path == "/filtra_immagine":
-                    png = filtra_immagine(base64.b64decode(body["file_base64"]), body.get("nome", "schermata.png"))
-                    return self._send(200, {"png_base64": base64.b64encode(png).decode()})
+                    nome = str(body.get("nome", "schermata.png"))
+                    return self._rispondi(
+                        _consegna(body, lambda: (filtra_immagine(base64.b64decode(body["file_base64"]), nome), {}), ".png", nome),
+                        lambda r: {"png_base64": base64.b64encode(r["dati"]).decode()})
+                if path == "/approva":
+                    if role != "ripristino":
+                        _audit("approva_negato", body.get("id", ""))
+                        return self._send(403, {"errore": "l'ok lo da' una persona, non l'agente"})
+                    import clin_approva
+                    clin_approva.decidi(str(body["id"]), str(body["impronta"]), body["ok"] is True)
+                    return self._send(200, {"stato": "approvato" if body["ok"] is True else "trattenuto"})
                 if path == "/verifica":   # una copia gia' pseudonimizzata, prima di darla al modello
                     n = residui(body["contenuto"])
                     _audit("verifica", body["contenuto"], residui=n)

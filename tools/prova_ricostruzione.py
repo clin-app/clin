@@ -493,8 +493,9 @@ def esegui(n: int, base: Path) -> list:
         an(orig, atteso)                               # risultato sui dati veri
     except Exception as exc:
         return [f"analisi sugli originali fallita: {type(exc).__name__}: {exc}"]
-    env = dict(os.environ, CLIN_DATI=str(sc / "dati_clin"), CLIN_CARTELLE=str(base), CLIN_LLM=os.environ.get("CLIN_LLM", "0"))
+    env = dict(os.environ, CLIN_DATI=str(sc / "dati_clin"), CLIN_CARTELLE=str(base), CLIN_LLM=os.environ.get("CLIN_LLM", "0"), CLIN_FINESTRA="0")
     r = subprocess.run([sys.executable, str(ROOT / "clin.py"), "copie", str(orig)], env=env, capture_output=True, text=True)
+    subprocess.run([sys.executable, str(ROOT / "tests" / "persona.py")], env=env, check=True)   # la persona dice ok
     copie = orig / "Clin_anonimizzati"
     problemi = [] if r.returncode == 0 else [f"copie: {r.stderr.strip()[-300:]}"]
     analisi = orig / "analisi"
