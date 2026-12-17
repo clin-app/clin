@@ -143,6 +143,9 @@ def cmd_accedi(a) -> int:
         return 0
     if not sys.stdin.isatty():
         raise ValueError("L'accesso lo fa una persona, in un terminale o nell'app Clin.")
+    if input("Hai già un account Clin? [s/n] ").strip().lower().startswith("n"):
+        a.registrami = input("Email: ").strip()
+        return cmd_accedi(a)
     email, password = input("Email: "), getpass.getpass("Password: ")
     if not clin_accesso.entra(email, password):
         clin_accesso.entra(email, password, input("Codice di verifica: "))
