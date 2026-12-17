@@ -978,8 +978,7 @@ def anonymize_table(
 
         if result.redactions == 0:
             result.warnings.append(
-                "Nessuna cella modificata: verifica il livello di sensibilita' "
-                "o imposta una regola sulle colonne."
+                "Nessuna cella modificata: per cambiarlo, imposta una regola sulle colonne."
             )
     except Exception as exc:
         result.error = f"{type(exc).__name__}: {exc}"

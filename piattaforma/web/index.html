@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Clin · Gestione</title>
+<link rel="icon" href="/icona.svg">
+<link rel="stylesheet" href="/stile.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<section id="porta" hidden>
+  <div class="lato" aria-hidden="true">
+    <p class="marca"><img src="/icona.svg" alt="" width="40" height="40"><b>Clin · Gestione</b></p>
+    <div class="figura">
+      <div class="dietro"></div>
+      <div class="foglio">
+        <div class="capo"><i class="tondo" data-icona="scudo"></i><span><i></i><i></i></span></div>
+        <div class="voce scelta"><i data-icona="asterisco"></i><span><i></i><i></i></span><i class="segno" data-icona="fatto"></i></div>
+        <div class="voce"><i data-icona="documento"></i><span><i></i><i></i></span><i class="segno"></i></div>
+        <div class="voce"><i data-icona="grafico"></i><span><i></i><i></i></span><i class="segno"></i></div>
+      </div>
+      <div class="esito"><i class="tondo" data-icona="spunta"></i><span><i></i><i></i></span></div>
+    </div>
+  </div>
+  <form id="entra">
+    <div class="sopra"><div class="passi"></div><a class="b" href="https://clin-app.github.io/clin/guida.html#piattaforma" target="_blank" rel="noopener"><i data-icona="aiuto"></i>Aiuto</a></div>
+    <div class="mezzo">
+      <div data-passo="Accesso">
+        <h1>Entrare in Clin</h1>
+        <p class="nota">Con l’account ricevuto dall’amministratore.</p>
+        <label>Email<input name="email" type="email" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      </div>
+      <div data-passo="Verifica" id="riga-codice" hidden>
+        <h1>Codice di verifica</h1>
+        <p class="nota">Le 6 cifre mostrate ora dall’app di verifica.</p>
+        <label>Codice<input name="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
+      </div>
+      <p class="male" role="alert" hidden></p>
+    </div>
+    <div class="sotto"><button class="b indietro" type="button" hidden><i data-icona="sinistra"></i>Indietro</button><button class="b pri">Entra<i data-icona="destra"></i></button></div>
+  </form>
+  <form id="invito" hidden>
+    <div class="sopra"><div class="passi"></div><a class="b" href="https://clin-app.github.io/clin/guida.html#piattaforma" target="_blank" rel="noopener"><i data-icona="aiuto"></i>Aiuto</a></div>
+    <div class="mezzo">
+      <div data-passo="Password">
+        <h1>Scegliere la password</h1>
+        <p class="nota" id="invito-chi"></p>
+        <label>Password, almeno 12 caratteri<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+      </div>
+      <div data-passo="Verifica" id="invito-totp" hidden>
+        <h1>Secondo passaggio</h1>
+        <p class="nota">Inserire questa chiave in un’app di verifica (Google Authenticator, Microsoft Authenticator, 1Password) e scrivere qui il codice che mostra.</p>
+        <code id="totp-chiave"></code>
+        <a id="totp-apri" class="nota">Apri nell’app di verifica su questo dispositivo</a>
+        <label>Codice a 6 cifre<input name="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
+      </div>
+      <p class="male" role="alert" hidden></p>
+    </div>
+    <div class="sotto"><button class="b indietro" type="button" hidden><i data-icona="sinistra"></i>Indietro</button><button class="b pri">Continua<i data-icona="destra"></i></button></div>
+  </form>
+  <div id="fatto" hidden>
+    <div class="riuscito">
+      <span class="anello"><i data-icona="spunta"></i></span>
+      <span class="stato attivo"><i data-icona="spunta"></i>Password salvata</span>
+      <h1>Account pronto</h1>
+      <p class="nota">Ora si entra dalla barra laterale di Clin nel browser.</p>
+      <div class="riquadro"><img src="/icona.svg" alt="" width="40" height="40"><div><b>Estensione di Clin</b><span class="nota">Impostazioni, poi «Account Clin»</span></div></div>
+    </div>
+  </div>
+</section>
+<div id="app" hidden>
+  <aside>
+    <div class="marca"><img src="/icona.svg" alt="" width="40" height="40"><div><b>Clin</b><span id="dove"></span></div></div>
+    <form id="cerca" role="search" hidden><i data-icona="cerca"></i><input type="search" aria-label="Cerca account e reparti" placeholder="Cerca account, reparti…"></form>
+    <nav id="voci" aria-label="Sezioni"></nav>
+    <div id="settimana" hidden></div>
+    <div class="io"><span class="faccia" id="io-sigla" aria-hidden="true"></span><div><b id="io-nome"></b><span id="io-ruolo"></span></div><button class="ib" id="esci" type="button" title="Esci" aria-label="Esci"><i data-icona="esci"></i></button></div>
+  </aside>
+  <main>
+    <header><div><h1 id="titolo"></h1><p class="nota" id="sottotitolo"></p></div><form id="filtri" aria-label="Filtri"></form></header>
+    <div id="vista"></div>
+  </main>
+</div>
+<dialog id="finestra"></dialog>
+<div id="punta" role="status" hidden></div>
+</body>
+</html>

@@ -27,7 +27,7 @@ h1, h2, h3, .lede, .brand, .stat b, .wordmark { letter-spacing: -.025em; }
   display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 8px; border-radius: 999px; background: rgba(255,255,255,.94);
   box-shadow: 0 6px 24px rgba(16,20,17,.08); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .brand { display: inline-flex; align-items: center; gap: 9px; margin-right: auto; font: 600 17px/1 var(--sans); text-decoration: none; white-space: nowrap; }
-.brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--lime); }
+.brand-mark { display: grid; place-items: center; width: 34px; height: 34px; }
 .brand-mark svg { width: 22px; height: 22px; }
 .nav-links { display: flex; gap: 2px; }
 .nav-links a { padding: 8px 12px; border-radius: 999px; font-size: 14px; line-height: 18px; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
@@ -222,7 +222,7 @@ h1 { font: 500 clamp(40px, 5.2vw, 76px)/1.03 var(--sans); text-wrap: balance; }
 @media (max-width: 600px) {
   .wrap, .hero-grid, .hero-wide { width: calc(100% - 32px); }
   .topnav { top: 10px; width: calc(100% - 20px); }
-  .brand { font-size: 0; gap: 0; }
+  .brand { font-size: 0; gap: 8px; }
   .nav-btn { height: 36px; padding: 0 14px; }
   .stats-band, .foot { margin-inline: 6px; border-radius: 22px; }
   .hero-grid { padding: 120px 0 28px; gap: 28px; }

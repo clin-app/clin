@@ -52,9 +52,11 @@
     file: ico("M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5"),
     text: ico("M5 6h14M5 12h14M5 18h9"),
     arrow: ico("M4 12h15m0 0l-5-5m5 5l-5 5"),
+    undo: ico("M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"),
+    redo: ico("M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3"),
   };
   // l'icona di Clin, la stessa del sito e dell'applicazione
-  const MARK = `<svg class="mk" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#d4f06b"/><g transform="rotate(-8 16 16)"><path d="M10.2 7.5h8.6l4.2 4.2v12.1a1.4 1.4 0 0 1-1.4 1.4H10.2a1.4 1.4 0 0 1-1.4-1.4V8.9a1.4 1.4 0 0 1 1.4-1.4z" fill="#101411"/><path d="M18.6 7.5v4.4h4.4" fill="#3c7a4b"/><rect x="11.3" y="13.6" width="9.4" height="1.5" rx=".75" fill="#d4f06b"/><rect x="11.3" y="17" width="9.4" height="3" rx="1" fill="#d4f06b"/><rect x="11.3" y="21.8" width="5.6" height="1.5" rx=".75" fill="#d4f06b"/></g></svg>`;
+  const MARK = `<svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#101411"/><g transform="translate(4.8 4.8) scale(.85)"><path d="M26.6 22.647L26.6 11A5.4 5.4 0 0 1 37.4 11L37.4 22.647A10.8 10.8 0 0 0 42.8 32L52.887 37.823A5.4 5.4 0 0 1 47.487 47.177L37.4 41.353L37.4 53A5.4 5.4 0 0 1 26.6 53L26.6 41.353L16.513 47.177A5.4 5.4 0 0 1 11.113 37.823L21.2 32L11.113 26.177A5.4 5.4 0 0 1 16.513 16.823L26.6 22.647Z" fill="#fff"/><circle cx="48.2" cy="22.647" r="6.6" fill="#d4f06b"/></g></svg>`;
   const LOGO = `<span class="brand">${MARK}</span>`;
   // pila isometrica di fogli (lo stesso disegno dei diagrammi del sito)
   const stack = (n = 5) => {
@@ -69,13 +71,13 @@
   root.innerHTML = `
     <style>
       :host { all: initial; }
-      .app { --bg: #fff; --bg2: #f7f7f5; --bg3: #efefec; --line: #e8e8e4; --ink: #0f1210; --ink2: #50544f; --ink3: #868a85;
+      .app { --fondo: #f5f5f4; --bg: #fff; --bg2: #f7f7f6; --bg3: #efefed; --line: #ebebe9; --ink: #0f1210; --ink2: #50544f; --ink3: #6c706b; --acc2: #c6e555; --acc-bg: #f8fce9; --acc-l: #a8ca36; --verde: #6f8f12;
              --acc: #d4f06b; --on-acc: #0f1210; --green: #2e6b3c; --green-bg: #f1f9d2; --warn: #9a5407; --warn-bg: #fff7ea; --warn-line: #f1d9ad;
              --err: #c0302e; --blue: #0f1210; --blue-bg: #f6fbe0; --mark-bg: #d4f06b; --mark-ink: #0f1210;
              --shadow: 0 20px 56px rgba(15,18,16,.16), 0 0 0 1px rgba(15,18,16,.07);
              font: 14px/1.45 "Clin Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink);
              letter-spacing: -.01em; -webkit-font-smoothing: antialiased; }
-      .app.dark { --bg: #141614; --bg2: #1c1f1c; --bg3: #262a26; --line: #2e322e; --ink: #f4f5f1; --ink2: #b4b8b2; --ink3: #7e837d;
+      .app.dark { --fondo: #121412; --bg: #1a1d1a; --bg2: #222622; --bg3: #2a2f2a; --line: #2c312c; --ink: #f4f5f1; --ink2: #b9bdb7; --ink3: #999e97; --acc-bg: #23290f; --verde: #a8ca36;
                   --green: #b9d957; --green-bg: #262d14; --warn: #f0b765; --warn-bg: #2b2412; --warn-line: #5a4517;
                   --err: #ff8a85; --blue: #f4f5f1; --blue-bg: #262d14; --mark-bg: #d4f06b; --mark-ink: #0f1210;
                   --shadow: 0 20px 56px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08); }
@@ -276,67 +278,65 @@
       .mk { display: block; width: 32px; height: 32px; }
       .brand { flex: none; display: block; width: 34px; height: 34px; }
       .brand .mk { width: 34px; height: 34px; }
-      .b { height: 36px; padding: 0 16px; border-radius: 999px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); font-weight: 550; }
-      .b:hover { background: var(--bg2); }
-      .b.pri { background: var(--ink); color: var(--bg); box-shadow: none; }
+      .b { height: 38px; padding: 0 14px; border-radius: 9px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
+      .b:hover { background: var(--bg2); } .b .i { width: 17px; height: 17px; }
+      .b.pri, .b.pri:hover { background: var(--acc); color: var(--on-acc); box-shadow: none; opacity: 1; } .b.pri:hover { background: var(--acc2); } .b.pri:disabled { opacity: .45; }
       .b kbd { border-radius: 6px; font-weight: 500; background: rgba(127,127,127,.32); }
-      .ib { border-radius: 50%; }
-      /* il pulsante di Clin: pillola lime, con un alone che respira piano */
-      .fab { height: 44px; padding: 0; border-radius: 22px; background: #d4f06b; color: #0f1210; font-weight: 600; letter-spacing: -.01em;
-             box-shadow: 0 10px 26px rgba(120,150,20,.34), 0 2px 6px rgba(15,18,16,.16), inset 0 0 0 1px rgba(15,18,16,.08), inset 0 1px 0 rgba(255,255,255,.5);
+      .ib { border-radius: 9px; }
+      /* il pulsante di Clin: il segno nero, con un alone lime che respira piano */
+      .fab { height: 44px; padding: 0; border-radius: 14px; background: #101411; color: #fff; font-weight: 500; letter-spacing: -.01em;
+             box-shadow: 0 10px 26px rgba(15,18,16,.26), 0 2px 6px rgba(15,18,16,.18), inset 0 0 0 1px rgba(255,255,255,.1);
              transition: padding .22s cubic-bezier(.2,.8,.2,1), transform .18s, box-shadow .18s, background .2s; animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
       .fab::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: halo 3.4s ease-out infinite; }
-      @keyframes halo { 0% { box-shadow: 0 0 0 0 rgba(212,240,107,.6); } 60%, 100% { box-shadow: 0 0 0 14px rgba(212,240,107,0); } }
-      .fab:hover { transform: translateY(-2px); background: #dcf57c;
-                   box-shadow: 0 16px 34px rgba(120,150,20,.4), 0 3px 8px rgba(15,18,16,.18), inset 0 0 0 1px rgba(15,18,16,.1), inset 0 1px 0 rgba(255,255,255,.55); }
+      @keyframes halo { 0% { box-shadow: 0 0 0 0 rgba(212,240,107,.7); } 60%, 100% { box-shadow: 0 0 0 12px rgba(212,240,107,0); } }
+      .fab:hover { transform: translateY(-2px); background: #1b211c; box-shadow: 0 16px 34px rgba(15,18,16,.32), 0 3px 8px rgba(15,18,16,.2), inset 0 0 0 1px rgba(255,255,255,.14); }
       .fab:active { transform: translateY(0) scale(.97); }
       .fab-m { width: 44px; height: 44px; }
-      .fab .mk { width: 34px; height: 34px; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
-      .fab:hover .mk { transform: rotate(8deg) scale(1.06); }
+      .fab .mk rect { fill: none; }
+      .fab .mk { width: 38px; height: 38px; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+      .fab:hover .mk { transform: rotate(60deg); }
       .fab-d { display: none; right: 6px; top: 6px; bottom: auto; width: 9px; height: 9px; background: #e08a1e; box-shadow: 0 0 0 2px #ecece7; }
-      .fab-r { inset: 2px; border-width: 2px; border-top-color: #0f1210; }
+      .fab-r { inset: 2px; border-width: 2px; border-top-color: #d4f06b; border-radius: 14px; }
       .fab.busy::before { animation: none; }
       .fab:hover, .fab.busy, .fab.off, .fab.say { padding-right: 16px; }
       .fab:hover .fab-l, .fab.busy .fab-l, .fab.off .fab-l, .fab.say .fab-l { margin-left: 2px; }
       .fab.off { background: #ecece7; color: #50544f; box-shadow: 0 8px 22px rgba(15,18,16,.16), inset 0 0 0 1px rgba(15,18,16,.1); }
       .fab.off::before { animation: none; }
       .fab.off .fab-d { display: block; }
-      .fab.off .mk { filter: grayscale(1); opacity: .6; }
+      .fab.off .mk { filter: invert(1) grayscale(1); opacity: .7; }
       .toast { border-radius: 14px; padding: 11px 12px 11px 16px; }
       .t-act { border-radius: 999px; height: 28px; padding: 0 12px; }
-      .pop { border: 0; border-radius: 20px; width: min(384px, calc(100vw - 32px)); bottom: 72px; }
+      .pop { border: 0; border-radius: 22px; background: var(--fondo); width: min(384px, calc(100vw - 32px)); bottom: 72px; }
       .toast { bottom: 72px; }
       .pop-h { padding: 16px 14px 14px 16px; gap: 12px; }
       .ttl b { font-size: 15px; font-weight: 600; letter-spacing: -.015em; }
       .ttl span { font-size: 12.5px; }
-      .pop-b { padding: 0 16px 16px; gap: 14px; }
-      .dz { padding: 14px; border-radius: 16px; border: 1px dashed var(--line); background: var(--bg); gap: 14px; }
-      .dz:hover { border-color: var(--ink3); background: var(--bg2); }
+      .pop-b { margin: 0 8px 8px; padding: 14px; gap: 14px; border-radius: 16px; background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
+      .dz { padding: 14px; border-radius: 13px; border: 1px dashed var(--line); background: var(--bg); gap: 14px; }
+      .dz:hover { border-color: var(--acc-l); background: var(--acc-bg); }
       .dz .i { width: 38px; height: 38px; padding: 10px; border-radius: 50%; background: var(--bg2); color: var(--ink); }
       .dz:hover .i { background: var(--acc); color: var(--on-acc); }
-      .dz b { font-weight: 550; }
-      .seg { border-radius: 999px; }
-      .seg button { border-radius: 999px; height: 30px; font-weight: 550; }
-      .seg button.on { box-shadow: 0 1px 2px rgba(0,0,0,.1), 0 0 0 1px var(--line); }
-      .out { border-radius: 16px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); padding: 12px 14px; }
+      .dz b { font-weight: 500; }
+      .seg { gap: 20px; margin: 0 -14px; padding: 0 14px; border-radius: 0; background: none; border-bottom: 1px solid var(--line); }
+      .seg button { flex: none; height: auto; padding: 8px 0 9px; border-radius: 0; border-bottom: 2px solid transparent; font-size: 13px; font-weight: 500; color: var(--ink2); }
+      .seg button.on { background: none; box-shadow: none; border-color: var(--ink); color: var(--ink); }
+      .out { border-radius: 12px; background: var(--bg2); padding: 12px 14px; }
       .sc { border-radius: 14px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); padding: 8px 10px; }
       .sc:hover { background: var(--bg2); }
       .sw { background: var(--bg3); }
-      .sw:checked { background: var(--ink); }
-      .app.dark .sw:checked { background: var(--acc); }
-      .app.dark .sw:checked::after { background: #0f1210; }
+      .sw:checked { background: var(--verde); }
       .ov { background: rgba(15,18,16,.42); }
-      .dlg { border: 0; border-radius: 20px; }
+      .dlg { border: 0; border-radius: 24px; }
       .dlg-h { padding: 16px 14px 16px 20px; gap: 12px; }
-      .local { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink2); font-weight: 500; height: 28px; border-radius: 14px; padding: 0 12px 0 9px; }
+      .local { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink2); font-weight: 500; height: 32px; border-radius: 9px; padding: 0 12px 0 9px; }
       .local .i { color: var(--green); }
       .pipe figure { border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); font-weight: 550; }
       .pipe figure.on { box-shadow: none; }
       .load-t b { font-weight: 600; letter-spacing: -.015em; }
       .bar { height: 3px; }
       .pv-bar { padding: 8px 12px 8px 14px; }
-      .pv-k { font-size: 11px; font-weight: 550; letter-spacing: .07em; }
-      .ft button { border-radius: 999px; font-weight: 550; }
+      .pv-k { font-size: 11.5px; font-weight: 500; letter-spacing: .05em; }
+      .ft button { border-radius: 8px; font-weight: 500; }
       .stage { padding: 20px; }
       .stage img { border-radius: 6px; box-shadow: 0 1px 2px rgba(15,18,16,.06), 0 10px 28px rgba(15,18,16,.1); }
       .txt { padding: 22px 24px; }
@@ -345,18 +345,23 @@
       .cnt b { font-size: 34px; font-weight: 600; letter-spacing: -.04em; }
       .cnt-s { padding: 0 20px 12px; }
       .list { padding: 0 12px 8px; }
-      .gk { padding: 12px 8px 4px; font-size: 11px; font-weight: 550; letter-spacing: .07em; }
-      .it { padding: 8px; border-radius: 12px; gap: 10px; }
+      .gk { padding: 12px 8px 4px; font-size: 11.5px; font-weight: 500; letter-spacing: .05em; }
+      .it { padding: 8px; border-radius: 10px; gap: 10px; }
       .it-v { font-weight: 500; }
       .it-p { background: var(--bg2); color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; padding: 3px 7px; border-radius: 7px; }
+      button.it-p { cursor: text; }
+      button.it-p:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink3); }
+      .it-e { width: 130px; height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); font-size: 12.5px; }
       .it.off { background: transparent; box-shadow: none; }
       .it.off .it-v { color: var(--ink3); }
       .it.off .it-p { background: var(--warn-bg); color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn-line); }
       .add { padding: 12px 14px; gap: 8px; }
-      .add input { height: 36px; border-radius: 999px; padding: 0 14px; }
+      .add input { height: 38px; border-radius: 9px; padding: 0 13px; }
       .dlg-f { padding: 14px 16px 14px 20px; }
+      .lang { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--ink2); }
+      .lang select { height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink); font-size: 12.5px; }
       .go { height: 40px; padding: 0 12px 0 18px; }
-      .selb { border-radius: 999px; padding: 0 14px; font-weight: 550; }
+      .selb { border-radius: 9px; padding: 0 14px; font-weight: 500; }
       .lb-b img { border-radius: 8px; }
     </style>
 
@@ -376,8 +381,8 @@
           <button class="ib pop-x" type="button" aria-label="Chiudi">${I.x}</button>
         </header>
         <div class="pop-b">
-          <button class="dz" type="button">${I.up}<span><b>Scegli o trascina un file</b><small>PDF, foto, Word, PowerPoint, Excel, CSV, testo · letto solo su questo computer</small></span></button>
-          <input type="file" class="pick" multiple accept="image/*,application/pdf,.pdf,.docx,.pptx,.xlsx,.xlsm,.csv,.tsv,.txt,.md" hidden>
+          <button class="dz" type="button">${I.up}<span><b>Scegli o trascina un file</b><small>PDF, foto, Word, PowerPoint, Excel, CSV, email, testo · letto solo su questo computer</small></span></button>
+          <input type="file" class="pick" multiple accept="image/*,application/pdf,.pdf,.docx,.doc,.rtf,.msg,.eml,.tif,.tiff,.pptx,.xlsx,.xlsm,.csv,.tsv,.txt,.md" hidden>
           <nav class="seg">
             <button type="button" class="on" data-tab="ans">Risposta con i dati reali</button>
             <button type="button" data-tab="sent">Inviati <i class="sent-n">0</i></button>
@@ -391,6 +396,7 @@
             </div>
           </div>
           <div class="tab tab-sent" hidden><div class="sent"></div></div>
+          <label class="lang"><span>Lingua</span><select aria-label="Lingua" translate="no"><option value="it">Italiano</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option></select></label>
         </div>
       </section>
 
@@ -424,7 +430,9 @@
           </div>
           <footer class="dlg-f">
             <p class="st" aria-live="polite"></p>
-            <button class="b cancel" type="button">Annulla</button>
+            <button class="ib undo" type="button" title="Annulla l’ultima modifica" aria-label="Annulla l’ultima modifica" disabled>${I.undo}</button>
+            <button class="ib redo" type="button" title="Ripeti" aria-label="Ripeti la modifica annullata" disabled>${I.redo}</button>
+            <button class="b cancel" type="button">Chiudi senza inserire</button>
             <button class="b retry" type="button" hidden>Riprova</button>
             <button class="b dl" type="button" hidden>${I.down}Scarica</button>
             <button class="b pri go" type="button" disabled>Inserisci nella chat <kbd>⌘↵</kbd></button>
@@ -451,6 +459,13 @@
   const ov = $(".ov"), dlg = $(".dlg"), lb = $(".lb");
   const sentDocs = [];  // documenti e testi inviati da questa scheda (solo in memoria)
   if (!/Mac|iPhone|iPad/.test(navigator.platform)) $(".go kbd").textContent = "Ctrl ↵";
+
+  // lingua: quella del browser, o quella scelta nel pannello
+  clinLingua.watch(root);
+  const pickLang = $(".lang select"), useLang = (v) => { clinLingua.set(v); pickLang.value = clinLingua.lang; };
+  useLang(null);
+  chrome.storage.local.get("lingua").then(({ lingua }) => useLang(lingua), () => {});
+  pickLang.addEventListener("change", () => { useLang(pickLang.value); chrome.storage.local.set({ lingua: pickLang.value }).catch(() => {}); });
 
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function svg(markup) { const t = document.createElement("template"); t.innerHTML = markup; return t.content.firstChild; }
@@ -559,7 +574,7 @@
       img.src = pages[pageIdx]; img.alt = `${title}, pagina ${pageIdx + 1}`;
       body.replaceChildren(img);
     } else {
-      const box = el("div", "txt");
+      const box = el("div", "txt"); box.translate = false;
       appendHighlighted(box, text || "Nessuna anteprima disponibile per questo file.");
       body.replaceChildren(box);
     }
@@ -601,7 +616,7 @@
       if (d.pages?.length) { thumb = el("img", "sc-t"); thumb.src = d.pages[0]; thumb.alt = ""; }
       else { thumb = el("span", "sc-t"); thumb.append(svg(d.file ? I.file : I.text)); }
       const info = el("span");
-      info.append(el("span", "sc-n", d.title), el("span", "sc-m", [d.time, d.pages?.length ? `${d.pages.length} pag.` : "", `${d.count} dati coperti`].filter(Boolean).join(" · ")));
+      info.append(Object.assign(el("span", "sc-n", d.title), { translate: false }), el("span", "sc-m", [d.time, d.pages?.length ? `${d.pages.length} pag.` : "", `${d.count} dati coperti`].filter(Boolean).join(" · ")));
       info.style.display = "grid"; info.style.minWidth = "0";
       card.append(thumb, info);
       card.addEventListener("click", () => openLightbox(d));
@@ -614,7 +629,7 @@
     drawSent();
   }
 
-  function showOut(text, empty = false) { out.textContent = text; out.classList.toggle("empty", empty); $(".copy").disabled = empty; }
+  function showOut(text, empty = false) { out.translate = empty; out.textContent = text; out.classList.toggle("empty", empty); $(".copy").disabled = empty; }
   function openPanel() {
     ensureMounted(); theme();
     pop.hidden = false; toastEl.hidden = true;
@@ -635,6 +650,7 @@
   $(".forget").addEventListener("click", async () => {
     await send({ op: "forget" }).catch(() => {});
     sentDocs.length = 0; drawSent();
+    Object.keys(labels).forEach((k) => delete labels[k]);
     lastShown = "";
     showOut("Segnaposto e documenti inviati dimenticati.", true);
     refresh();
@@ -731,6 +747,8 @@
 
   function kindOf(file) {
     const name = (file.name || "").toLowerCase();
+    if (/\.tiff?$/.test(name) || file.type === "image/tiff") return "TIFF";  // fax e scanner, anche di piu' pagine
+    if (/\.(msg|eml|doc|rtf)$/.test(name)) return "testo";                   // se ne legge il testo
     if (file.type.startsWith("image/") || /\.(jpe?g|png|heic|webp)$/.test(name)) return "foto";
     if (file.type === "application/pdf" || name.endsWith(".pdf")) return "PDF";
     if (name.endsWith(".docx") || name.endsWith(".pptx")) return "Word";  // PowerPoint: stesso motore dei Word
@@ -884,6 +902,24 @@
   const kindTitle = (k) => KINDS[k] || (k === "CODICE" ? "Codici" : k.charAt(0) + k.slice(1).toLowerCase().replace(/_/g, " "));
   const addList = [];  // parole aggiunte a mano: valgono per tutta la sessione della scheda
   let rv = null, rerunTimer = 0;
+  const labels = {};   // segnaposto -> nome scelto («caso A» diventa [CASO_A_1]); vale per tutta la sessione della scheda
+
+  // annulla e ripeti: una copia delle scelte prima di ogni modifica
+  const choices = () => ({ keep: [...rv.keep], kept: [...rv.kept], add: [...addList], labels: { ...labels } });
+  function change(edit) {
+    rv.past.push(choices()); rv.future.length = 0;
+    edit();
+    queueRerun();
+  }
+  function travel(from, to) {
+    if (!rv || !from.length || busy) return;
+    to.push(choices());
+    const c = from.pop();
+    rv.keep = new Set(c.keep); rv.kept = new Map(c.kept);
+    addList.splice(0, addList.length, ...c.add);
+    Object.keys(labels).forEach((k) => delete labels[k]); Object.assign(labels, c.labels);
+    queueRerun();
+  }
 
   function setProgress(stepText, pct) {
     if (stepText) $(".load-step").textContent = stepText;
@@ -923,7 +959,7 @@
       return;
     }
     rv = { op, items, label, finish, quiet, job: crypto.randomUUID(), delivered: false,
-           keep: new Set(), kept: new Map(), result: null, fileIdx: 0, pageIdx: 0, zoom: 100 };
+           ms: 0, nuovi: 0, keep: new Set(), kept: new Map(), result: null, fileIdx: 0, pageIdx: 0, zoom: 100, past: [], future: [] };
     if (!quiet) openDialog();
     await rerun();
   }
@@ -937,7 +973,7 @@
 
   // i file viaggiano una volta sola per revisione: le spunte successive mandano solo le scelte
   async function callEngine(mine) {
-    const base = { op: mine.op, job: mine.job, review: { keep: [...mine.keep], add: addList } };
+    const base = { op: mine.op, job: mine.job, review: { keep: [...mine.keep], add: addList, labels } };
     let r = await sendWithTimeout(mine.delivered ? base : { ...base, items: mine.items });
     if (!r?.ok && r?.error === "job-missing") r = await sendWithTimeout({ ...base, items: mine.items });
     if (r?.ok) mine.delivered = true;
@@ -946,7 +982,7 @@
 
   async function rerun() {
     if (!rv) return;
-    const mine = rv;
+    const mine = rv, inizio = Date.now();
     busy = true; render();
     $(".go").disabled = true;
     $(".retry").hidden = true;
@@ -956,6 +992,7 @@
       const r = await callEngine(mine);
       if (rv !== mine) return;
       if (!r?.ok) throw new Error(r?.error || "motore non disponibile");
+      if (!mine.result) mine.ms = Date.now() - inizio;
       mine.result = r;
       if (mine.quiet && ov.hidden && !(r.found || []).length) {  // nulla da coprire: entra senza domande
         say("Nessun dato personale");
@@ -971,6 +1008,7 @@
       $(".dl").hidden = mine.op !== "redact" || !r.files?.length;
     } catch (err) {
       if (rv !== mine) return;
+      conta("errore");
       if (ov.hidden) openDialog();
       dlg.classList.remove("updating");
       const msg = String(err?.message || err);
@@ -1002,7 +1040,7 @@
     pv.replaceChildren(bar);
     $(".selb").hidden = true;
     const textBox = (text) => {
-      const box = el("div", "txt");
+      const box = el("div", "txt"); box.translate = false;
       appendHighlighted(box, text.replace(/\n{3,}/g, "\n\n"));
       return box;
     };
@@ -1076,7 +1114,9 @@
   function drawReview() {
     const r = rv.result;
     const groups = new Map();  // segnaposto -> valori originali
-    for (const [ph, orig] of r.found || []) {
+    rv.base = new Map();       // segnaposto -> come si chiamerebbe senza il nome scelto
+    for (const [ph, orig, base] of r.found || []) {
+      rv.base.set(ph, base);
       if (!groups.has(ph)) groups.set(ph, new Set());
       groups.get(ph).add(orig);
     }
@@ -1087,6 +1127,7 @@
     cs.classList.toggle("w", kept.length > 0);
     cs.textContent = kept.length ? `${kept.length} ${kept.length === 1 ? "lasciato" : "lasciati"} in chiaro per tua scelta`
       : groups.size ? "Spegnere un interruttore per lasciare un dato in chiaro." : "";
+    $(".undo").disabled = !rv.past.length; $(".redo").disabled = !rv.future.length;
     drawPreview();
 
     const rows = [...[...groups].map(([ph, o]) => [ph, o, true]), ...kept.map(([ph, o]) => [ph, o, false])];
@@ -1103,43 +1144,84 @@
       const cb = el("input", "sw"); cb.type = "checkbox"; cb.checked = on;
       cb.setAttribute("aria-label", `Coprire ${[...originals].join(", ")}`);
       cb.addEventListener("change", () => toggle(ph, originals, cb.checked, lab));
-      lab.append(el("span", "it-v", [...originals].join(" · ")), el("span", "it-p", on ? ph : "in chiaro"), cb);
+      const pill = el(on ? "button" : "span", "it-p", on ? ph : "in chiaro");
+      if (on) {
+        pill.type = "button"; pill.title = "Cambia nome al segnaposto";
+        pill.addEventListener("click", (e) => { e.preventDefault(); editLabel(pill, ph); });
+      }
+      const value = el("span", "it-v", [...originals].join(" · ")); value.translate = false;
+      lab.append(value, pill, cb);
       list.append(lab);
     }
     if (!rows.length) list.append(el("p", "none", "Nessun dato personale riconosciuto. Se ne manca uno, scriverlo qui sotto."));
     const notes = $(".notes");
     notes.hidden = !r.notes?.length;
-    notes.textContent = (r.notes || []).join(" ");
+    notes.textContent = (r.notes || []).map(clinLingua.t).join(" ");
+  }
+
+  // il segnaposto diventa un campo: Invio conferma, vuoto o Esc torna al nome di prima
+  function editLabel(pill, ph) {
+    const base = rv.base.get(ph), input = el("input", "it-e");
+    input.value = ph.slice(1, -1).replace(/_/g, " ");
+    input.maxLength = 34; input.setAttribute("aria-label", `Nuovo nome per ${ph}`);
+    let done = false;
+    const close = (save) => {
+      if (done) return;
+      done = true;
+      const name = input.value.trim(), old = labels[base] || "";
+      input.replaceWith(pill);
+      const next = name && `[${name.toUpperCase().replace(/ /g, "_")}]` !== base ? name : "";
+      if (save && rv && next !== old && `[${name.toUpperCase().replace(/ /g, "_")}]` !== ph) {
+        change(() => { if (next) labels[base] = next; else delete labels[base]; });
+      }
+    };
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") { e.preventDefault(); close(true); } else if (e.key === "Escape") close(false);
+    });
+    input.addEventListener("blur", () => close(true));
+    input.addEventListener("click", (e) => e.preventDefault());   // dentro una <label>: non deve muovere l'interruttore
+    pill.replaceWith(input);
+    input.focus(); input.select();
   }
 
   function toggle(ph, originals, on, row) {
     if (!rv) return;
     row.classList.toggle("off", !on);
-    if (on) {
-      rv.kept.delete(ph);
-      for (const o of originals) rv.keep.delete(o);
-    } else {
+    change(() => {
+      if (on) {
+        rv.kept.delete(ph);
+        for (const o of originals) rv.keep.delete(o);
+        return;
+      }
       rv.kept.set(ph, originals);
       for (const o of originals) {
         rv.keep.add(o);
         const i = addList.findIndex((a) => a.toLowerCase() === o.toLowerCase());
         if (i >= 0) addList.splice(i, 1);
       }
-    }
-    queueRerun();
+    });
   }
 
   function addWord(word) {
     word = (word || "").replace(/\s+/g, " ").trim();
     if (!rv || word.length < 2) return;
     if (/\[[A-Z_]+_\d+\]/.test(word)) { status("Selezionare solo testo in chiaro, non un segnaposto.", true); return; }
-    if (!addList.some((a) => a.toLowerCase() === word.toLowerCase())) addList.push(word);
-    for (const o of [...rv.keep]) if (o.toLowerCase() === word.toLowerCase()) rv.keep.delete(o);
     $(".word").value = "";
     $(".selb").hidden = true;
-    queueRerun();
+    change(() => {
+      if (!addList.some((a) => a.toLowerCase() === word.toLowerCase())) { addList.push(word); rv.nuovi++; }
+      for (const o of [...rv.keep]) if (o.toLowerCase() === word.toLowerCase()) rv.keep.delete(o);
+    });
   }
 
+  // solo conteggi, e solo se il medico ha collegato l'account della struttura (decide background.js)
+  function conta(esito) {
+    const tipi = new Set(rv.items.map((i) => { const n = (i.name || "").toLowerCase(); return /\.pdf$/.test(n) ? "PDF" : /\.(docx|pptx)$/.test(n) ? "Word" : /\.(xlsx?|ods)$/.test(n) ? "Excel" : /\.(csv|tsv)$/.test(n) ? "tabella"
+      : /\.(jpe?g|png|heic|webp)$/.test(n) ? "foto" : /\.tiff?$/.test(n) ? "TIFF" : "testo"; }));
+    send({ op: "uso", evento: { funzione: "copertura", formato: tipi.size === 1 ? [...tipi][0] : "misto", esito, documenti: Math.min(rv.items.length, 1000),
+      coperti: new Set((rv.result?.found || []).map((f) => f[0])).size, aggiunti: rv.nuovi, scoperti: rv.kept.size, allarmi: 0, durata: rv.ms } }).catch(() => {});
+  }
   function closeReview() {
     clearTimeout(rerunTimer);
     if (rv) send({ op: "release", job: rv.job }).catch(() => {});
@@ -1150,15 +1232,18 @@
   async function commit() {
     if (!rv?.result) return;
     const { result, finish } = rv;
+    conta("ok");
     closeReview();
     try { await finish(result); }
     catch (err) { console.error("[Clin]", err); toast(`Inserimento non riuscito (${err.message}). Nulla è stato inviato alla chat.`, true, 10000); }
   }
-  const cancel = () => { if (rv) { closeReview(); toast("Annullato: nulla è stato inserito nella chat."); } };
+  const cancel = () => { if (rv) { conta("annullato"); closeReview(); toast("Annullato: nulla è stato inserito nella chat."); } };
 
   $(".retry").addEventListener("click", () => { if (!rv) return; if (!rv.result) openDialog(); rerun(); });
   $(".add").addEventListener("submit", (e) => { e.preventDefault(); addWord($(".word").value); });
   $(".cancel").addEventListener("click", cancel);
+  $(".undo").addEventListener("click", () => rv && travel(rv.past, rv.future));
+  $(".redo").addEventListener("click", () => rv && travel(rv.future, rv.past));
   $(".dlg-x").addEventListener("click", cancel);
   $(".go").addEventListener("click", commit);
   $(".dl").addEventListener("click", () => {
@@ -1197,6 +1282,9 @@
     } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && rv && !ov.hidden && !$(".go").disabled) {
       e.preventDefault();
       commit();
+    } else if ((e.metaKey || e.ctrlKey) && /^[zy]$/i.test(e.key) && rv && !ov.hidden && e.target.tagName !== "INPUT") {
+      e.preventDefault();
+      if (e.shiftKey || e.key.toLowerCase() === "y") travel(rv.future, rv.past); else travel(rv.past, rv.future);
     }
   });
 

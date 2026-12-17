@@ -6,12 +6,12 @@
   <title>Informativa sulla Privacy — Clin</title>
   <meta name="description" content="Informativa sulla privacy per l'estensione Clin per browser Chrome ed Edge. Elaborazione 100% in locale, nessuna trasmissione di dati personali.">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261217g">
   <link rel="stylesheet" href="clin.css">
   <style>
     .privacy-container {
       max-width: 800px;
-      margin: 40px auto;
+      margin: 110px auto 40px;
       padding: 0 24px 80px;
       line-height: 1.7;
       color: #24292f;
@@ -34,10 +34,10 @@
 
 <div class="privacy-container">
   <h1>Informativa sulla Privacy di Clin</h1>
-  <div class="updated">Ultimo aggiornamento: 22 novembre 2026</div>
+  <div class="updated">Ultimo aggiornamento: 17 dicembre 2026</div>
 
   <div class="privacy-box">
-    <strong>In sintesi:</strong> Clin è progettata secondo il principio della <em>Privacy by Design</em>. Non raccoglie, non memorizza su server e non trasmette a terzi alcun dato personale, clinico o di navigazione. Ogni elaborazione avviene al 100% in locale sul tuo dispositivo.
+    <strong>In sintesi:</strong> Clin è progettata secondo il principio della <em>Privacy by Design</em>. La pseudonimizzazione avviene al 100% in locale sul tuo dispositivo. Senza account, Clin non raccoglie e non trasmette nulla. Due funzioni facoltative usano la rete, solo su tua scelta: la barra laterale, che manda all’IA da te scelta il testo pseudonimizzato e approvato da te, e l’account della struttura, che invia conteggi d’uso senza contenuti.
   </div>
 
   <h2>1. Chi siamo</h2>
@@ -46,23 +46,31 @@
   <h2>2. Dati trattati e Architettura Offline</h2>
   <p>L'estensione analizza i testi incollati o digitati e i documenti trascinati nei moduli di input dei siti supportati per individuare e oscurare dati identificativi (nomi, codici fiscali, recapiti, date, codici sanitari):</p>
   <ul>
-    <li><strong>Elaborazione 100% locale:</strong> Tutti gli algoritmi di pseudonimizzazione, il motore Python (WebAssembly / Pyodide) e il modello neurale GLiNER ONNX operano esclusivamente nella memoria locale del tuo browser.</li>
+    <li><strong>Elaborazione 100% locale:</strong> Tutti gli algoritmi di pseudonimizzazione, il motore Python (WebAssembly / Pyodide) e il modello neurale CLINER operano esclusivamente nella memoria locale del tuo browser.</li>
     <li><strong>Download una tantum del modello neurale:</strong> Nella versione distribuita tramite Chrome Web Store, al primo avvio l'estensione scarica una sola volta i pesi statici del modello <code>model.onnx</code> dalle GitHub Releases ufficiali del progetto, ne verifica l'integrità crittografica (SHA-256) e li salva nella cache locale del browser. Nessun testo, documento o dato dell'utente viene mai inviato durante o dopo questo download.</li>
-    <li><strong>Nessuna telemetria o tracciamento:</strong> L'estensione non include cookie, tracker analitici, pixel o strumenti di monitoraggio comportamentale.</li>
-    <li><strong>Nessun invio di dati:</strong> I testi originali e i documenti pseudonimizzati non lasciano mai il tuo computer verso server di Clin o di terze parti.</li>
+    <li><strong>Nessuna telemetria o tracciamento:</strong> Senza l’account della struttura nessun conteggio viene inviato. L'estensione non include cookie, tracker analitici, pixel o strumenti di monitoraggio comportamentale.</li>
+    <li><strong>Nessun invio di originali:</strong> I testi e i documenti originali non lasciano mai il tuo computer verso server di Clin o di terze parti.</li>
   </ul>
+
+  <h3>Barra laterale (facoltativa)</h3>
+  <p>Quando chiedi di scrivere un documento, la barra legge la pagina che hai davanti solo dopo il tuo clic, sostituisce i dati personali e ti mostra il testo. Dopo la tua conferma, quel testo pseudonimizzato va all’IA che hai scelto tu o la tua struttura. Con il servizio Clin va a Gemini su Google Cloud, con elaborazione nell’Unione europea; Clin non salva né il testo né la risposta. I dati pseudonimizzati restano dati personali: serve un accordo con il fornitore dell’IA.</p>
+
+  <h3>Account della struttura (facoltativo)</h3>
+  <p>Se entri con l’account della tua struttura, Clin invia conteggi: quando, funzione, tipo di documento, IA usata, lingua, versione, esito, numero di documenti e di dati coperti o corretti, durata. Mai testi, nomi di file, indirizzi di pagine o conversazioni. Il titolare è la tua struttura; i gestori vedono i dati per reparto, non per persona, salvo gli accordi previsti dalla legge. Chi amministra il servizio può vedere l’uso per account, per assistenza e fatturazione. Dopo 395 giorni i conteggi vengono staccati dalla persona; puoi uscire dall’account in ogni momento.</p>
 
   <h2>3. Permessi del browser e giustificazione</h2>
   <p>Per operare in modo sicuro e trasparente, l'estensione richiede i seguenti permessi nel <code>manifest.json</code>:</p>
   <ul>
     <li><strong>offscreen:</strong> Consente l'esecuzione del motore di elaborazione WebAssembly (Pyodide e ONNX Runtime) e dell'OCR in un thread separato e isolato, garantendo prestazioni ottimali senza rallentare la navigazione.</li>
-    <li><strong>storage e unlimitedStorage:</strong> Utilizzati esclusivamente per salvare in locale nel browser le impostazioni dell'utente e conservare nella Cache API locale il file dei pesi del modello neurale GLiNER scaricato al primo avvio.</li>
+    <li><strong>storage e unlimitedStorage:</strong> Utilizzati esclusivamente per salvare in locale nel browser le impostazioni dell'utente e conservare nella Cache API locale il file dei pesi del modello neurale CLINER scaricato al primo avvio.</li>
+    <li><strong>sidePanel, activeTab e scripting:</strong> Aprono la barra laterale e leggono la sola pagina in primo piano, dopo il clic sull’icona.</li>
+    <li><strong>optional_host_permissions:</strong> Nessun permesso all’installazione. Il browser chiede conferma quando vuoi leggere altre schede di un sito o collegare un’IA.</li>
     <li><strong>host_permissions (chatgpt.com, claude.ai, gemini.google.com, copilot.microsoft.com, chat.mistral.ai):</strong> Necessari esclusivamente per intercettare l'evento di incolla (paste) o inserimento nei campi chat dei soli servizi IA supportati e sostituire i dati sensibili prima che vengano inviati dall'utente al server del fornitore di IA.</li>
     <li><strong>host_permissions (github.com/clin-app/clin/releases/*, release-assets.githubusercontent.com, objects.githubusercontent.com):</strong> Utilizzati esclusivamente per scaricare una sola volta il file binario verificato (SHA-256) dei pesi del modello locale <code>model.onnx</code>.</li>
   </ul>
 
   <h2>4. Conservazione dei dati</h2>
-  <p>Nessun dato relativo ai testi analizzati viene salvato su disco o mantenuto in memorie permanenti. Una volta completata la sessione di lavoro o ricaricata la scheda, la memoria volatile viene rilasciata.</p>
+  <p>Nessun dato relativo ai testi analizzati viene salvato su disco o mantenuto in memorie permanenti. Una volta completata la sessione di lavoro o ricaricata la scheda, la memoria volatile viene rilasciata. Restano nel browser le impostazioni e, se lo scegli, la chiave dell’IA e l’accesso all’account.</p>
 
   <h2>5. Modifiche a questa informativa</h2>
   <p>Eventuali aggiornamenti di questa informativa saranno pubblicati su questo indirizzo e notificati nel registro delle modifiche (changelog) delle nuove versioni dell'estensione.</p>

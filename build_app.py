@@ -67,6 +67,10 @@ def build(dest_dir: Path) -> Path:
 
     render_icns(PROJECT / "assets" / "icona-app.svg", res / f"{APP_NAME}.icns")
     shutil.copy2(framework_python(), macos / "clin-python")
+    # il Python scaricato dall'installazione cerca le sue librerie in ../lib, accanto all'eseguibile
+    lib = Path(sys.base_prefix) / "lib"
+    if list(lib.glob("libpython3*.dylib")):
+        (app / "Contents" / "lib").symlink_to(lib)
 
     # la copia dell'eseguibile sta fuori dall'ambiente virtuale e non ne vedrebbe i pacchetti (PyMuPDF,
     # PySide6...): glieli indica PYTHONPATH. Si parte dalla cartella Inizio, non da quella nascosta del programma.

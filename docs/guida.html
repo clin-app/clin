@@ -7,9 +7,9 @@
   <meta name="description" content="Guida tecnica di Clin per IT, DPO, ricercatori e sviluppatori: riconoscimento dei dati, codici e date, protezione negli agenti, servizio per i server, API, HL7 e FHIR, limiti.">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/AlbertSans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=20261123a">
+  <link rel="stylesheet" href="style.css?v=20261217g">
   <link rel="stylesheet" href="clin.css?v=20261125b">
-  <link rel="stylesheet" href="guida.css?v=20261128a">
+  <link rel="stylesheet" href="guida.css?v=20261217b">
 </head>
 <body>
 
@@ -29,7 +29,7 @@
       <span class="eyebrow">Per gli addetti ai lavori</span>
       <h1>Guida tecnica di <span class="clin">/Clin</span></h1>
       <p class="lede">Come <span class="clin">/Clin</span> riconosce e sostituisce i dati personali, come si integra negli agenti e nei sistemi dell’ospedale, che cosa garantisce e dove si ferma. Per IT, DPO, ricercatori e sviluppatori.</p>
-      <div class="doc-meta"><span>Versione 2.5</span><span>Licenza AGPL-3.0</span><span>Elaborazione locale</span></div>
+      <div class="doc-meta"><span>Versione 2.6</span><span>Licenza AGPL-3.0</span><span>Elaborazione locale</span></div>
     </div>
 
     <!-- ===================================================== 1 -->
@@ -49,9 +49,11 @@
         <tbody>
           <tr><td>App nel browser</td><td>Nella pagina, con il motore compilato per il browser</td><td>Uso in reparto, senza installazione; anche sul telefono</td></tr>
           <tr><td>Estensione Chrome/Edge</td><td>Nel browser, dentro l’estensione</td><td>Chi usa ChatGPT, Claude, Gemini, Copilot, Mistral</td></tr>
+          <tr><td>Barra laterale dell’estensione</td><td>Nel browser; scrive l’IA scelta</td><td>Lettere e relazioni dalla cartella aperta, con controllo prima dell’invio</td></tr>
           <tr><td>App desktop</td><td>Sul computer</td><td>Anteprima visiva, oscuramento di PDF e fogli</td></tr>
           <tr><td>Skill e guardia per agenti</td><td>Sul computer, negli hook dell’agente</td><td>Claude Code, Codex, Antigravity</td></tr>
           <tr><td>Servizio</td><td>Su un server della rete ospedaliera</td><td>Agenti autonomi, pipeline, integrazioni</td></tr>
+          <tr><td>Piattaforma, facoltativa</td><td>Su un server in UE</td><td>Account, cruscotto dei conteggi d’uso, scrittura con Gemini in UE</td></tr>
         </tbody>
       </table>
     </section>
@@ -63,29 +65,65 @@
       <p>Lo stesso motore di <span class="clin">/Clin</span>, compilato per il browser (Python in WebAssembly), con lettura dei PDF e OCR inclusi nella pagina. Si usa senza installazione, anche sul telefono, dove si aggiunge alla schermata Home e funziona senza rete.</p>
       <ul>
         <li><b>Nessuna connessione verso altri siti</b>: la pagina dichiara una politica di sicurezza che consente richieste solo verso sé stessa; i documenti non lasciano il dispositivo.</li>
-        <li><b>Correzione sul testo</b>: toccare un segnaposto lascia quel dato in chiaro, selezionare una parola la copre ovunque compaia; le scelte restano elencate sotto il testo e si annullano con un tocco.</li>
+        <li><b>Correzione sul testo</b>: toccare un segnaposto lascia quel dato in chiaro, selezionare una parola la copre ovunque compaia; toccando il segnaposto gli si può anche dare un altro nome («caso A» diventa <code>[CASO_A_1]</code>), che vale in tutti i documenti successivi. «Annulla» e «Ripeti» tornano indietro e avanti tra le scelte.</li>
+        <li><b>Quattro lingue</b>: interfaccia in italiano, inglese, francese e tedesco, secondo la lingua del browser o quella scelta in alto. Le etichette dei dati (<code>[PAZIENTE_1]</code>) e i rapporti restano in italiano.</li>
         <li><b>Modello tramite l’estensione</b>: da sola la pagina usa le regole; se sul computer è installata l’estensione, chiede i nomi senza etichetta al suo modello locale. I testi passano dalla pagina all’estensione, mai alla rete.</li>
         <li><b>Scheda Ricerca</b>: tabelle (Excel, CSV) e documenti pronti per uno studio. Per ogni colonna: automatico, codice, togli o mantieni. Lo stesso paziente riceve lo stesso codice in tutti i file e i calcoli clinici restano giusti. Due uscite: «Pseudonimizzato» (file chiave cifrato con parola d’ordine, AES-GCM) e «Verso l’anonimato» (nessuna chiave, attributi meno precisi, combinazioni rare nascoste). Per ogni tabella la verifica dei tre criteri delle linee guida europee e un rapporto senza dati personali per comitato etico e DPO (<a href="#anonimato">Anonimato</a>).</li>
         <li><b>Tabella delle etichette</b> solo nella scheda del browser (nell’app installata sul telefono, nel dispositivo), con scadenza dopo 12 ore.</li>
-        <li><b>Più documenti insieme</b>: PDF, Word, foto e testi copiati ricevono le stesse etichette, così la risposta dell’IA si riconduce in un passaggio.</li>
+        <li><b>Più documenti insieme</b>: PDF, Word, email, foto e testi copiati ricevono le stesse etichette, così la risposta dell’IA si riconduce in un passaggio.</li>
         <li>Le date diventano etichette ([DATA_1]); le foto vengono coperte direttamente sui pixel e si possono condividere così.</li>
       </ul>
       <h3 id="app-desktop">App desktop</h3>
       <ul>
         <li><b>Copie</b> in <code>PDF_Anonimizzati/</code>, accanto ai documenti scelti o trascinati, salvo un’altra cartella indicata dall’utente; senza documenti la partenza è la cartella Documenti.</li>
-        <li><b>Correzioni a mano sull’anteprima</b>: un clic su una parola, oppure un rettangolo tracciato trascinando per prendere più parole insieme (nome e cognome, un indirizzo), anche sulle pagine scansionate; poi «Rimuovi sempre» o «Mantieni invariata».</li>
+        <li><b>Correzioni a mano sull’anteprima</b>: un clic su una parola, oppure un rettangolo tracciato trascinando per prendere più parole insieme (nome e cognome, un indirizzo), anche sulle pagine scansionate; poi «Rimuovi sempre» o «Mantieni invariata». Le scelte si annullano e si ripetono dal menu Modifica (⌘Z, ⇧⌘Z).</li>
+        <li><b>Lingua</b>: italiano, inglese, francese o tedesco, secondo il sistema o la scelta in Impostazioni; vale dalla successiva apertura.</li>
         <li><b>Clin.app</b> su macOS usa i pacchetti dell’ambiente in cui è installato <span class="clin">/Clin</span>; dopo un aggiornamento si ricrea ripetendo l’installazione.</li>
       </ul>
       <h3 id="estensione">Estensione per Chrome ed Edge</h3>
-      <p>Si attiva solo sulle pagine di ChatGPT, Claude, Gemini, Copilot e Mistral. Ferma ciò che si incolla o si trascina nella chat (testo, PDF, Word, PowerPoint, Excel, foto), lo pseudonimizza sul computer e mostra una finestra di controllo prima dell’invio.</p>
+      <p>Si attiva solo sulle pagine di ChatGPT, Claude, Gemini, Copilot e Mistral. Ferma ciò che si incolla o si trascina nella chat (testo, PDF, Word, PowerPoint, Excel, email, foto), lo pseudonimizza sul computer e mostra una finestra di controllo prima dell’invio.</p>
       <ul>
-        <li><b>Tutto dentro l’estensione</b>: motore, lettura dei PDF, OCR e modello per i dati personali (CLINER, eseguito nel browser). Dopo l’installazione non fa richieste di rete; la versione per il Chrome Web Store scarica il modello una sola volta, con verifica dell’impronta SHA-256.</li>
-        <li><b>Finestra di controllo</b>: anteprima del documento coperto e dati trovati per tipo, ciascuno con un interruttore; una parola sfuggita si aggiunge a mano. Un testo breve senza dati personali passa senza domande.</li>
-        <li><b>Al sito arriva</b> lo stesso tipo di file, con i dati sostituiti: nei PDF ridisegnati c’è anche un livello di testo già pseudonimizzato.</li>
+        <li><b>Tutto dentro l’estensione</b>: motore, lettura dei PDF, OCR e modello per i dati personali (CLINER, eseguito nel browser). Da sola non fa richieste di rete (ne fa la barra laterale verso l’IA scelta, e l’account della struttura se collegato); la versione per il Chrome Web Store scarica il modello una sola volta, con verifica dell’impronta SHA-256.</li>
+        <li><b>Finestra di controllo</b>: anteprima del documento coperto e dati trovati per tipo, ciascuno con un interruttore; una parola sfuggita si aggiunge a mano. Con un clic sull’etichetta le si dà un altro nome; le due frecce in basso annullano e ripetono. La lingua si sceglie nel pannello. Un testo breve senza dati personali passa senza domande.</li>
+        <li><b>Al sito arriva</b> lo stesso tipo di file, con i dati sostituiti (per le email e i vecchi documenti Word un file di testo, per i TIFF un PDF): nei PDF ridisegnati c’è anche un livello di testo già pseudonimizzato.</li>
         <li><b>Risposta con i nomi veri</b> in un pannello che la pagina della chat non può leggere.</li>
         <li>Senza estensione, un file trascinato nella chat raggiunge subito il fornitore, prima di qualsiasi pseudonimizzazione.</li>
         <li><b>Stesso risultato dell’app e della skill</b>: stesso motore (gli stessi file Python, eseguiti con Pyodide), stesso modello CLINER e stessa soglia. La build dell’estensione ricompila ogni volta il motore e si ferma se non è identico a quello del computer. Prova: <code>tools/confronto_estensione.py</code> (150 referti sintetici: stessi 1660 dati tolti, testi identici) e <code>tools/confronto_file.py</code> (gli stessi referti come PDF e come scansioni, riletti con l’OCR).</li>
       </ul>
+    </section>
+
+    <!-- ===================================================== barra laterale -->
+    <section id="barra">
+      <h2>Barra laterale e IA che scrive</h2>
+      <p class="intro">Fuori dalle chat, il clic sull’icona dell’estensione apre una barra a destra: raccoglie i dati dalla pagina, li copre sul computer, li fa approvare al medico e chiede a un’IA di scrivere il documento.</p>
+      <h3 id="barra-passi">Che cosa succede, passo per passo</h3>
+      <ol>
+        <li><b>Raccolta</b>: testo visibile della pagina in primo piano, valori dei moduli e riquadri interni; password e parti nascoste restano fuori. Se c’è una selezione, solo quella. Altre schede dello stesso sito dopo il permesso di Chrome per quel sito; PDF, Word, foto, email e CSV come file. Excel non è accettato qui.</li>
+        <li><b>Copertura</b>: lo stesso motore e lo stesso modello dell’estensione. Richiesta del medico ed esempio di stile vengono coperti anch’essi.</li>
+        <li><b>Controllo</b>: si vede il testo esatto che partirà. Selezionare una parola la copre, un clic su un codice lo lascia in chiaro.</li>
+        <li><b>Scrittura</b>: parte solo il testo approvato. L’IA non riceve strumenti né accesso a pagine: può solo rispondere con del testo, e le istruzioni contenute nella cartella clinica non valgono.</li>
+        <li><b>Verifica della bozza</b>: prima di rimettere i nomi si segnalano i numeri che non compaiono nel materiale, i codici inesistenti e i dati presi dall’esempio di stile. Ciò che manca resta scritto come «[DA COMPLETARE: …]».</li>
+        <li><b>Modifiche</b>: una correzione fatta a mano viene di nuovo coperta e controllata prima di tornare all’IA.</li>
+      </ol>
+      <p>Testi, nomi e bozza stanno solo nella memoria della barra: chiudendola si cancellano.</p>
+      <h3 id="collegare-ia">Collegare un’IA</h3>
+      <table>
+        <thead><tr><th>Scelta</th><th>Che cosa serve</th><th>Dove va il testo pseudonimizzato</th></tr></thead>
+        <tbody>
+          <tr><td>Servizio Clin</td><td>Account della struttura</td><td>Gemini su Vertex AI, elaborazione nell’UE (<a href="#gemini-ue">dettagli</a>)</td></tr>
+          <tr><td>Claude</td><td>Chiave API e accordo con Anthropic</td><td>api.anthropic.com</td></tr>
+          <tr><td>OpenAI, Azure, Mistral o IA dell’ospedale</td><td>Indirizzo https nel formato «chat completions», chiave, modello</td><td>All’indirizzo indicato</td></tr>
+          <tr><td>IA su questo computer</td><td>Ollama avviato con <code>OLLAMA_ORIGINS=chrome-extension://*</code></td><td>Non esce dal computer</td></tr>
+        </tbody>
+      </table>
+      <p>Sono ammessi solo indirizzi https, oppure http su <code>localhost</code>; i rinvii ad altri siti vengono rifiutati. La chiave resta in memoria fino alla chiusura del browser, o nell’estensione se si sceglie di ricordarla. Per ogni fornitore esterno si conferma che esiste un accordo sul trattamento dei dati (art. 28 GDPR).</p>
+      <h3 id="criteri-chrome">Configurazione da parte dell’IT</h3>
+      <p>Con i criteri di Chrome ed Edge per le estensioni la struttura imposta tutto e il medico non può cambiarlo:</p>
+<pre><code>{ "piattaforma": { "Value": "https://clin.ospedale.it" },
+  "ia": { "Value": { "tipo": "clin" } } }
+
+{ "ia": { "Value": { "tipo": "compatibile", "url": "https://ia.ospedale.it/v1", "modello": "nome-modello", "chiave": "…" } } }</code></pre>
+      <div class="callout"><b>Da sapere.</b> La bozza è scritta da un’IA e va letta, corretta e firmata dal medico. Il controllo automatico trova numeri e codici sospetti, non gli errori di ragionamento clinico.</div>
     </section>
 
     <!-- ===================================================== 2 -->
@@ -97,7 +135,7 @@
         <thead><tr><th>Categoria</th><th>Esempi</th></tr></thead>
         <tbody>
           <tr><td>Persone</td><td>pazienti, familiari, medici, operatori, firmatari; anche senza titolo né etichetta, nel genitivo inglese («Jonathan’s») e in chiusura dopo i saluti («Distinti saluti / Paolo Neri»)</td></tr>
-          <tr><td>Identificativi</td><td>codice fiscale (anche omocodico), tessera sanitaria, STP/ENI, documenti</td></tr>
+          <tr><td>Identificativi</td><td>codice fiscale (anche omocodico), tessera sanitaria, STP/ENI, documenti; numero AVS svizzero e numero d’identificazione delle imprese (IDI)</td></tr>
           <tr><td>Codici clinici</td><td>nosologico, cartella, ricovero, episodio, ricetta, referto, campione, letto</td></tr>
           <tr><td>Recapiti e luoghi</td><td>telefoni, email, indirizzi, CAP e comune, luogo di nascita</td></tr>
           <tr><td>Date ed età</td><td>date in ogni formato, anche senza anno («dal 01/11»); età dai 90 anni come «90+»</td></tr>
@@ -163,7 +201,9 @@
         <tbody>
           <tr><td>PDF</td><td>Testo identificativo rimosso dal file, non solo coperto; metadati, allegati, campi modulo, testo nascosto o fuori pagina eliminati; il PDF prodotto viene riletto per escludere residui</td></tr>
           <tr><td>Word, PowerPoint</td><td>Etichette nel testo, nelle note e nei commenti; immagini incorporate svuotate; autori rimossi</td></tr>
+          <tr><td>Email (.msg, .eml), vecchi Word (.doc), .rtf</td><td>Copia in formato testo con le etichette: per le email oggetto, mittente, destinatari e corpo. Gli allegati non vengono letti, solo contati: vanno aggiunti a parte</td></tr>
           <tr><td>Foto (JPG, PNG)</td><td>OCR e copertura sui pixel; metadati della foto (posizione, dispositivo) non conservati</td></tr>
+          <tr><td>TIFF, anche di più pagine (fax, scansioni)</td><td>OCR di ogni pagina; in uscita un PDF con i dati coperti</td></tr>
           <tr><td>Excel, CSV, TSV</td><td>Copia con la stessa struttura: fogli, colonne, formule e formattazione</td></tr>
           <tr><td>SPSS, Stata, SAS</td><td>Convertiti e trattati come fogli di calcolo</td></tr>
           <tr><td>HL7 v2, FHIR</td><td>Campo per campo (vedi <a href="#hl7">Server</a>)</td></tr>
@@ -235,7 +275,7 @@
       <table>
         <thead><tr><th>Percorso</th><th>Chiave</th><th>Funzione</th></tr></thead>
         <tbody>
-          <tr><td><code>POST /pseudonimizza</code></td><td>agente</td><td>Testo, HL7, FHIR, CSV (con schema), oppure file in base64 (PDF, Word, Excel, foto)</td></tr>
+          <tr><td><code>POST /pseudonimizza</code></td><td>agente</td><td>Testo, HL7, FHIR, CSV (con schema), oppure file in base64 (PDF, Word, Excel, email, foto)</td></tr>
           <tr><td><code>POST /filtra_immagine</code></td><td>agente</td><td>Screenshot con i dati coperti, stesse dimensioni (computer use)</td></tr>
           <tr><td><code>POST /verifica</code></td><td>agente</td><td>Conta i dati originali noti ancora presenti in un testo</td></tr>
           <tr><td><code>POST /controlla</code></td><td>agente</td><td>Ammette un testo nella memoria dell’agente solo senza dati di pazienti</td></tr>
@@ -261,11 +301,64 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
       <p>Il container di <span class="clin">/Clin</span> è l’unico a montare gli export grezzi e le tabelle; non ha accesso a internet; gira con un utente non privilegiato e file system in sola lettura. Guida completa: <a href="https://github.com/clin-app/clin/blob/main/deploy/README.md">deploy/README.md</a>.</p>
     </section>
 
+    <!-- ===================================================== piattaforma -->
+    <section id="piattaforma">
+      <h2>Piattaforma: account, cruscotto, Gemini in UE</h2>
+      <p class="intro">Servizio facoltativo per le strutture (cartella <code>piattaforma/</code>): gestisce account e abbonamenti, mostra i conteggi d’uso e fa da tramite verso Gemini. I documenti originali non vi passano mai. Senza account, <span class="clin">/Clin</span> non vi si collega.</p>
+      <h3 id="ruoli">Chi vede che cosa</h3>
+      <table>
+        <thead><tr><th>Ruolo</th><th>Vede</th><th>Accesso</th></tr></thead>
+        <tbody>
+          <tr><td>Amministratore</td><td>Tutte le strutture, gli account, gli abbonamenti, i costi, il registro</td><td>Password e codice a 6 cifre</td></tr>
+          <tr><td>Gestore</td><td>Solo la propria struttura, e solo le voci concesse dall’amministratore. Senza struttura: collaboratore che vede tutte le strutture, sempre nei limiti delle voci concesse</td><td>Password e codice a 6 cifre</td></tr>
+          <tr><td>Medico</td><td>Niente cruscotto: usa <span class="clin">/Clin</span></td><td>Email e password dall’estensione</td></tr>
+        </tbody>
+      </table>
+      <p>Voci che si concedono una per una: utilizzo, reparti, sistemi (IA, tempi, errori), qualità, elenco degli account, gestione degli account, abbonamento, costi, scaricamento dei dati, registro. I limiti si applicano sul server a ogni domanda, non nella pagina.</p>
+      <h3 id="cruscotto">Che cosa mostra il cruscotto</h3>
+      <ul>
+        <li><b>Avvisi</b>: ciò che aspetta una decisione, dal più urgente: abbonamenti in scadenza, posti esauriti, reparti fermi, stato del servizio. Ogni avviso spiega che cosa comporta e porta alla voce da modificare.</li>
+        <li><b>Utilizzo</b>: quanto, quando (giorno e ora), con quale funzione, dove (barra laterale o chat), quale tipo di documento, quale lingua, chi continua a usarlo nei mesi.</li>
+        <li><b>Reparti</b>: dal più al meno attivo, account invitati, entrati e attivi.</li>
+        <li><b>IA e tempi</b>: quale IA riceve il testo, attesa media e peggiore, errori, gettoni e costo di Gemini.</li>
+        <li><b>Qualità</b>: dati aggiunti o scoperti a mano, utilizzi annullati, avvisi sulle bozze.</li>
+        <li><b>Esplora</b>: ogni misura divisa per una o due voci a scelta, come grafico, tabella o CSV.</li>
+        <li><b>Gestione</b>: strutture, posti, scadenze, canoni, inviti, sospensioni, registro delle azioni.</li>
+      </ul>
+      <p>I conteggi arrivano dall’estensione (barra laterale e chat). App desktop, app web e agenti non ne inviano.</p>
+      <h3 id="conteggi">Che cosa contiene un conteggio</h3>
+      <p>Ora, struttura, reparto, account, funzione, luogo, tipo di documento, IA, lingua, versione, esito e numeri interi: documenti, dati coperti, aggiunti, scoperti, avvisi, durata. Ogni voce ha un elenco chiuso di valori: un testo, un nome di file o un campo in più fanno rifiutare l’invio intero. Dopo 395 giorni (modificabili) il conteggio si stacca dalla persona; cancellando un account, subito.</p>
+      <h3 id="lavoratori">Controllo a distanza dei lavoratori</h3>
+      <p>Mostrare a un ospedale quanto lavora ciascun medico può essere un controllo a distanza (art. 4 L. 300/1970). Perciò il gestore vede reparti e totali; i reparti con meno di 5 account vengono uniti ad altri, in modo che non si ricavino nemmeno per differenza. Il dettaglio per persona si accende solo scrivendo il riferimento all’accordo sindacale o all’autorizzazione dell’Ispettorato. L’informativa al personale resta a carico della struttura.</p>
+      <h3 id="gemini-ue">Scrittura con Gemini in UE</h3>
+      <ul>
+        <li>Solo l’endpoint multi-regione <code>eu</code> di Vertex AI e solo modelli che Google elenca con elaborazione nell’UE; l’endpoint globale non è raggiungibile dal codice.</li>
+        <li>Niente ricerca web, mappe o altri strumenti, che conserverebbero dati presso Google.</li>
+        <li>Il testo viene ricontrollato: se contiene ancora un codice fiscale, un recapito o un IBAN la risposta è 422 e nulla parte.</li>
+        <li>Testi e bozze non si salvano e non compaiono nei registri: restano ora, modello, gettoni, durata ed esito.</li>
+        <li>La memoria temporanea di Vertex AI va spenta una volta per progetto; <code>piattaforma/server.py verifica</code> controlla che lo sia. La conservazione dei prompt per la verifica degli abusi dipende dal contratto con Google e va esclusa per iscritto.</li>
+      </ul>
+      <p>L’elaborazione in UE risponde al GDPR, non esonera dal resto: i dati pseudonimizzati restano dati personali, chi offre il servizio è responsabile del trattamento (art. 28) e la struttura valuta DPIA e AI Act per il proprio uso.</p>
+      <h3 id="api-piattaforma">Percorsi per l’estensione</h3>
+      <table>
+        <thead><tr><th>Percorso</th><th>Funzione</th></tr></thead>
+        <tbody>
+          <tr><td><code>POST /v1/accesso</code>, <code>POST /v1/esci</code></td><td>Entra con email e password, riceve un gettone; lo annulla</td></tr>
+          <tr><td><code>POST /v1/uso</code></td><td>Conteggi d’uso, al massimo 200 per volta</td></tr>
+          <tr><td><code>GET /v1/models</code></td><td>Modello in uso; 402 se l’abbonamento non è attivo</td></tr>
+          <tr><td><code>POST /v1/chat/completions</code></td><td>Scrittura; 429 oltre il limite giornaliero della struttura</td></tr>
+        </tbody>
+      </table>
+      <h3 id="protezioni-piattaforma">Protezioni</h3>
+      <p>Password con scrypt, mai note a chi amministra (si scelgono da un invito valido 72 ore, una volta sola); secondo fattore obbligatorio per amministratori e gestori; blocco dopo 5 tentativi; sessioni del cruscotto chiuse dopo un’ora di inattività; registro delle azioni per due anni. Archivio in un file SQLite su un disco in UE, adatto a qualche migliaio di account.</p>
+      <p>Prova con dati inventati: <code>python3 piattaforma/demo.py</code>. Messa in servizio: <a href="https://github.com/clin-app/clin/blob/main/deploy/README.md">deploy/README.md</a>.</p>
+    </section>
+
     <!-- ===================================================== 7 -->
     <section id="sicurezza">
       <h2>Sicurezza dei dati locali</h2>
       <ul>
-        <li><b>Nessuna connessione verso l’esterno</b> durante l’elaborazione; la rete serve solo all’installazione (pacchetti in versione fissa, modelli con impronta SHA-256 verificata).</li>
+        <li><b>Nessuna connessione verso l’esterno</b> durante l’elaborazione; la rete serve all’installazione (pacchetti in versione fissa, modelli con impronta SHA-256 verificata), alla <a href="#barra">barra laterale</a> per mandare all’IA scelta il testo approvato e, se collegato, all’<a href="#piattaforma">account della struttura</a> per i conteggi.</li>
         <li><b>Tabelle di corrispondenza</b> nella cartella dati (<code>CLIN_DATI</code>, predefinita <code>~/.clin</code>), permessi 600; sul server cifrate con <code>CLIN_CHIAVE</code>. Senza la chiave <span class="clin">/Clin</span> si ferma: non riparte mai con una tabella vuota che sovrascriverebbe quella esistente.</li>
         <li><b>Scritture concorrenti</b>: due processi che assegnano codici insieme non si cancellano a vicenda; le tabelle vengono fuse al salvataggio.</li>
         <li><b>Modello locale</b>: CLINER su un socket accessibile solo all’utente, senza porte di rete; con Ollama è ammesso soltanto 127.0.0.1.</li>
@@ -283,7 +376,7 @@ curl -fsSL https://clin-app.github.io/clin/install.sh | CLIN_GUI=1 bash  # anche
 irm https://clin-app.github.io/clin/install.ps1 | iex                    # app desktop per Windows (PowerShell)
 ~/.clin/app/.venv/bin/python ~/.clin/app/clin.py ner installa     # modello CLINER (~800 MB), anche per aggiornarlo
 ~/.clin/app/.venv/bin/python ~/.clin/app/clin.py disinstalla      # --tutto cancella anche le tabelle</code></pre>
-      <p>Requisiti: macOS o Linux (Windows tramite WSL o con l’installer dell’app desktop), Python 3.10 o successivo. Nessun permesso di amministratore. I comandi si incollano nel Terminale o in PowerShell: niente file scaricati dal browser, quindi macOS non chiede l’autorizzazione in Privacy e sicurezza e Windows non mostra l’avviso di SmartScreen. Claude Code: <code>/plugin marketplace add clin-app/clin</code>, poi <code>/plugin install clin@clin</code>, poi <code>/clin modello</code> per CLINER.</p>
+      <p>Requisiti: macOS o Linux (Windows tramite WSL o con l’installer dell’app desktop), Python 3.10 o successivo: se manca, l’installer ne aggiunge uno nella cartella di Clin. Su Windows l’installer aggiunge anche CLINER. Nessun permesso di amministratore. I comandi si incollano nel Terminale o in PowerShell: niente file scaricati dal browser, quindi macOS non chiede l’autorizzazione in Privacy e sicurezza e Windows non mostra l’avviso di SmartScreen. Claude Code: <code>/plugin marketplace add clin-app/clin</code>, poi <code>/plugin install clin@clin</code>, poi <code>/clin modello</code> per CLINER.</p>
       <h3 id="comandi">Riga di comando</h3>
       <table>
         <thead><tr><th>Comando</th><th>Funzione</th></tr></thead>

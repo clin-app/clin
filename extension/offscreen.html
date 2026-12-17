@@ -1,4 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
+<!-- il motore che vede i dati reali parla solo con GitHub, da cui scarica il modello: nessun'altra connessione -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' data: blob: https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com">
 <title>Clin – motore</title>
 <script type="module" src="offscreen.js"></script>

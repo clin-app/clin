@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Clin</title>
+<link rel="stylesheet" href="lato.css">
+<script src="lingua.js"></script>
+<script type="module" src="lato.js"></script>
+</head>
+<body>
+<header>
+  <img src="icons/128.png" alt="" width="36" height="36">
+  <ol class="passi">
+    <li data-p="1"><span>Raccogli</span></li><li data-p="2"><span>Controlla</span></li><li data-p="3"><span>Scrivi</span></li>
+  </ol>
+  <button class="ib" id="apri-ia" type="button" title="IA che scrive" aria-label="IA che scrive"><svg viewBox="0 0 24 24" class="i"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+</header>
+<p class="avviso" id="avviso" role="status" hidden></p>
+
+<!-- 1. Raccogli -->
+<main data-s="raccogli">
+  <div class="corpo">
+    <h1>Che cosa devo scrivere?</h1>
+    <textarea id="richiesta" rows="4" aria-label="Che cosa devo scrivere?" placeholder="Scrivimi la lettera di dimissione di questo paziente"></textarea>
+    <div class="idee">
+      <button type="button">Lettera di dimissione</button><button type="button">Relazione per il medico curante</button><button type="button">Sintesi del ricovero</button>
+    </div>
+    <h2>Da dove prendo i dati</h2>
+    <ul id="fonti"></ul>
+    <p class="nota" id="fonti-vuote">Nessuna pagina. Aprire la cartella del paziente e fare clic sull’icona di Clin nella barra del browser.</p>
+    <div class="riga">
+      <button class="b" id="piu-pagina" type="button"><svg viewBox="0 0 24 24" class="i"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 9.5h16"/></svg>Pagina aperta</button>
+      <button class="b" id="piu-schede" type="button" hidden><svg viewBox="0 0 24 24" class="i"><rect x="4" y="8" width="12" height="11" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v8"/></svg>Altre schede del sito</button>
+      <button class="b" id="piu-file" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M14 3.5H7.5A1.5 1.5 0 0 0 6 5v14a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7.5z"/><path d="M14 3.5v4h4"/></svg>File</button>
+      <input id="file" type="file" multiple hidden accept=".pdf,.docx,.pptx,.txt,.md,.eml,.msg,.doc,.rtf,.csv,.tsv,.jpg,.jpeg,.png,.heic,.webp">
+    </div>
+    <ul id="schede" hidden></ul>
+    <details>
+      <summary>Esempio di stile <span>facoltativo</span></summary>
+      <textarea id="esempio" rows="5" aria-label="Esempio di stile" placeholder="Incollare qui una lettera già scritta: ne copio lo stile, non i dati."></textarea>
+    </details>
+  </div>
+  <footer>
+    <button class="b pri" id="avanti" type="button">Copri i dati e controlla</button>
+    <p class="nota centro">Fin qui tutto resta su questo computer.</p>
+  </footer>
+</main>
+
+<!-- attesa: copertura dei dati oppure scrittura -->
+<main data-s="attesa" hidden>
+  <div class="corpo attesa">
+    <div class="foglio" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <h1 id="attesa-t" aria-live="polite"></h1>
+    <p class="nota centro" id="attesa-s"></p>
+    <button class="b" id="ferma" type="button">Annulla</button>
+  </div>
+</main>
+
+<!-- 2. Controlla -->
+<main data-s="controlla" hidden>
+  <div class="testa">
+    <h1 id="conta"></h1>
+    <p class="nota">Manca qualcosa? Selezionarlo nel testo. Coperto per errore? Fare clic sul dato.</p>
+    <div class="seg" role="tablist">
+      <button type="button" role="tab" data-v="testo" aria-selected="true">Ciò che riceve l’IA</button><button type="button" role="tab" data-v="dati" aria-selected="false">Dati coperti</button>
+    </div>
+  </div>
+  <div class="corpo vista">
+    <div id="testo" translate="no" tabindex="0"></div>
+    <div id="dati" hidden></div>
+  </div>
+  <button class="b pri" id="copri-sel" type="button" hidden>Copri la selezione</button>
+  <footer>
+    <form id="aggiungi"><input id="parola" aria-label="Altro dato da coprire" placeholder="Altro dato da coprire"><button class="b" type="submit">Copri</button></form>
+    <p class="nota" id="note-motore" hidden></p>
+    <div class="riga"><button class="b" id="indietro" type="button">Indietro</button><button class="b pri largo" id="scrivi" type="button">È tutto coperto, scrivi</button></div>
+    <p class="nota centro" id="destino"></p>
+  </footer>
+</main>
+
+<!-- 3. Lettera -->
+<main data-s="lettera" hidden>
+  <div class="testa">
+    <h1>Bozza pronta</h1>
+    <p class="nota">Scritta con l’IA: va letta, corretta e firmata dal medico. I nomi veri sono stati rimessi su questo computer.</p>
+    <ul id="allarmi"></ul>
+  </div>
+  <div class="corpo vista"><div id="lettera" translate="no" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Bozza"></div></div>
+  <footer>
+    <form id="modifica"><input id="cambia" aria-label="Chiedi una modifica" placeholder="Chiedi una modifica: più breve, aggiungi la terapia…"><button class="b" type="submit">Invia</button></form>
+    <div class="riga"><button class="b" id="nuova" type="button">Nuovo documento</button><button class="b pri largo" id="copia" type="button">Copia</button></div>
+    <p class="nota centro">Chiudendo la barra il testo si cancella.</p>
+  </footer>
+</main>
+
+<!-- IA che scrive -->
+<main data-s="ia" hidden>
+  <div class="corpo">
+  <form id="ia">
+    <h1>Chi scrive il documento?</h1>
+    <p class="nota">Riceve solo il testo con i dati coperti, dopo il controllo del medico.</p>
+    <p class="nota forte" id="ia-gestita" hidden>Scelta dalla struttura: non si può cambiare.</p>
+    <fieldset id="ia-campi">
+      <div class="scelte" id="ia-tipo" role="radiogroup" aria-label="IA">
+        <label class="scelta"><input type="radio" name="tipo" value="clin"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><path d="M12 4v16M5 8l14 8M19 8L5 16"/></svg></span><b>Servizio Clin: Gemini su server in UE</b></label>
+        <label class="scelta"><input type="radio" name="tipo" value="claude"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><path d="M12 4.5l1.9 5.6 5.6 1.9-5.6 1.9L12 19.5l-1.9-5.6L4.5 12l5.6-1.9z"/></svg></span><b>Claude (Anthropic)</b></label>
+        <label class="scelta"><input type="radio" name="tipo" value="compatibile"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><path d="M5 20V6a1.5 1.5 0 0 1 1.5-1.5h7A1.5 1.5 0 0 1 15 6v14M15 10h2.5A1.5 1.5 0 0 1 19 11.5V20M3 20h18M10 8v4M8 10h4"/></svg></span><b>OpenAI, Azure, Mistral o IA dell’ospedale</b></label>
+        <label class="scelta"><input type="radio" name="tipo" value="locale"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 20h6M12 16v4"/></svg></span><b>IA su questo computer (Ollama)</b></label>
+      </div>
+      <p class="nota" id="ia-nota"></p>
+      <label id="ia-r-url">Indirizzo<input id="ia-url" type="url" spellcheck="false" autocomplete="off" placeholder="https://"></label>
+      <label id="ia-r-chiave">Chiave d’accesso<input id="ia-chiave" type="password" autocomplete="off" spellcheck="false"></label>
+      <label class="spunta" id="ia-r-ricorda"><input id="ia-ricorda" type="checkbox"><span>Ricorda la chiave su questo computer</span></label>
+      <label id="ia-r-modello">Modello<input id="ia-modello" list="ia-modelli" spellcheck="false" autocomplete="off"></label>
+      <datalist id="ia-modelli"></datalist>
+      <label class="spunta" id="ia-r-dpa"><input id="ia-dpa" type="checkbox"><span>La struttura ha un accordo sul trattamento dei dati con questo fornitore (art. 28 GDPR). I dati pseudonimizzati restano dati personali.</span></label>
+    </fieldset>
+    <p class="esito" id="ia-esito" role="status" hidden></p>
+    <div class="riga"><button class="b" id="ia-chiudi" type="button">Indietro</button><button class="b pri largo" id="ia-salva" type="submit">Prova e salva</button></div>
+    <p class="nota centro">La prova non invia alcun testo.</p>
+  </form>
+  <details id="conto">
+    <summary>Account Clin <span>della struttura</span></summary>
+    <form id="conto-fuori">
+      <label id="conto-r-url">Indirizzo del servizio<input id="conto-url" type="url" required spellcheck="false" placeholder="https://"></label>
+      <label>Email<input id="conto-email" type="email" required autocomplete="username"></label>
+      <label>Password<input id="conto-password" type="password" required autocomplete="current-password"></label>
+      <label id="conto-r-codice" hidden>Codice di verifica<input id="conto-codice" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
+      <p class="esito male" id="conto-esito" role="alert" hidden></p>
+      <button class="b pri" id="conto-entra" type="submit">Entra</button>
+    </form>
+    <div id="conto-dentro" hidden><p class="nota forte" id="conto-chi" translate="no"></p><button class="b" id="conto-esci" type="button">Esci dall’account</button></div>
+    <p class="nota">Con l’account la struttura riceve solo conteggi: quante volte si usa Clin, dove, con quali tipi di documento e quanti dati sono stati coperti. Mai testi, nomi di file o conversazioni. Senza account non parte nulla.</p>
+  </details>
+  </div>
+</main>
+</body>
+</html>

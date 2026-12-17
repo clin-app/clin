@@ -65,11 +65,43 @@ class TestDocumentazione(unittest.TestCase):
     def test_formati_supportati(self):
         """Ogni formato che le copie accettano e' citato nella guida tecnica."""
         names = {".pdf": "PDF", ".docx": "Word", ".pptx": "PowerPoint", ".xlsx": "Excel", ".csv": "CSV",
-                 ".jpg": "JPG", ".png": "PNG", ".sav": "SPSS", ".dta": "Stata", ".sas7bdat": "SAS"}
+                 ".jpg": "JPG", ".png": "PNG", ".tiff": "TIFF", ".msg": ".msg", ".eml": ".eml", ".doc": ".doc", ".rtf": ".rtf", ".sav": "SPSS", ".dta": "Stata", ".sas7bdat": "SAS"}
         guida = read(GUIDA)
-        src = read("clin_mcp.py") + read("clin_text.py") + read("anonymize_engine.py")
+        src = read("clin_mcp.py") + read("clin_text.py") + read("anonymize_engine.py") + read("clin_formati.py") + read("clin_ocr.py")
         missing = sorted(n for ext, n in names.items() if ext in src and n not in guida)
         self.assertFalse(missing, f"formati da descrivere nella guida tecnica: {missing}")
+
+    def test_pacchetti_con_tutti_i_moduli(self):
+        """Docker e plugin portano ogni modulo di Clin che i loro file importano."""
+        for pack in ("deploy/Dockerfile", "piattaforma/Dockerfile", "tools/plugin_branch.py"):
+            files = set(re.findall(r"\b((?:clin|anonymize|tabular)\w*\.py)\b", read(pack)))
+            need = {f"{m}.py" for f in files if (ROOT / f).exists()
+                    for m in re.findall(r"^(?:from|import) ((?:clin|anonymize|tabular)\w*)", read(f), re.M)}
+            self.assertFalse(sorted(need - files), f"moduli da aggiungere in {pack}")
+
+    def test_piattaforma(self):
+        """Permessi, variabili, comandi e percorsi della piattaforma sono descritti; l'informativa dice che cosa parte."""
+        guida, deploy, server = read(GUIDA), read(SERVER), read("piattaforma/server.py")
+        capitolo = guida.split('<section id="piattaforma">')[1].split("</section>")[0]
+        for rotta in set(re.findall(r'"(/v1/[a-z/]+)"', server)):
+            self.assertIn(rotta, capitolo)
+        variabili = set(re.findall(r'environ(?:\.get\(|\[)"(\w+)"', server + read("piattaforma/gemini.py"))) - {"CLIN_DIMOSTRAZIONE", "GOOGLE_TOKEN"}
+        self.assertGreater(len(variabili), 4)
+        for v in variabili:
+            self.assertIn(f"`{v}`", deploy)
+        for comando in ("admin", "copia", "verifica"):
+            self.assertIn(f"piattaforma/server.py {comando}", deploy)
+        self.assertEqual(len(re.findall(r'^    "\w+": "', re.sub(r', "', ',\n    "', read("piattaforma/archivio.py").split("PERMESSI = {")[1].split("}")[0]), re.M)), 10, "permesso nuovo: aggiornare guida e cruscotto")
+        for doc in ("docs/privacy.html", "docs/index.html", GUIDA, "extension/lato.html"):
+            self.assertRegex(read(doc), r"(?i)mai (testi|che cosa)|testi, nomi dei file e conversazioni non|un testo, un nome di file", doc)
+        self.assertIn("barra laterale", guida.lower())
+
+    def test_lingue_dell_interfaccia(self):
+        langs = re.search(r"LANGS = \{(.*?)\}", read("clin_lingua.py")).group(1)
+        self.assertEqual(re.findall(r'"(\w\w)"', langs), re.findall(r'"(\w\w)"', re.search(r"LINGUE = \[(.*?)\]", read("web/lingua.js")).group(1)))
+        for doc in (HOME, GUIDA, "README.md"):
+            for name in ("inglese", "francese", "tedesco"):
+                self.assertIn(name, read(doc), doc)
 
     def test_hl7_segmenti_nella_guida(self):
         rules = set(re.findall(r'\("([A-Z0-9]{3})", \d+\): "', read("clin_sanitario.py")))

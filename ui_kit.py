@@ -4,7 +4,7 @@ Clin - Sistema di design dell'interfaccia.
 Raccoglie palette, tipografia, icone vettoriali e componenti riutilizzabili,
 in modo che `clin_gui` si occupi solo della logica applicativa.
 
-Impostazione visiva: superfici chiare su fondo caldo neutro, bordi a filo di
+Impostazione visiva, la stessa del cruscotto: schede bianche su fondo grigio, bordi a filo di
 capello invece di ombre, angoli ampi, spaziature su griglia da 8 px, icone a
 tratto e micro-animazioni brevi.
 """
@@ -26,42 +26,45 @@ from PySide6.QtWidgets import (
     QSizePolicy, QVBoxLayout, QWidget,
 )
 
+from clin_lingua import t
+
 # --------------------------------------------------------------------------
-# Palette (Gold Label, vedi STILE.md)
+# Palette (gli stessi colori di piattaforma/web/stile.css)
 # --------------------------------------------------------------------------
-CANVAS = "#ffffff"        # fondo di pagina
+CANVAS = "#f5f5f4"        # fondo di pagina
 SURFACE = "#ffffff"       # controlli, menu, dialoghi
-SOFT = "#f3f4f1"          # card e pannelli (superfici, non bordi)
-SURFACE_ALT = "#ffffff"   # campi di testo sopra le card Soft
-SURFACE_SUNK = "#e9ebe6"  # hover, tracce, aree incassate (Soft 2)
+SOFT = "#f7f7f6"          # aree dentro le schede
+SURFACE_ALT = "#ffffff"   # campi di testo
+SURFACE_SUNK = "#efefed"  # hover, tracce, aree incassate (Soft 2)
 
-INK = "#101411"           # testo principale
-INK_SOFT = "#101411"      # etichette dei controlli
-MUTED = "#6a706b"         # testo secondario (Ink 2)
-FAINT = "#9ba19c"         # testo terziario (Ink 3)
+INK = "#0f1210"           # testo principale
+INK_SOFT = "#0f1210"      # etichette dei controlli
+MUTED = "#50544f"         # testo secondario (Ink 2)
+FAINT = "#6c706b"         # testo terziario (Ink 3)
 
-HAIRLINE = "#e4e6e1"      # filetti (Line)
-BORDER = "#dcdfd8"        # bordi dei campi
+HAIRLINE = "#ebebe9"      # filetti (Line)
+BORDER = "#dfdfdc"        # bordi dei campi
 
 ACCENT = "#d4f06b"        # Lime: un solo elemento in evidenza per schermata
 ACCENT_HOVER = "#c6e555"  # Lime 2
 ACCENT_PRESS = "#b8d84a"
 ACCENT_SOFT = "#eef7cc"   # selezioni
-ACCENT_LINE = "#d9ec95"
+ACCENT_BG = "#f8fce9"     # riga scelta
+ACCENT_LINE = "#a8ca36"   # suo bordo, avanzamento
 ACCENT_INK = "#3c7a4b"    # Forest 2: icone, link e fuochi in colore d'accento
 
 FOREST = "#173d26"
 FOREST_2 = "#3c7a4b"
 
 SUCCESS = "#3c7a4b"
-SUCCESS_SOFT = "#e7f0e8"
-WARNING = "#b8640a"
-WARNING_SOFT = "#f8ecdd"
-DANGER = "#c8312f"
-DANGER_SOFT = "#f9e7e6"
+SUCCESS_SOFT = "#e6f6e8"
+WARNING = "#8a4b06"
+WARNING_SOFT = "#fef3e8"
+DANGER = "#b3322f"
+DANGER_SOFT = "#fdecec"
 
-# Raggi e spaziature (STILE.md par. 4)
-R_SM, R_MD, R_LG, R_PILL = 10, 14, 20, 999
+# Raggi
+R_SM, R_MD, R_LG, R_PILL = 9, 13, 18, 999
 FONT_FAMILY = "Albert Sans"
 FONT_STACK = f'"{FONT_FAMILY}", -apple-system, "Helvetica Neue", Arial, sans-serif'
 MONO_STACK = '"SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, monospace'
@@ -200,7 +203,7 @@ def icon(name: str, color: str = INK_SOFT, size: int = 18, width: float = 1.6) -
 BTN_PRIMARY = f"""
     QPushButton {{
         background-color: {ACCENT}; color: {INK}; border: none;
-        border-radius: 21px; padding: 0 22px; min-height: 42px;
+        border-radius: {R_SM}px; padding: 0 22px; min-height: 42px;
         font-size: 14px; font-weight: 500; text-align: center;
     }}
     QPushButton:hover {{ background-color: {ACCENT_HOVER}; }}
@@ -211,9 +214,9 @@ BTN_PRIMARY = f"""
 BTN_SECONDARY = f"""
     QPushButton {{
         background-color: {SURFACE}; color: {INK}; border: 1px solid {HAIRLINE};
-        border-radius: 16px; padding: 7px 15px; font-size: 13px; font-weight: 500;
+        border-radius: {R_SM}px; padding: 7px 15px; font-size: 13px; font-weight: 500;
     }}
-    QPushButton:hover {{ background-color: {SURFACE_SUNK}; border-color: {SURFACE_SUNK}; }}
+    QPushButton:hover {{ background-color: {SOFT}; }}
     QPushButton:pressed {{ background-color: {BORDER}; }}
     QPushButton:disabled {{ color: {FAINT}; background-color: {SOFT}; }}
 """
@@ -221,7 +224,7 @@ BTN_SECONDARY = f"""
 BTN_DARK = f"""
     QPushButton {{
         background-color: {INK}; color: #ffffff; border: none;
-        border-radius: 16px; padding: 7px 16px; font-size: 13px; font-weight: 500;
+        border-radius: {R_SM}px; padding: 7px 16px; font-size: 13px; font-weight: 500;
     }}
     QPushButton:hover {{ background-color: #2a302b; }}
     QPushButton:disabled {{ background-color: {SURFACE_SUNK}; color: {FAINT}; }}
@@ -230,9 +233,9 @@ BTN_DARK = f"""
 BTN_GHOST = f"""
     QPushButton {{
         background-color: transparent; color: {MUTED}; border: none;
-        border-radius: 15px; padding: 6px 13px; font-size: 13px; font-weight: 500;
+        border-radius: {R_SM}px; padding: 6px 13px; font-size: 13px; font-weight: 500;
     }}
-    QPushButton:hover {{ background-color: {SOFT}; color: {INK}; }}
+    QPushButton:hover {{ background-color: {SURFACE_SUNK}; color: {INK}; }}
     QPushButton:pressed {{ background-color: {SURFACE_SUNK}; }}
     QPushButton:disabled {{ color: {FAINT}; }}
 """
@@ -240,15 +243,15 @@ BTN_GHOST = f"""
 BTN_DANGER = f"""
     QPushButton {{
         background-color: {DANGER_SOFT}; color: {DANGER}; border: none;
-        border-radius: 16px; padding: 7px 15px; font-size: 13px; font-weight: 500;
+        border-radius: {R_SM}px; padding: 7px 15px; font-size: 13px; font-weight: 500;
     }}
-    QPushButton:hover {{ background-color: #f3d6d4; }}
+    QPushButton:hover {{ background-color: #f9dcdb; }}
 """
 
 BTN_ICON = f"""
     QPushButton {{
         background-color: transparent; border: none;
-        border-radius: 14px; padding: 5px;
+        border-radius: 8px; padding: 5px;
     }}
     QPushButton:hover {{ background-color: {SURFACE_SUNK}; }}
     QPushButton:pressed {{ background-color: {BORDER}; }}
@@ -292,13 +295,13 @@ def make_button(
 # Contenitori
 # --------------------------------------------------------------------------
 class Panel(QFrame):
-    """Card Soft senza bordo, raggio 20 (STILE.md: superfici, non bordi)."""
+    """Scheda bianca con filetto sottile."""
 
     def __init__(self, padding: int = 22, spacing: int = 12):
         super().__init__()
         self.setObjectName("panel")
         self.setStyleSheet(
-            f"QFrame#panel {{ background-color: {SOFT}; border: none;"
+            f"QFrame#panel {{ background-color: {SURFACE}; border: 1px solid {HAIRLINE};"
             f" border-radius: {R_LG}px; }}"
         )
         self.body = QVBoxLayout(self)
@@ -308,11 +311,9 @@ class Panel(QFrame):
     def add_header(self, title: str, icon_name: Optional[str] = None, hint: str = "") -> QHBoxLayout:
         row = QHBoxLayout()
         row.setSpacing(8)
-        # Etichetta di sezione: "// TITOLO", senza icone decorative (STILE.md par. 3 e 9).
-        label = QLabel(f'<span style="color:{FAINT}">//</span> {title.upper()}')
-        label.setTextFormat(Qt.RichText)
+        label = QLabel(t(title).upper())
         label.setStyleSheet(
-            f"color: {MUTED}; font-size: 12px; font-weight: 500; letter-spacing: 0.8px;"
+            f"color: {FAINT}; font-size: 11.5px; font-weight: 500; letter-spacing: 0.6px;"
         )
         row.addWidget(label)
         if hint:
@@ -399,7 +400,7 @@ class Switch(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        track_off, track_on = QColor(BORDER), QColor(FOREST_2)
+        track_off, track_on = QColor(BORDER), QColor("#6f8f12")
         t = self._offset
         track = QColor(
             int(track_off.red() + (track_on.red() - track_off.red()) * t),
@@ -474,7 +475,7 @@ class Segmented(QWidget):
         frame.setObjectName("segFrame")
         frame.setStyleSheet(
             f"QFrame#segFrame {{ background-color: {SURFACE_SUNK}; border: none;"
-            f" border-radius: 17px; }}"
+            f" border-radius: 10px; }}"
         )
         inner = QHBoxLayout(frame)
         inner.setContentsMargins(3, 3, 3, 3)
@@ -515,13 +516,13 @@ class Segmented(QWidget):
             if active:
                 btn.setStyleSheet(
                     f"QPushButton {{ background-color: {SURFACE}; color: {INK};"
-                    f" border: none; border-radius: 14px;"
+                    f" border: none; border-radius: 7px;"
                     f" padding: 6px 13px; font-size: 12.5px; font-weight: 500; }}"
                 )
             else:
                 btn.setStyleSheet(
                     f"QPushButton {{ background-color: transparent; color: {MUTED};"
-                    f" border: none; border-radius: 14px;"
+                    f" border: none; border-radius: 7px;"
                     f" padding: 6px 13px; font-size: 12.5px; font-weight: 500; }}"
                     f"QPushButton:hover {{ color: {INK}; }}"
                 )
@@ -580,9 +581,9 @@ def app_stylesheet() -> str:
         QTreeWidget::item {{
             padding: 6px 4px; border-radius: 0; min-height: 22px;
         }}
-        QTreeWidget::item:hover {{ background-color: {SURFACE_ALT}; }}
+        QTreeWidget::item:hover {{ background-color: {SOFT}; }}
         QTreeWidget::item:selected {{
-            background-color: {ACCENT_SOFT}; color: {INK}; font-weight: 500;
+            background-color: {ACCENT_BG}; color: {INK}; font-weight: 500;
         }}
         QTreeWidget::indicator {{
             width: 15px; height: 15px; border: 1.4px solid {BORDER};
@@ -639,7 +640,7 @@ def app_stylesheet() -> str:
             border: none; background-color: {SURFACE_SUNK}; border-radius: 3px;
             color: transparent; min-height: 5px; max-height: 5px;
         }}
-        QProgressBar::chunk {{ background-color: {FOREST_2}; border-radius: 3px; }}
+        QProgressBar::chunk {{ background-color: {ACCENT_LINE}; border-radius: 3px; }}
 
         QScrollArea {{ background-color: transparent; border: none; }}
         QScrollBar:vertical {{ background: transparent; width: 9px; margin: 2px; }}

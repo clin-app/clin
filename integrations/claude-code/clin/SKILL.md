@@ -99,8 +99,10 @@ normalmente, con i segnaposto al posto dei nomi.
   aprirle da li' con `Read`, dove si vedono come immagini. Altrove un PDF o un'immagine
   viene mostrato com'e' solo se Clin vi riconosce segnaposto, pseudonimi o date spostate
   e nessun dato personale; negli altri casi restituisce il solo testo, per prudenza.
-- Se `avvia` segnala formati lasciati chiusi (DICOM, posta, vecchi `.doc`/`.xls`/`.ppt`,
+- Se `avvia` segnala formati lasciati chiusi (DICOM, vecchi `.xls`/`.ppt`,
   documenti Apple...), dirlo all'utente: vanno esportati in PDF, Word, Excel o CSV.
+- Email (`.msg`, `.eml`), `.doc` e `.rtf` diventano copie di testo. Gli allegati delle email
+  non vengono letti: la copia dice quanti sono, chiedere all'utente di salvarli nella cartella.
 - Se nella cartella ci sono articoli o linee guida che non contengono dati di pazienti
   e servono con i nomi degli autori in chiaro, l'utente puo' escluderli dal proprio
   terminale con `escludi "<file o cartella>"`: indicarglielo, non eseguirlo.

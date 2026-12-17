@@ -43,8 +43,8 @@ TOOLS = [
         "name": "anonimizza_documento",
         "title": "Leggi un documento sanitario pseudonimizzato",
         "description": (
-            "Apre un documento sul computer dell'utente (PDF, Word .docx, Excel, CSV, "
-            "TXT, immagini JPG/PNG lette con OCR) e ne restituisce il testo con i dati sensibili sostituiti da "
+            "Apre un documento sul computer dell'utente (PDF, Word, email .msg/.eml, Excel, CSV, "
+            "TXT, immagini JPG/PNG/TIFF lette con OCR) e ne restituisce il testo con i dati sensibili sostituiti da "
             "segnaposto ([PAZIENTE_1], [ID_1], [DATA_NASCITA_1], [MEDICO_1]...). "
             "Il contenuto originale non viene mai trasmesso."
         ),
@@ -225,7 +225,7 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None)
     stat_files = [f for f in closed_files if f.suffix.lower() in STAT_EXT]
     total += len(stat_files)
     if not total and not closed_files:
-        return ("Nessun documento supportato (PDF, Word, PowerPoint, TXT, JPG, PNG, CSV, TSV, Excel, SPSS, Stata, SAS) "
+        return ("Nessun documento supportato (PDF, Word, PowerPoint, email, TXT, JPG, PNG, TIFF, CSV, TSV, Excel, SPSS, Stata, SAS) "
                 "nel percorso indicato.")
     shift = clin_settings.date_shift()
     import anonymize_engine

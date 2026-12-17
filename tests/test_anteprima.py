@@ -55,5 +55,58 @@ class TestRiquadri(unittest.TestCase):
                 self.assertTrue(dark, (i, zoom))
 
 
+@unittest.skipIf(fitz is None, "PySide6 o PyMuPDF non installati")
+class TestFinestra(unittest.TestCase):
+    """La finestra intera, con preferenze e dati in una cartella temporanea (mai quelli dell'utente)."""
+
+    def window(self, **prefs):
+        from unittest import mock
+        from PySide6.QtCore import QSettings
+        self.app = QApplication.instance() or QApplication([])
+        import clin_gui
+        tmp = tempfile.mkdtemp()
+        store = QSettings(str(Path(tmp) / "prova.ini"), QSettings.IniFormat)
+        for k, v in {"paths/input": tmp, "lists/whitelist": "Pediatria", **prefs}.items():
+            store.setValue(k, v)
+        for p in (mock.patch.dict(os.environ, {"CLIN_LLM": "0", "CLIN_DATI": tmp}),
+                  mock.patch.object(clin_gui, "QSettings", lambda *a: store)):
+            p.start()
+            self.addCleanup(p.stop)
+        w = clin_gui.ClinMainWindow()
+        self.addCleanup(w.deleteLater)
+        return w
+
+    def test_annulla_e_ripeti(self):
+        w = self.window()
+        lists = lambda: (w.txt_custom.lines(), w.txt_whitelist.lines())  # noqa: E731
+        w.add_to_blacklist("Bianchi")
+        w.add_to_whitelist("Cardiologia")
+        w.add_to_whitelist("Cardiologia")     # gia' presente: niente da annullare
+        w._travel(w._past, w._future)
+        self.assertEqual(lists(), (["Bianchi"], ["Pediatria"]))
+        w._travel(w._past, w._future)
+        self.assertEqual(lists(), ([], ["Pediatria"]))
+        w._travel(w._past, w._future)         # finite: nessun effetto
+        w._travel(w._future, w._past)
+        self.assertEqual(lists(), (["Bianchi"], ["Pediatria"]))
+        w.add_to_blacklist("Verdi")           # una scelta nuova cancella il «ripeti»
+        self.assertEqual(w._future, [])
+
+    def test_finestra_in_tedesco(self):
+        import clin_lingua
+        from PySide6.QtWidgets import QPushButton
+        app = QApplication.instance() or QApplication([])  # noqa: F841
+        clin_lingua.install("de")
+        self.addCleanup(clin_lingua.load, "it")
+        w = self.window()
+        texts = {b.text() for b in w.findChildren(QPushButton)}
+        self.assertIn("Pseudonymisierung starten", texts)
+        self.assertIn("Bearbeiten", [a.text() for a in w.menuBar().actions()])
+        self.assertEqual(w.txt_whitelist.lines(), ["Pediatria"])    # cio' che scrive l'utente non si traduce
+        if os.environ.get("CLIN_FOTO"):      # controllo a occhio: CLIN_FOTO=/percorso/finestra.png
+            w.resize(1400, 860)
+            w.grab().save(os.environ["CLIN_FOTO"])
+
+
 if __name__ == "__main__":
     unittest.main()

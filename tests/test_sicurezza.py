@@ -497,7 +497,7 @@ class TestRevisioneEstensione(unittest.TestCase):
     def test_elenco_lasciare_in_chiaro_e_aggiungere(self):
         clin_web.review("[]", "[]")
         out = json.loads(clin_web.run_text(self.TXT, 10, "{}"))["text"]
-        found = dict((o, ph) for ph, o in json.loads(clin_web.review_found()))
+        found = dict((o, ph) for ph, o, _ in json.loads(clin_web.review_found()))
         self.assertIn("ROSSINI MARCO", found)
         self.assertIn("Verdi Luca", found)
         self.assertNotIn("Verdi", out)
@@ -506,7 +506,33 @@ class TestRevisioneEstensione(unittest.TestCase):
         self.assertIn("Dott. Verdi Luca", out)
         self.assertNotIn("MONTEROTONDO", out)
         self.assertNotIn("ROSSINI", out)
-        self.assertIn("MONTEROTONDO", [o for _, o in json.loads(clin_web.review_found())])
+        self.assertIn("MONTEROTONDO", [o for _, o, _ in json.loads(clin_web.review_found())])
+
+    def test_nome_scelto_per_un_segnaposto(self):
+        def run(names, previous="{}"):
+            clin_web.review("[]", "[]", json.dumps(names))
+            return json.loads(clin_web.run_text(self.TXT, 10, previous))
+        clin_web.review("[]", "[]")
+        clin_web.run_text(self.TXT, 10, "{}")
+        ph = {o: p for p, o, _ in json.loads(clin_web.review_found())}
+        patient, doctor = ph["ROSSINI MARCO"], ph["Verdi Luca"]
+        res = run({patient: "caso à 2"})
+        self.assertIn("[CASO_A_2]", res["text"])
+        self.assertNotIn(patient, res["text"])
+        self.assertIn(["[CASO_A_2]", "ROSSINI MARCO", patient], json.loads(clin_web.review_found()))
+        self.assertIn("ROSSINI MARCO", clin_web.restore("Dimettere [CASO_A_2].", json.dumps(res["mapping"])))
+        # stesso nome per due persone diverse: numeri diversi, mai due dati sotto lo stesso segnaposto
+        text = run({patient: "caso", doctor: "caso"})["text"]
+        self.assertIn("[CASO_1]", text)
+        self.assertIn("[CASO_2]", text)
+        # i nomi che assegna Clin restano suoi; senza lettere resta quello di prima
+        text = run({patient: doctor.strip("[]")})["text"]
+        self.assertIn("[MEDICO_BIS_1]", text)
+        self.assertIn(doctor, text)
+        self.assertIn(patient, run({patient: "123 !"})["text"])
+        # la tabella di prima non cambia il risultato alla ripetizione
+        first = run({patient: "caso A"})
+        self.assertEqual(run({patient: "caso A"}, json.dumps(first["mapping"]))["text"], first["text"])
 
     def test_file_coperti_rispettano_la_revisione(self):
         clin_web.review(json.dumps(["Verdi Luca"]), "[]")

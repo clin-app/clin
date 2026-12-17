@@ -21,7 +21,7 @@ async function boot() {
   if (!booting) booting = (async () => {
     const { loadPyodide } = await import("./vendor/pyodide/pyodide.mjs");
     const pyodide = await loadPyodide({ indexURL: new URL("vendor/pyodide/", location.href).href });
-    for (const f of ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_web.py"]) {
+    for (const f of ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_formati.py", "clin_web.py"]) {
       pyodide.FS.writeFile(f, await (await fetch(`py/${f}`)).text());
     }
     pyodide.runPython("import sys; sys.path.insert(0, '.')");
@@ -517,6 +517,12 @@ function viaFSout(data, ext, fn) {
 
 const b64of = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x2000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x2000)); return btoa(s); };
 
+// TIFF (fax, scanner): diventa un PDF e segue la strada dei PDF scansionati
+function tiffPdf(data) {
+  viaFS(data, ".tif", (p) => py.tiff_to_pdf(p, "/tmp/pagine.pdf"));
+  try { return fs.readFile("/tmp/pagine.pdf"); } finally { fs.unlink("/tmp/pagine.pdf"); }
+}
+
 async function redact(items, state) {
   await boot();
   const files = [], notes = [];
@@ -526,9 +532,9 @@ async function redact(items, state) {
       const dot = it.name.lastIndexOf(".");
       const stem = dot > 0 ? it.name.slice(0, dot) : it.name, ext = dot > 0 ? it.name.slice(dot).toLowerCase() : "";
       let out, type = it.type || "application/octet-stream", outExt = ext, pages = [], boxes = [], previewText = "";
-      if (it.kind === "PDF") {
-        const r = await redactPdf(data, state, slot);
-        out = r.bytes; type = "application/pdf"; pages = r.previews || []; boxes = r.boxes || [];
+      if (it.kind === "PDF" || it.kind === "TIFF") {
+        const r = await redactPdf(it.kind === "TIFF" ? slot.tiff || (slot.tiff = tiffPdf(data)) : data, state, slot);
+        out = r.bytes; type = "application/pdf"; outExt = ".pdf"; pages = r.previews || []; boxes = r.boxes || [];
         if (r.ocr) notes.push(r.weak ? `${it.name}: alcune pagine scansionate sono poco leggibili per l'OCR: controllare che nessun dato sia sfuggito.` : `${it.name}: pagine scansionate lette con OCR, verificare.`);
       } else if (it.kind === "foto") {
         const r = await redactImage(data, it.type, state, slot);
@@ -546,8 +552,9 @@ async function redact(items, state) {
         const res = JSON.parse(r);
         state.book = res.book; state.map = { ...state.map, ...res.mapping }; out = b;
         try { previewText = viaFS(b, ext, (p) => py.table_text(p)).slice(0, 12000); } catch (_) {}
-      } else {  // testo semplice: stesso file, con i segnaposto
-        const text = new TextDecoder().decode(data);
+      } else {  // testo semplice, email, vecchi .doc e .rtf: un file di testo con i segnaposto
+        const text = viaFS(data, ext, (p) => py.extract(p));
+        if (!/^\.(txt|md)$/.test(ext)) { outExt = ".txt"; type = "text/plain"; }
         await withNer([text]);
         const res = JSON.parse(py.run_bundle(JSON.stringify([{ titolo: "", pagine: [text] }]), 10, JSON.stringify(state.map)));
         state.map = { ...state.map, ...res.mapping }; out = new TextEncoder().encode(res.text);
@@ -585,7 +592,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
         activeTabId = msg.tabId || null;
         await boot();
         const rv = msg.review || {};
-        py.review(JSON.stringify(rv.keep || []), JSON.stringify(rv.add || []));
+        py.review(JSON.stringify(rv.keep || []), JSON.stringify(rv.add || []), JSON.stringify(rv.labels || {}));
         try {
           const res = msg.op === "anonymize"
             ? await anonymize(items, msg.previous || {})

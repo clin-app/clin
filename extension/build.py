@@ -14,7 +14,8 @@ from pathlib import Path
 EXT = Path(__file__).resolve().parent
 WEB = EXT.parent / "web" / "dist"
 DIST = EXT / "dist"
-FILES = ["manifest.json", "background.js", "content.js", "offscreen.html", "offscreen.js", "ner.js", "ponte.js", "popup.html"]
+FILES = ["manifest.json", "background.js", "content.js", "offscreen.html", "offscreen.js", "ner.js", "ponte.js", "popup.html", "popup.js",
+         "lato.html", "lato.css", "lato.js", "ia.js", "pagina.js", "criteri.json"]
 
 import hashlib
 import os
@@ -59,6 +60,7 @@ for f in FILES:
 shutil.copytree(WEB / "vendor", DIST / "vendor")
 shutil.copytree(WEB / "py", DIST / "py")
 shutil.copy2(WEB / "ocr-orient.js", DIST / "ocr-orient.js")
+shutil.copy2(WEB / "lingua.js", DIST / "lingua.js")  # interfaccia in quattro lingue
 shutil.copy2(WEB / "firme.js", DIST / "firme.js")  # firme a mano e timbri, lo stesso motore dell'app web
 ner = DIST / "vendor" / "gliner"
 ner.mkdir(parents=True)

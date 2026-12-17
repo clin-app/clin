@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from anonymize_engine import CATEGORY_COLORS
+from clin_lingua import t
 from tabular_engine import (
     MODE_ALL, MODE_AUTO, MODE_KEEP, MODE_LABELS, MODE_PSEUDO, CellPlan, Sheet,
     TableDoc, TableSettings, load_table, plan_sheet,
@@ -258,15 +259,15 @@ class TablePreviewWidget(QWidget):
     def _header_label(self, col: int, header: List[str]) -> str:
         name = header[col] if col < len(header) and header[col] else f"Colonna {col + 1}"
         mode = self.settings.column_mode(self.sheet.name, col) if self.sheet else MODE_AUTO
-        badge = MODE_BADGE.get(mode, "")
+        badge = t(MODE_BADGE.get(mode, ""))
         return f"{name}\n{badge}" if badge else name
 
     def _cell_tooltip(self, value: str, plan: Optional[CellPlan]) -> str:
         if plan is None:
             return value
         if self.show_result:
-            return f"Originale: {value}\nCategoria: {plan.category}"
-        return f"Diventera': {plan.new_value}\nCategoria: {plan.category}"
+            return f"{t('Originale')}: {value}\n{t('Categoria')}: {t(plan.category)}"
+        return f"{t('Risultato')}: {plan.new_value}\n{t('Categoria')}: {t(plan.category)}"
 
     def update_legend(self):
         if self.sheet is None:
@@ -277,7 +278,7 @@ class TablePreviewWidget(QWidget):
             self.lbl_count.setText("Nessun rilevamento")
             self.lbl_count.setStyleSheet(f"color: {MUTED}; font-size: 12px; font-weight: 500;")
             self.lbl_chips.setText(
-                "Nessuna cella verra' modificata. Alza la sensibilita' oppure imposta una "
+                "Nessuna cella verra' modificata. Per cambiarlo, imposta una "
                 "regola sulle colonne (clic sull'intestazione)."
             )
             return
@@ -370,7 +371,7 @@ class TablePreviewWidget(QWidget):
         chosen = menu.exec(header.mapToGlobal(pos))
         if chosen in actions:
             self.settings.set_column_mode(self.sheet.name, col, actions[chosen])
-            self.status_signal.emit(f"{title} · {MODE_LABELS[actions[chosen]]}")
+            self.status_signal.emit(f"{title} · {t(MODE_LABELS[actions[chosen]])}")
         elif chosen == act_all_auto:
             self.settings.column_modes.pop(self.sheet.name, None)
             self.status_signal.emit("Tutte le colonne su Automatico")

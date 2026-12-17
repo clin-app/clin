@@ -42,6 +42,39 @@ async function engine(op, payload) {
   }
 }
 
+// ---------------------------------------------------------------- account Clin (facoltativo)
+// Con l'account partono verso la piattaforma della struttura soltanto conteggi: quante volte, dove, quale tipo di
+// documento, quanti dati coperti. Mai testi, nomi di file, indirizzi. Senza account non parte nulla.
+// shortcut: il gettone sta in storage.local, leggibile anche da content.js; da' accesso solo a conteggi e scrittura.
+const SISTEMI = { "chatgpt.com": "chatgpt", "chat.openai.com": "chatgpt", "claude.ai": "claude", "gemini.google.com": "gemini", "copilot.microsoft.com": "copilot", "chat.mistral.ai": "mistral" };
+async function piattaforma(conto, percorso, corpo) {
+  let r;
+  try {
+    r = await fetch(conto.url + percorso, {
+      method: "POST", headers: { "Content-Type": "application/json", ...(conto.gettone ? { Authorization: `Bearer ${conto.gettone}` } : {}) },
+      body: JSON.stringify(corpo), credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", redirect: "error",
+    });
+  } catch (_) { throw new Error("Servizio Clin non raggiungibile."); }
+  const d = await r.json().catch(() => ({}));
+  if (r.ok) return d;
+  throw Object.assign(new Error(d.error?.message || "Servizio Clin non raggiungibile."), { stato: r.status });
+}
+let invio = Promise.resolve();
+function conta(e, chat) {
+  invio = invio.then(async () => {
+    const { conto, lingua = "it", uso = [] } = await chrome.storage.local.get(["conto", "lingua", "uso"]);
+    if (!conto) return;
+    const coda = [...uso, { ...e, ...(chat ? { canale: "chat", sistema: SISTEMI[chat] || "nessuno" } : { canale: "barra" }),
+      lingua, versione: chrome.runtime.getManifest().version, quando: Math.floor(Date.now() / 1000) }].slice(-200);
+    await chrome.storage.local.set({ uso: coda });
+    try { await piattaforma(conto, "/v1/uso", { eventi: coda }); await chrome.storage.local.remove("uso"); }
+    catch (err) {      // senza rete si riprova al prossimo utilizzo; una coda rifiutata non si ripete
+      if (err.stato === 400) await chrome.storage.local.remove("uso");
+      if (err.stato === 401) await chrome.storage.local.remove(["uso", "conto"]);
+    }
+  }).catch((err) => console.error("[Clin]", err));
+}
+
 let queue = Promise.resolve();
 function serialized(fn) {
   const next = queue.then(fn, fn);
@@ -115,6 +148,18 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         let bin = "";
         for (let i = 0; i < buf.length; i += 0x2000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x2000));
         reply({ ok: true, data: btoa(bin) });
+      } else if (msg.op === "uso") {
+        conta(msg.evento, sender.tab && sender.url && !sender.url.startsWith(location.origin) ? new URL(sender.url).hostname : "");
+        reply({ ok: true });
+      } else if (msg.op === "entra") {
+        const r = await piattaforma({ url: msg.url }, "/v1/accesso", { email: msg.email, password: msg.password, codice: msg.codice });
+        if (r.gettone) await chrome.storage.local.set({ conto: { url: msg.url, gettone: r.gettone, nome: r.nome, struttura: r.struttura?.nome || "" } });
+        reply({ ok: true, serve_codice: Boolean(r.serve_codice) });
+      } else if (msg.op === "esci") {
+        const { conto } = await chrome.storage.local.get("conto");
+        await chrome.storage.local.remove(["conto", "uso"]);
+        if (conto) await piattaforma(conto, "/v1/esci", {}).catch(() => {});
+        reply({ ok: true });
       } else if (msg.op === "warmup") {
         await ensureEngine();
         reply({ ok: true });
@@ -126,13 +171,19 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;  // risposta asincrona
 });
 
-// clic sull'icona: apre il pannello di Clin nella scheda della chat; sulle altre pagine
-// (dove Clin non lavora) mostra una finestrella con l'elenco delle chat supportate
+// clic sull'icona: nelle chat apre il pannello di Clin nella pagina, altrove la barra laterale. Il clic da'
+// accesso alla sola scheda in primo piano (activeTab): la barra la legge quando riceve «scheda».
+const CHAT = chrome.runtime.getManifest().content_scripts[0].matches.map((m) => m.replace(/\*$/, ""));
 chrome.action.onClicked.addListener(async (tab) => {
   if (!tab.id) return;
+  if (!CHAT.some((c) => tab.url?.startsWith(c))) {
+    chrome.sidePanel.open({ windowId: tab.windowId }).catch((err) => console.error(err));   // subito: vale solo durante il clic
+    await chrome.storage.session.set({ scheda: { id: tab.id, url: tab.url || "", title: tab.title || "", t: Date.now() } });
+    return;
+  }
   try {
     await chrome.tabs.sendMessage(tab.id, { target: "content", op: "panel" });
-  } catch (_) {
+  } catch (_) {   // chat aperta prima di installare Clin
     await chrome.action.setPopup({ tabId: tab.id, popup: "popup.html" });
     try { await chrome.action.openPopup(); } catch (_) {}  // Chrome < 127: si apre al clic successivo
   }

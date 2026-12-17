@@ -1,4 +1,9 @@
-# Clin per agenti su server
+# Clin sui server
+
+Due servizi distinti: il **filtro per gli agenti**, nella rete dell'ospedale (qui sotto), e la **piattaforma** con
+account, cruscotto e Gemini in UE ([in fondo](#piattaforma-account-cruscotto-gemini-in-ue)).
+
+## Filtro per agenti
 
 Clin come filtro di un agente che lavora da solo su dati ospedalieri: sorveglianza dell'antibioticoterapia,
 audit, registri di ricerca. Vale con il ciclo dell'agente sulla Messages API (anche via Bedrock o Vertex in
@@ -64,7 +69,7 @@ Tutte le richieste con `Authorization: Bearer <chiave>`.
 | Percorso | Chiave | Corpo | Risposta |
 |---|---|---|---|
 | `POST /pseudonimizza` | agente | `{"contenuto": "...", "nome": "terapie.csv", "schema": {...}}` (testo, HL7 v2, FHIR, CSV) | `{"tipo", "contenuto"}` |
-| `POST /pseudonimizza` | agente | `{"file_base64": "...", "nome": "referto.pdf"}` (PDF, Word, PowerPoint, Excel, foto) | `{"nome", "dati", "avvisi"}` |
+| `POST /pseudonimizza` | agente | `{"file_base64": "...", "nome": "referto.pdf"}` (PDF, Word, PowerPoint, Excel, email `.msg`/`.eml`, foto; email, `.doc` e `.rtf` tornano come `.txt`, i TIFF come PDF) | `{"nome", "dati", "avvisi"}` |
 | `POST /filtra_immagine` | agente | `{"file_base64": "...", "nome": "schermata.png"}` | `{"png_base64"}`, stesse dimensioni |
 | `POST /verifica` | agente | `{"contenuto": "..."}` | `{"residui", "ammesso"}` |
 | `POST /controlla` | agente | `{"contenuto": "..."}` | `{"ammesso", "motivi"}` |
@@ -137,3 +142,70 @@ spostate.
   riconosce dalle regole e dal modello locale, non dal confronto.
 - I dati pseudonimizzati restano dati personali (GDPR, considerando 26): servono comunque DPIA, base giuridica
   e accordo con il fornitore del modello.
+
+## Piattaforma: account, cruscotto, Gemini in UE
+
+Un solo programma (`piattaforma/server.py`, libreria standard di Python) con un archivio SQLite. Riceve conteggi d'uso
+e, se attivata la scrittura, testo già pseudonimizzato: mai i documenti originali. Per vederla con dati inventati:
+
+```bash
+python3 piattaforma/demo.py
+```
+
+### Che cosa preparare
+
+1. Un progetto Google Cloud con Vertex AI attiva e fatturazione, un accordo sul trattamento dei dati con Google e uno
+   con ogni struttura cliente (art. 28 GDPR), la DPIA.
+2. Una macchina **in UE** con disco persistente, un dominio e un proxy che gestisca HTTPS (Caddy, nginx, bilanciatore).
+   Su Google Cloud la macchina usa un account di servizio con il solo ruolo `roles/aiplatform.user`, senza chiavi su file.
+3. I registri di Google Cloud in un contenitore in UE.
+
+### Avvio
+
+```bash
+docker build -f piattaforma/Dockerfile -t clin-piattaforma .
+docker run -d --name clin --restart unless-stopped -p 127.0.0.1:8080:8080 -v clin_piattaforma:/dati_clin --read-only --tmpfs /tmp \
+  -e CLIN_INDIRIZZO=https://clin.esempio.it -e CLIN_PROXY=1 -e GOOGLE_CLOUD_PROJECT=mio-progetto clin-piattaforma
+docker exec clin python piattaforma/server.py admin nome@esempio.it "Nome Cognome"
+```
+
+L'ultimo comando stampa un collegamento valido 72 ore e una volta sola: da lì l'amministratore sceglie la password e
+collega l'app di verifica. Strutture, gestori e medici si creano poi dal cruscotto, sempre con un invito da consegnare
+alla persona (la piattaforma non manda email e non incassa pagamenti).
+
+| Variabile | Significato |
+|---|---|
+| `CLIN_INDIRIZZO` | Indirizzo pubblico, usato negli inviti |
+| `CLIN_ARCHIVIO` | File dei dati, predefinito `/dati_clin/piattaforma.db` |
+| `CLIN_PROXY` | `1` solo se davanti c'è un proxy fidato che scrive `X-Forwarded-For` |
+| `GOOGLE_CLOUD_PROJECT` | Attiva la scrittura con Gemini; senza, restano account e cruscotto |
+| `CLIN_MODELLO` | `gemini-3.8-flash` (predefinito), `gemini-3.5-flash` o `gemini-3.5-flash-lite` |
+| `PORT` | Porta, predefinita 8080 |
+
+### Vertex AI senza conservazione
+
+- La memoria temporanea dei prompt è accesa in ogni progetto: si spegne una volta, con il ruolo
+  `roles/aiplatform.admin`.
+
+  ```bash
+  curl -X PATCH -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" \
+    -d '{"name":"projects/mio-progetto/cacheConfig","disableCache":true}' \
+    https://us-central1-aiplatform.googleapis.com/v1/projects/mio-progetto/cacheConfig
+  ```
+
+  `docker exec clin python piattaforma/server.py verifica` controlla che lo sia (esce con 1 se è accesa).
+- Google può conservare prompt per la verifica degli abusi secondo il contratto: chiedere per iscritto l'esclusione al
+  referente commerciale prima di trattare dati di pazienti.
+- Documentazione: [residenza dei dati](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/data-residency),
+  [conservazione zero](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/vertex-ai-zero-data-retention).
+
+### Gestione
+
+- Copia di sicurezza, anche a servizio acceso: `python piattaforma/server.py copia /dati_clin/copia.db`. La copia contiene
+  email e conteggi: va cifrata e tenuta in UE.
+- Prezzi di Gemini (per i costi nel cruscotto) e durata del legame fra conteggi e persone: sezione «Servizio».
+- L'uso delle singole persone resta nascosto al gestore finché l'amministratore non scrive, nella scheda della struttura,
+  il riferimento all'accordo sindacale o all'autorizzazione (art. 4 L. 300/1970).
+- Nei computer dell'ospedale l'indirizzo si può imporre con i criteri di Chrome ed Edge: chiave `piattaforma` dell'estensione.
+
+Ruoli, voci concesse e contenuto dei conteggi: [guida tecnica](https://clin-app.github.io/clin/guida.html#piattaforma).

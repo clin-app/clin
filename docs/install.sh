@@ -9,7 +9,8 @@
 #
 # Cosa fa, tutto nella cartella dell'utente (nessun permesso di amministratore):
 #   1. scarica Clin in ~/.clin/app (o aggiorna l'installazione esistente);
-#   2. crea un ambiente Python isolato (~/.clin/app/.venv) con PyMuPDF e openpyxl;
+#   2. crea un ambiente Python isolato (~/.clin/app/.venv) con PyMuPDF e openpyxl; se sul computer non c'e'
+#      Python 3.10 o successivo ne scarica uno in ~/.clin/python;
 #   3. scarica il modello OCR italiano (2,6 MB, impronta SHA-256 verificata);
 #   4. collega Clin agli agenti trovati: Claude Code, Codex, Google Antigravity
 #      (comando /clin, server MCP, guardia dormiente);
@@ -35,11 +36,22 @@ fail() { printf '\n\033[31mErrore:\033[0m %s\n' "$*" >&2; exit 1; }
 bold "Clin · pseudonimizzazione locale di documenti sanitari"
 
 # --- 1. Python ---------------------------------------------------------------
+# Se manca, o e' troppo vecchio, se ne scarica uno solo per Clin in ~/.clin/python (con uv): niente da installare a mano.
 PY="$(command -v python3 || true)"
-[ -n "$PY" ] || fail "Python 3 non trovato. Installarlo da https://www.python.org/downloads/ (o con Homebrew: brew install python) e ripetere."
-"$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' \
-  || fail "Serve Python 3.10 o successivo (trovato: $("$PY" -V 2>&1))."
-"$PY" -c 'import venv' 2>/dev/null || fail "Modulo venv mancante (su Debian/Ubuntu: sudo apt install python3-venv)."
+# su un Mac senza gli strumenti di Xcode /usr/bin/python3 e' un segnaposto che apre una finestra: non si tocca
+if [ "$PY" = "/usr/bin/python3" ] && [ "$(uname -s)" = "Darwin" ] && ! xcode-select -p >/dev/null 2>&1; then PY=""; fi
+if [ -n "$PY" ] && ! "$PY" -c 'import sys, venv, ensurepip; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then PY=""; fi
+BASE="$(dirname "$DEST")"
+if [ -z "$PY" ]; then
+  step "Python per Clin (circa 30 MB, in $BASE/python)"
+  mkdir -p -m 700 "$BASE"
+  [ -x "$BASE/uv/uv" ] || curl -fsSL "https://astral.sh/uv/0.9.18/install.sh" | UV_UNMANAGED_INSTALL="$BASE/uv" sh >/dev/null 2>&1 \
+    || fail "Download di Python non riuscito. In alternativa installarlo da https://www.python.org/downloads/ e ripetere."
+  export UV_PYTHON_INSTALL_DIR="$BASE/python"
+  "$BASE/uv/uv" python install --quiet --no-bin 3.12 && PY="$("$BASE/uv/uv" python find --managed-python 3.12)" \
+    || fail "Download di Python non riuscito. In alternativa installarlo da https://www.python.org/downloads/ e ripetere."
+  echo "  pronto"
+fi
 
 # --- 2. Download --------------------------------------------------------------
 step "Scaricamento di Clin in $DEST"

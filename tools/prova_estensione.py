@@ -1,7 +1,8 @@
 """
 Prova dell'estensione dentro Chromium, su una finta pagina di chat con dati inventati:
 incolla (passaggio diretto e finestra di controllo), PDF dal selettore di file, interruttori,
-parola aggiunta, consegna al sito, pannello con la risposta ripristinata, Esc.
+parola aggiunta, consegna al sito, pannello con la risposta ripristinata, Esc, PowerPoint, foto, email,
+TIFF, nome scelto per un segnaposto, annulla e ripeti, cambio di lingua.
 
     python3 tools/prova_estensione.py [--dark]
 
@@ -69,6 +70,12 @@ for i in range(28):
     sh.draw_bezier((px, py), (px + 6, py - 12), (nx - 6, ny + 12), (nx, ny)); px, py = nx, ny
 sh.finish(color=(0.05, 0.05, 0.1), width=1.6, closePath=False); sh.commit()
 sp.get_pixmap(dpi=150).save(str(SP / "site" / "firmata.png"))
+(SP / "site" / "lettera.eml").write_text(
+    "From: Anna Verdi <anna.verdi@example.org>\nTo: Dott. Luca Neri <luca.neri@example.org>\nSubject: Dimissione Mario Rossi\n"
+    "Content-Type: text/plain; charset=utf-8\n\nSi dimette il paziente Mario Rossi, nato il 12/03/1958. Diagnosi: NSTEMI.\n", encoding="utf-8")
+from PIL import Image
+pages = [Image.frombytes("RGB", (x.width, x.height), x.samples) for x in (pg.get_pixmap(dpi=150) for pg in doc)]
+pages[0].save(SP / "site" / "fax.tiff", save_all=True, append_images=pages[1:])
 EXT = str(SP / "ext")
 PAGE = "index.html"
 h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(SP / "site"))
@@ -83,7 +90,7 @@ PASTE = """(t) => { const el = document.querySelector('#t'); el.focus(); const d
 async def main():
     async with async_playwright() as p:
         ctx = await p.chromium.launch_persistent_context(tempfile.mkdtemp(prefix="clin-t-"), headless=True, channel="chromium",
-            viewport={"width": 1320, "height": 860}, args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"])
+            viewport={"width": 1320, "height": 860}, locale="it-IT", args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"])
         sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event("serviceworker")
         page = await ctx.new_page()
         logs = []
@@ -209,6 +216,36 @@ async def main():
         }""")
         assert dark["firma"] > 0.9 and dark["ecg"] < 0.3, dark
         print("H firma a mano coperta, tracciato intatto:", {k: round(v, 2) for k, v in dark.items()})
+        # I: email e TIFF di due pagine; nome scelto per un segnaposto, annulla e ripeti, interfaccia in tedesco
+        ready = "!document.querySelector('clin-panel').shadowRoot.querySelector('.dlg').classList.contains('updating')"
+        for name in ("lettera.eml", "fax.tiff"):
+            await page.evaluate("document.querySelector('#f').value = ''")
+            await page.set_input_files("#f", str(SP / "site" / name))
+            await page.locator(".dlg-b").wait_for(state="visible", timeout=180000)
+            await page.wait_for_function(ready, timeout=180000)
+            found = " ".join(await page.locator(".it").all_inner_texts())
+            assert "Rossi" in found and "12/03/1958" in found, (name, found)
+            if name == "lettera.eml":
+                await page.locator(".it .it-p").first.click()
+                await page.locator(".it-e").fill("caso A"); await page.keyboard.press("Enter")
+                pills = lambda: page.locator(".it .it-p").all_inner_texts()
+                async def wait(ph):
+                    await page.wait_for_function(f"[...{R}.querySelectorAll('.it .it-p')].some(e => e.textContent === '{ph}') && {ready}", timeout=60000)
+                await wait("[CASO_A_1]")
+                await page.locator(".undo").click(); await wait("[PAZIENTE_1]")
+                assert "[CASO_A_1]" not in await pills()
+                await page.locator(".redo").click(); await wait("[CASO_A_1]")
+                await page.evaluate(f"(() => {{ const s = {R}.querySelector('.lang select'); s.value = 'de'; s.dispatchEvent(new Event('change')); }})()")
+                await page.wait_for_function(f"{R}.querySelector('.go').textContent.includes('In den Chat')", timeout=5000)
+                assert "Rossi" in " ".join(await page.locator(".it-v").all_inner_texts())
+                await page.screenshot(path=str(SP / "shot_tedesco_.png"))
+                await page.evaluate(f"(() => {{ const s = {R}.querySelector('.lang select'); s.value = 'it'; s.dispatchEvent(new Event('change')); }})()")
+            await page.locator(".go").click()
+            await page.wait_for_function("document.querySelector('#f').files.length === 1", timeout=30000)
+            print("I consegnato:", await page.evaluate("document.querySelector('#f').files[0].name"))
+            if name == "lettera.eml":
+                sent = await page.evaluate("document.querySelector('#f').files[0].text()")
+                assert "[CASO_A_1]" in sent and "Rossi" not in sent and "rossi" not in sent, sent
         errs = [l for l in logs if "Clin" in l or "rror" in l]
         print("console:", errs[:8])
         print("screenshot in", SP)

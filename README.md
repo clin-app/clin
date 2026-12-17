@@ -62,11 +62,13 @@ collegati, se la cartella è protetta e quali motori sono attivi.
 
 Che cosa copre `/clin`:
 
-- **Documenti di partenza**: PDF, foto, Word, PowerPoint, testi, Excel, CSV e dataset
+- **Documenti di partenza**: PDF, foto, TIFF di più pagine, Word (anche `.doc` e
+  `.rtf`), PowerPoint, email (`.msg`, `.eml`), testi, Excel, CSV e dataset
   SPSS, Stata e SAS (convertiti in CSV; servono `pandas` e `pyreadstat`, che
   l'installazione prova ad aggiungere). In Word e PowerPoint immagini, oggetti
-  incorporati, autori di commenti e revisioni vengono svuotati. DICOM, posta e i
-  vecchi `.doc`/`.xls`/`.ppt` restano chiusi e `/clin` lo segnala.
+  incorporati, autori di commenti e revisioni vengono svuotati. Email,
+  `.doc` e `.rtf` escono come testo; gli allegati delle email vengono contati, non letti.
+  DICOM e i vecchi `.xls`/`.ppt` restano chiusi e `/clin` lo segnala.
 - **Date**: in fogli, dataset, PDF, Word, PowerPoint e testi, invece di essere
   oscurate vengono spostate di 400 anni esatti (14/05/2023 diventa 14/05/2423); nei
   PDF la data spostata è scritta al posto dell'originale, anche sulle scansioni.
@@ -112,6 +114,7 @@ Senza riga di comando: `python3 clin.py` apre l'applicazione grafica.
 | **Collegamento MCP** | Chat di Claude Desktop, Cursor e altri client MCP | Solo il testo pseudonimizzato del file indicato |
 | **Modalità appunti** | ChatGPT, Gemini, Copilot e qualunque chat nel browser | Il testo copiato, già pseudonimizzato al momento dell'incolla |
 | **Estensione Chrome/Edge** | ChatGPT, Claude, Gemini, Copilot, Mistral nel browser | Testi e file intercettati nella pagina e pseudonimizzati prima dell'invio |
+| **Barra laterale** (stessa estensione) | Chi scrive lettere e relazioni dalla cartella aperta nel browser | Il solo testo pseudonimizzato approvato dal medico, verso l'IA scelta |
 | **Guardia per agenti** | Claude Code, Codex, Antigravity su cartelle di dati (`/clin`) | Solo copie pseudonimizzate: gli originali vengono intercettati dagli hook |
 | **Telefono** | iPhone e Android, con qualunque app di IA | Foto con riquadri neri e testo con segnaposto, prodotti sul telefono |
 
@@ -168,12 +171,21 @@ python3 clin.py anonimato dataset.csv --generalizza out.csv # prima rende i dati
 |---|---|
 | Foto di un referto, di una ricetta, di una cartella | Legge il testo (OCR), copre con riquadri neri nomi, CF, date di nascita, medici e ogni sequenza che somiglia a un codice (l'OCR può deformare un CF); produce una nuova immagine senza metadati (posizione GPS, dispositivo) e il testo con segnaposto |
 | PDF | Estrae il testo di tutte le pagine e lo restituisce con segnaposto |
+| Email (.msg, .eml), vecchi Word (.doc), .rtf | Testo con segnaposto: oggetto, mittente, destinatari e corpo; gli allegati vanno aggiunti a parte |
+| TIFF, anche di più pagine | Letto con l'OCR, testo con segnaposto |
 | Word (.docx), CSV, TXT | Testo con segnaposto; nei CSV le colonne identificative sono riconosciute dall'intestazione |
 | Audio | La registrazione va trascritta con il telefono (iPhone: Note vocali o dettatura; Android: Registratore); la trascrizione si incolla in Clin |
 | Testo copiato | «Incolla dagli appunti» → «Pseudonimizza» |
 
 Ogni parola dell'immagine si può oscurare o scoprire con un tocco, prima di
-condividerla.
+condividerla. Nel testo, toccando un segnaposto gli si dà un altro nome («caso A»
+diventa `[CASO_A_1]`) o si lascia il dato in chiaro; «Annulla» e «Ripeti» (Cmd/Ctrl+Z)
+tornano sulle scelte.
+
+**Lingue.** App web, estensione e app desktop sono in italiano, inglese, francese e
+tedesco. I testi restano in italiano nel codice; le traduzioni stanno in `lingue.json`,
+che `web/lingua.js` e `clin_lingua.py` applicano mentre i testi compaiono. I segnaposto
+e i rapporti restano in italiano.
 
 **Indirizzo: https://clin-app.github.io/clin/app/**
 
@@ -229,11 +241,12 @@ Per chi usa le chat IA nel browser (per esempio sul PC del reparto), l'estension
 
 - testo incollato, file trascinati e file scelti con la graffetta vengono fermati
   **prima** che il sito li riceva, pseudonimizzati sul computer e inseriti nel campo
-  della chat come testo con segnaposto (PDF, Word, TXT, CSV e foto con OCR);
+  della chat come testo con segnaposto (PDF, Word, email, TXT, CSV e foto con OCR);
 - prima che qualcosa entri nella chat si apre la **finestra di controllo**: a sinistra
   l'anteprima reale del documento già coperto (pagine, zoom), a destra i dati trovati,
   raggruppati per tipo, ciascuno con il suo interruttore per lasciarlo in chiaro. Una
-  parola sfuggita si aggiunge scrivendola o selezionandola nell'anteprima. Solo con
+  parola sfuggita si aggiunge scrivendola o selezionandola nell'anteprima, un clic sul
+  segnaposto gli cambia nome, le frecce annullano e ripetono. Solo con
   «Inserisci nella chat» (Cmd/Ctrl+Invio) testo o file arrivano al sito; Esc annulla;
 - un testo breve (fino a 400 caratteri) in cui non c'è nulla da coprire entra nella
   chat senza passare dalla finestra di controllo;
@@ -259,12 +272,27 @@ Per chi usa le chat IA nel browser (per esempio sul PC del reparto), l'estension
   che il browser dia gli stessi risultati di Python. Su documenti clinici mai visti
   (MultiGraSCCo, italiano) Clin con CLINER trova il 90% dei dati personali, contro il
   78% con il modello precedente;
-- nessuna richiesta di rete nel pacchetto completo: motore (Pyodide, pdf.js,
+- nessuna richiesta di rete nel pacchetto completo per pseudonimizzare: motore (Pyodide, pdf.js,
   Tesseract, CLINER) dentro l'estensione. Il pacchetto per il Chrome Web Store
   (limite di 128 MB) scarica `model.onnx` una sola volta dalla release
   `modello-cliner-v1`, ne verifica lo SHA-256 e lo conserva nella cache del browser.
 
 Siti: chatgpt.com, claude.ai, gemini.google.com, copilot.microsoft.com, chat.mistral.ai.
+
+### Barra laterale: scrivere un documento
+
+Fuori dalle chat, il clic sull'icona apre una barra a destra (`extension/lato.html`). Legge la pagina aperta, altre
+schede dello stesso sito e i file aggiunti; copre i dati sul computer; mostra il testo che partirà; dopo
+l'approvazione lo manda all'IA scelta e rimette i nomi nella bozza, segnalando numeri e codici che non tornano.
+L'IA può essere Claude, una compatibile con OpenAI (Azure, Mistral, quella dell'ospedale), Ollama sul computer o il
+servizio Clin con Gemini in UE. L'IT può imporre la scelta con i criteri di Chrome (`extension/criteri.json`).
+
+### Account della struttura e cruscotto
+
+`piattaforma/` è il servizio facoltativo per le strutture: account con inviti e secondo fattore, abbonamenti, permessi
+voce per voce, cruscotto dei conteggi d'uso (mai testi, nomi di file o conversazioni) e tramite verso Gemini in UE.
+Senza account l'estensione non invia nulla. Per provarlo con dati inventati: `python3 piattaforma/demo.py`. Messa in
+servizio: [deploy/README.md](deploy/README.md#piattaforma-account-cruscotto-gemini-in-ue).
 
 ### Installazione in modalità sviluppatore
 
@@ -301,7 +329,7 @@ controlla in Chromium che il browser dia gli stessi risultati di Python.
 
 ## Installazione
 
-Requisiti: Python 3.10 o successivo.
+Requisiti: Python 3.10 o successivo (gli installer del sito lo aggiungono da soli se manca).
 
 ```bash
 git clone https://github.com/clin-app/clin.git
@@ -658,7 +686,7 @@ durate, codici ICD, eponimi e schemi terapeutici restano leggibili.
 
 | Misura | Dettaglio |
 |---|---|
-| Elaborazione locale | Nessuna connessione verso l'esterno, nessuna telemetria; il modello facoltativo gira in Ollama su `127.0.0.1` (un indirizzo remoto viene rifiutato) |
+| Elaborazione locale | Nessuna connessione verso l'esterno per pseudonimizzare; testo approvato all'IA scelta solo dalla barra laterale, conteggi d'uso solo con l'account della struttura; il modello facoltativo gira in Ollama su `127.0.0.1` (un indirizzo remoto viene rifiutato) |
 | Guardia per agenti | Hook locali: le letture degli originali vengono deviate sulla copia pseudonimizzata o negate; se Clin non riesce a pseudonimizzare, la lettura è negata |
 | Oscuramento irreversibile | Nei PDF il testo viene rimosso dal file, non solo coperto |
 | Testo nascosto | Rimossi strati invisibili (OCR), testo fuori dall'area visibile della pagina, campi modulo |
@@ -760,6 +788,7 @@ trovare le parole e i loro riquadri, non ricostruire il documento.
 | `build_app.py` | Creazione di Clin.app per macOS |
 | `web/` | App web per browser e telefono (Pyodide, Tesseract.js, pdf.js) e script di build |
 | `extension/` | Estensione per Chrome ed Edge (Pyodide, pdf.js, Tesseract.js, CLINER ONNX) |
+| `piattaforma/` | Account, cruscotto d'uso (`server.py`, `archivio.py`, `web/`), Gemini in UE (`gemini.py`), dati inventati (`demo.py`) |
 | `docs/` | Sito (GitHub Pages), informativa privacy, script di installazione rapida (`install.sh`, `install.ps1`) |
 | `docs/app/` | App web compilata, pubblicata su https://clin-app.github.io/clin/app/ |
 | `tools/` | Pubblicazione (`pubblica.py`), esportazione GLiNER e CLINER in ONNX, benchmark e prove dell'estensione |
@@ -772,7 +801,7 @@ trovare le parole e i loro riquadri, non ricostruire il documento.
 python3 -m unittest discover -s tests -v
 ```
 
-I test (94, di cui 3 dell'OCR saltati se il modello OCR non è installato) usano
+I test (quelli dell'OCR vengono saltati se il modello OCR non è installato) usano
 solo documenti sintetici generati al momento e girano senza modello linguistico
 (`CLIN_LLM=0`); nessun dato reale è incluso nel repository.
 

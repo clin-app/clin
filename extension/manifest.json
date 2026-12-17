@@ -2,12 +2,15 @@
   "manifest_version": 3,
   "name": "Clin – pseudonimizzazione per le chat IA",
   "short_name": "Clin",
-  "version": "2.5.1",
-  "description": "Pseudonimizza sul computer documenti e testi clinici incollati o trascinati in ChatGPT, Claude e Gemini, prima che partano.",
+  "version": "2.6.0",
+  "description": "Pseudonimizza i documenti clinici sul computer prima che arrivino a ChatGPT, Claude o Gemini. Scrive lettere dalla barra laterale.",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
   "action": { "default_title": "Clin", "default_icon": { "16": "icons/16.png", "48": "icons/48.png" } },
   "background": { "service_worker": "background.js" },
-  "permissions": ["offscreen", "storage", "unlimitedStorage"],
+  "permissions": ["offscreen", "storage", "unlimitedStorage", "sidePanel", "activeTab", "scripting"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "side_panel": { "default_path": "lato.html" },
+  "storage": { "managed_schema": "criteri.json" },
   "host_permissions": [
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",
@@ -29,7 +32,7 @@
         "https://copilot.microsoft.com/*",
         "https://chat.mistral.ai/*"
       ],
-      "js": ["content.js"],
+      "js": ["lingua.js", "content.js"],
       "run_at": "document_start",
       "all_frames": false
     },
@@ -41,7 +44,7 @@
     }
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' data: blob: https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*"
   },
   "cross_origin_embedder_policy": { "value": "require-corp" },
   "cross_origin_opener_policy": { "value": "same-origin" },

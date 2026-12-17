@@ -37,6 +37,7 @@ except ImportError:
         fitz = None
 
 import clin_ocr
+from clin_formati import TEXT_ONLY_SUFFIXES
 
 import clin_llm
 
@@ -134,6 +135,8 @@ OFFICIAL_ID_PATTERNS = [
     r'BSN|burgerservicenummer|PESEL|NIP|CNP|cod\s*numeric\s*personal|SSN|AHV-?Nr\.?|AVS)'
     r'\s*(?:n(?:o|r|°|º)?\.?|number|nummer|n[úu]mero|numer)?\s*[:#]?\s*'
     r'(?P<v>(?-i:(?=[A-Z0-9 \-]*\d)[A-Z0-9](?:[A-Z0-9\-]|[ ](?=[A-Z0-9]))*[A-Z0-9]))',
+    r'(?<![\d.])(?:756\.\d{4}\.\d{4}\.\d{2}|756 \d{4} \d{4} \d{2}|756\d{10})(?!\d)',          # AVS/AHV svizzero: 756.1234.5678.97
+    r'\bCHE[- ]?\d{3}[. ]?\d{3}[. ]?\d{3}\b',                    # IDI/UID svizzero: CHE-123.456.789
     r'\b[12][ ]?\d{2}[ ]?(?:0[1-9]|1[0-2]|[2-9]\d)[ ]?(?:\d{2}|2A|2B)[ ]?\d{3}[ ]?\d{3}[ ]?\d{2}\b',  # NIR francese
 ]
 
@@ -170,11 +173,15 @@ _KIN_EU = (r"(?:wife|husband|spouse|partner|daughter|son|mother|father|sister|br
            r"[żz]ona|m[ąa][żz]|c[óo]rka|syn|matka|ojciec|siostra|brat|opiekun(?:ka)?|"
            r"so[țt]ia|so[țt]ul|fiica|fiul|mama|tat[ăa]l|sora|fratele)")
 _KIN_BEFORE = re.compile(r'(?i)\b(?:' + _KIN + r'|' + _KIN_EU + r')(?:[ \t]+(?:sa|sua|su|seine|ihre|her|his|their))?[ \t]*,?[ \t]*$')
+_MAIL_NAME = r"(?:" + _CAP_NAME_CS + r"|[A-ZÀ-Ö][\w'’\-]+(?:[ \t]+[A-ZÀ-Ö][\w'’\-]+)?,[ \t]*[A-ZÀ-Ö][\w'’\-]+)"
 PERSON_CONTEXT_PATTERNS = [
     r'\b(?i:' + _KIN + r')[ \t]*,?[ \t]+(?:(?i:sig\.?(?:ra|na)?|signor[ae]?)[ \t]+)?(?P<v>' + _CAP_NAME_CS + r')',
     r'\b(?i:discuss[oa]|concordat[oa]|condivis[oa]|parlato|sentit[oa]|contattat[oa]|informat[oa]|'
     r'visitat[oa]|vist[oa])[ \t]+(?i:con|da|dal|dalla|col|il|la)[ \t]+'
     r'(?:(?i:dott\.ssa|dott\.?|dr\.?|prof\.?|sig\.?(?:ra)?)[ \t]+)?(?P<v>' + _CAP_NAME_CS + r'(?=[ \t]+[A-ZÀ-Ö]|[ \t]*[(,]))',
+    # email: "Anna Bianchi <a.bianchi@...>", "Bianchi, Anna <...>", e le righe scritte da clin_formati
+    r'(?P<v>' + _MAIL_NAME + r')(?=["\']?[ \t]*<[^\s<>@]+@)',
+    r'(?m)^(?:Mittente|Destinatario|In copia):[ \t]*(?P<v>' + _MAIL_NAME + r')',
 ]
 
 # 3. Date di nascita e dati anagrafici
@@ -1067,7 +1074,7 @@ def find_matches(
                     if not any(ch.isdigit() for ch in text[v_start:end]) and not (
                             category == "Data di nascita" and re.search(r"luogo|nat[oa]|comune|born", label)):
                         continue
-                if category == "ID ufficiali" and not has_value and len(raw) == 16:
+                if category == "ID ufficiali" and not has_value and len(raw) == 16 and raw.isalnum():
                     # CF canonico: oscurato comunque; forma omocodica: solo se il
                     # carattere di controllo torna (evita falsi positivi)
                     if not raw[6:8].isdigit() or not raw[9:11].isdigit() or not raw[12:15].isdigit():
@@ -1857,7 +1864,7 @@ def anonymize_document(
 
         if result.redactions == 0 and not result.pages_without_text:
             result.warnings.append(
-                "Nessun dato rilevato: verificare il documento o aumentare la sensibilita'."
+                "Nessun dato rilevato: verificare il documento."
             )
 
         if ocr_pages:
@@ -2162,7 +2169,8 @@ def process_batch_files(
             break
 
         ext = src_path.suffix.lower()
-        out_ext = ".pdf" if ext in clin_ocr.IMAGE_SUFFIXES else src_path.suffix
+        out_ext = (".pdf" if ext in clin_ocr.IMAGE_SUFFIXES
+                   else ".txt" if ext in TEXT_ONLY_SUFFIXES else src_path.suffix)
         out_path = output_dir / f"{src_path.stem}{suffix}{out_ext}"
         if not overwrite:
             out_path = _unique_path(out_path)
@@ -2207,7 +2215,7 @@ def process_batch_files(
                 else:
                     res = anonymize_table(src_path, out_path, table_settings,
                                           should_cancel=should_cancel)
-            elif ext in {".txt", ".md", ".docx", ".pptx"}:
+            elif ext in {".txt", ".md", ".docx", ".pptx"} | TEXT_ONLY_SUFFIXES:
                 from clin_text import anonymize_prose_document
                 reg = getattr(table_settings, "registry", None) if table_settings else None
                 res = anonymize_prose_document(

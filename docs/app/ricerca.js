@@ -77,10 +77,10 @@ export function initRicerca({ getPy, modelEntities, readDoc }) {
       const x = Object.assign(document.createElement("button"), { type: "button", textContent: "×", className: "st-x" });
       x.setAttribute("aria-label", `Togli ${f.file.name}`);
       x.addEventListener("click", () => { files.splice(files.indexOf(f), 1); drawFiles(); });
-      head.append(f.file.name, x);       // visibile solo qui, mai nei file prodotti
+      head.append(Object.assign(document.createElement("span"), { textContent: f.file.name, translate: false }), x);       // visibile solo qui, mai nei file prodotti
       card.append(head);
       for (const s of f.sheets || []) {
-        if (f.sheets.length > 1) card.append(Object.assign(document.createElement("p"), { className: "st-sheet", textContent: s.foglio }));
+        if (f.sheets.length > 1) card.append(Object.assign(document.createElement("p"), { className: "st-sheet", textContent: s.foglio, translate: false }));
         const grid = document.createElement("div");
         grid.className = "st-cols";
         for (const c of s.colonne) {
@@ -90,7 +90,7 @@ export function initRicerca({ getPy, modelEntities, readDoc }) {
             sel.append(new Option(v === "auto" ? `Automatico${c.auto ? " (" + AUTO[c.auto] + ")" : ""}` : t, v));
           }
           sel.addEventListener("change", () => { ((f.modes[s.foglio] ||= {}))[c.i] = sel.value; });
-          lab.append(Object.assign(document.createElement("span"), { textContent: c.nome || `Colonna ${c.i + 1}` }), sel);
+          lab.append(Object.assign(document.createElement("span"), { textContent: c.nome || `Colonna ${c.i + 1}`, translate: !c.nome }), sel);
           grid.append(lab);
         }
         card.append(grid);
@@ -213,7 +213,7 @@ export function initRicerca({ getPy, modelEntities, readDoc }) {
     const ul = $("st-files");
     ul.replaceChildren(...outputs.map((o) => {
       const li = document.createElement("li");
-      const b = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Scarica" });
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: clinLingua.t("Scarica") });
       b.addEventListener("click", () => download(o.name, o.blob));
       li.append(Object.assign(document.createElement("span"), { textContent: o.name }), b);
       return li;

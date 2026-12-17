@@ -40,13 +40,17 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+import clin_lingua
 import clin_llm
+import clin_ocr
 from anonymize_engine import (
     CATEGORY_COLORS, MAX_LEVEL,
     BatchResult, Detection, FileResult, _PageIndex, analyze_page, collect_document_names,
     parse_lines_exact,
     parse_text_lines, process_batch_files,
 )
+from clin_formati import TEXT_ONLY_SUFFIXES
+from clin_lingua import t
 from tabular_engine import TABLE_SUFFIXES, TableSettings, is_table_file
 from table_preview import TablePreviewWidget
 from ui_kit import (
@@ -66,18 +70,19 @@ OUTPUT_SUFFIX = "_ANONIMIZZATO"
 # e non permettono piu' di risalire all'originale
 ORIGINS: Dict[Path, Path] = {}
 
-# Word e PowerPoint: anonimizzati dal motore (segnaposto nel testo, immagini svuotate), senza anteprima
-OFFICE_SUFFIXES = {".docx", ".pptx"}
-IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}   # foto e scansioni: lette con l'OCR, in uscita un PDF
+# Word, PowerPoint, email e vecchi .doc: anonimizzati dal motore (segnaposto nel testo), senza anteprima
+OFFICE_SUFFIXES = {".docx", ".pptx"} | TEXT_ONLY_SUFFIXES
+IMAGE_SUFFIXES = clin_ocr.IMAGE_SUFFIXES     # foto e scansioni: lette con l'OCR, in uscita un PDF
 SUPPORTED_SUFFIXES = {".pdf"} | TABLE_SUFFIXES | OFFICE_SUFFIXES | IMAGE_SUFFIXES
 FILE_DIALOG_FILTER = (
-    "Documenti supportati (*.pdf *.docx *.pptx *.jpg *.jpeg *.png *.csv *.tsv *.txt *.xlsx *.xlsm);;"
-    "PDF (*.pdf);;Word e PowerPoint (*.docx *.pptx);;Foto e scansioni (*.jpg *.jpeg *.png);;"
+    f"Documenti supportati ({' '.join(sorted('*' + e for e in SUPPORTED_SUFFIXES))});;"
+    "PDF (*.pdf);;Word, PowerPoint e RTF (*.docx *.doc *.rtf *.pptx);;Email (*.msg *.eml);;"
+    "Foto e scansioni (*.jpg *.jpeg *.png *.tif *.tiff *.bmp);;"
     "Fogli di calcolo (*.csv *.tsv *.txt *.xlsx *.xlsm)"
 )
 FILE_ICONS = {".pdf": "page", ".csv": "list", ".tsv": "list", ".txt": "list",
               ".xlsx": "list", ".xlsm": "list", ".docx": "page", ".pptx": "page",
-              ".jpg": "page", ".jpeg": "page", ".png": "page"}
+              **{e: "page" for e in IMAGE_SUFFIXES | TEXT_ONLY_SUFFIXES}}
 
 FILL_COLORS = [
     ("Nero pieno (standard)", (0.0, 0.0, 0.0)),
@@ -344,6 +349,13 @@ class SettingsDialog(CardDialog):
         self.cmb_verify.setCurrentIndex(0 if parent_main.verify_output else 1)
         self._field("Verifica finale dei termini personalizzati", self.cmb_verify)
 
+        self.cmb_lang = QComboBox()
+        self.cmb_lang.addItem("Come il sistema", "")
+        for code, name in clin_lingua.LANGS.items():
+            self.cmb_lang.addItem(name, code)
+        self.cmb_lang.setCurrentIndex(max(0, self.cmb_lang.findData(parent_main.settings_store.value("ui/lang", ""))))
+        self._field("Lingua dell'interfaccia", self.cmb_lang, "La nuova lingua vale dalla prossima apertura di Clin.")
+
         self.card_layout.addWidget(hairline())
         row = QHBoxLayout()
         row.setSpacing(8)
@@ -373,7 +385,7 @@ class SettingsDialog(CardDialog):
 
     def reset_defaults(self):
         for cmb, idx in ((self.cmb_color, 0), (self.cmb_dpi, 1),
-                         (self.cmb_overwrite, 0), (self.cmb_verify, 0)):
+                         (self.cmb_overwrite, 0), (self.cmb_verify, 0), (self.cmb_lang, 0)):
             cmb.setCurrentIndex(idx)
 
 
@@ -403,7 +415,7 @@ class AgentsDialog(CardDialog):
                 state = "installato"
             else:
                 state = "trovato, non ancora collegato"
-            row = QLabel(f"<b>{name}</b> &nbsp;<span style='color:{MUTED}'>{state}</span>")
+            row = QLabel(f"<b>{name}</b> &nbsp;<span style='color:{MUTED}'>{t(state)}</span>")
             row.setTextFormat(Qt.RichText)
             row.setStyleSheet(f"color: {INK}; font-size: 12.5px;")
             lines.addWidget(row)
@@ -695,7 +707,7 @@ class ReportDialog(CardDialog):
 
         stats = QHBoxLayout()
         stats.setSpacing(8)
-        stats.addWidget(pill(f"{batch.processed} file elaborati", SUCCESS, "#eaf3ee", "#d5e7dc"))
+        stats.addWidget(pill(f"{batch.processed} file elaborati", SUCCESS, "#e6f6e8", "#d5e7dc"))
         stats.addWidget(pill(f"{batch.total_redactions} oscuramenti"))
         stats.addWidget(pill(f"{elapsed:.1f}s", MUTED, SURFACE_SUNK, HAIRLINE))
         if batch.cancelled:
@@ -719,15 +731,15 @@ class ReportDialog(CardDialog):
             if res.error:
                 status, color, ic = res.error, QColor(DANGER), "alert"
             elif res.warnings:
-                status, color, ic = res.warnings[0], QColor(WARNING), "info"
+                status, color, ic = t(res.warnings[0]), QColor(WARNING), "info"
             else:
-                status, color, ic = "Completato", QColor(SUCCESS), "check"
+                status, color, ic = t("Completato"), QColor(SUCCESS), "check"
             item = QTreeWidgetItem(tree, [res.input_path.name, str(res.redactions), status])
             item.setIcon(0, icon(ic, color.name(), 14))
             item.setForeground(2, color)
             for cat, n in sorted(res.per_category.items(), key=lambda kv: -kv[1]):
-                QTreeWidgetItem(item, ["", str(n), cat])
-            for w in res.warnings[1:]:
+                QTreeWidgetItem(item, ["", str(n), t(cat)])
+            for w in map(t, res.warnings[1:]):
                 QTreeWidgetItem(item, ["", "", w])
         self.card_layout.addWidget(tree, 1)
 
@@ -853,7 +865,7 @@ class ClickableImageLabel(QLabel):
         det = self.parent_preview.detection_at_pos(event.position().toPoint())
         if det:
             self.setCursor(Qt.PointingHandCursor)
-            self.setToolTip(f"{det.category} · {det.text}")
+            self.setToolTip(f"{t(det.category)} · {det.text}")
         else:
             self.setCursor(Qt.IBeamCursor if self.pixmap() else Qt.ArrowCursor)
             self.setToolTip("")
@@ -1115,9 +1127,13 @@ class PDFPreviewWidget(QWidget):
         if file_path.suffix.lower() in OFFICE_SUFFIXES:
             self.close_document()
             self.img_label.setPixmap(QPixmap())
-            self.img_label.setText("Word e PowerPoint non hanno anteprima.\n\nIl documento viene pseudonimizzato "
-                                   "all'avvio: segnaposto al posto dei dati personali,\nimmagini e oggetti "
-                                   "incorporati svuotati. Il risultato resta nello stesso formato.")
+            self.img_label.setText(
+                "Email e vecchi documenti Word non hanno anteprima.\n\nAll'avvio Clin ne legge il testo e crea un "
+                "file di testo\ncon i segnaposto al posto dei dati personali. Gli allegati vanno aggiunti a parte."
+                if file_path.suffix.lower() in TEXT_ONLY_SUFFIXES else
+                "Word e PowerPoint non hanno anteprima.\n\nIl documento viene pseudonimizzato "
+                "all'avvio: segnaposto al posto dei dati personali,\nimmagini e oggetti "
+                "incorporati svuotati. Il risultato resta nello stesso formato.")
             self.status_signal.emit(f"{file_path.name}: pronto per la pseudonimizzazione (senza anteprima)")
             return False
         try:
@@ -1650,7 +1666,7 @@ class ClinMainWindow(QMainWindow):
         titles.setSpacing(0)
         name = QLabel(APP_NAME)
         name.setStyleSheet(
-            f"color: {INK}; font-size: 19px; font-weight: 500; letter-spacing: -0.5px;"
+            f"color: {INK}; font-size: 17px; font-weight: 600; letter-spacing: -0.3px;"
         )
         sub = caption("Clinical Data Pseudonymizer for AI")
         sub.setWordWrap(False)
@@ -1929,6 +1945,7 @@ class ClinMainWindow(QMainWindow):
 
     def init_menu(self):
         menubar = self.menuBar()
+        self._past, self._future = [], []
 
         m_file = menubar.addMenu("File")
         self._add_action(m_file, "Apri cartella...", QKeySequence.Open, self.select_input_folder)
@@ -1943,6 +1960,11 @@ class ClinMainWindow(QMainWindow):
         m_file.addSeparator()
         self._add_action(m_file, "Apri cartella dei risultati", QKeySequence("Ctrl+Shift+F"),
                          self.open_output_folder)
+
+        # mentre si scrive negli elenchi, Annulla e Ripeti restano quelli del campo di testo
+        m_edit = menubar.addMenu("Modifica")
+        self._add_action(m_edit, "Annulla la scelta", QKeySequence.Undo, lambda: self._travel(self._past, self._future))
+        self._add_action(m_edit, "Ripeti la scelta", QKeySequence.Redo, lambda: self._travel(self._future, self._past))
 
         m_view = menubar.addMenu("Visualizza")
         self._add_action(m_view, "Pagina precedente", QKeySequence("Left"),
@@ -2061,7 +2083,7 @@ class ClinMainWindow(QMainWindow):
     def log(self, message: str, level: str = "info"):
         colors = {"info": INK_SOFT, "ok": SUCCESS, "warn": WARNING, "error": DANGER}
         stamp = datetime.now().strftime("%H:%M:%S")
-        safe = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        safe = t(message).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         self.log_console.append(
             f'<span style="color:{FAINT}">{stamp}</span>&nbsp;&nbsp;'
             f'<span style="color:{colors.get(level, INK_SOFT)}">{safe}</span>'
@@ -2326,10 +2348,25 @@ class ClinMainWindow(QMainWindow):
         self.table_preview.request_refresh()
 
     def add_to_blacklist(self, text: str):
-        self._add_to_list(text, to_blacklist=True)
+        self._choose(text, to_blacklist=True)
 
     def add_to_whitelist(self, text: str):
-        self._add_to_list(text, to_blacklist=False)
+        self._choose(text, to_blacklist=False)
+
+    def _choose(self, text: str, to_blacklist: bool):
+        """Parola coperta o lasciata dall'anteprima: si puo' annullare."""
+        before = (self.txt_custom.lines(), self.txt_whitelist.lines())
+        self._add_to_list(text, to_blacklist)
+        if (self.txt_custom.lines(), self.txt_whitelist.lines()) != before:
+            self._past.append(before)
+            self._future.clear()
+
+    def _travel(self, source: list, target: list):
+        if not source:
+            return
+        target.append((self.txt_custom.lines(), self.txt_whitelist.lines()))
+        for box, lines in zip((self.txt_custom, self.txt_whitelist), source.pop()):
+            box.set_lines(lines)
 
     def _add_to_list(self, text: str, to_blacklist: bool):
         if not text:
@@ -2475,7 +2512,7 @@ class ClinMainWindow(QMainWindow):
             ORIGINS[res.output_path.resolve()] = res.input_path
         self.log(f"{res.input_path.name} · {res.redactions} oscuramenti", "ok")
         for w in res.warnings:
-            self.log(f"   {res.input_path.name} · {w}", "warn")
+            self.log(f"   {res.input_path.name} · {t(w)}", "warn")
 
     def on_batch_ready(self, batch: BatchResult):
         self._batch = batch
@@ -2518,6 +2555,7 @@ class ClinMainWindow(QMainWindow):
             self.render_dpi = int(dlg.cmb_dpi.currentData())
             self.overwrite = bool(dlg.cmb_overwrite.currentData())
             self.verify_output = bool(dlg.cmb_verify.currentData())
+            self.settings_store.setValue("ui/lang", dlg.cmb_lang.currentData())
             self.sync_preview_settings()
             self.save_preferences()
             self.log("Impostazioni aggiornate.", "ok")
@@ -2571,6 +2609,7 @@ def main():
     app.setWindowIcon(app_icon())
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(ORG_NAME)
+    clin_lingua.install(QSettings(ORG_NAME, APP_NAME).value("ui/lang", "") or clin_lingua.system_lang())
     window = ClinMainWindow()
     window.show()
     sys.exit(app.exec())

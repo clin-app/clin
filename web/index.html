@@ -6,7 +6,7 @@
 <!-- Nessuna connessione verso altri siti: i dati non possono lasciare il dispositivo. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self'; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f5f5f4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Clin">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,6 +16,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
+<script src="lingua.js"></script>
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -30,22 +31,23 @@
       <button role="tab" aria-selected="false" data-tab="restore"><span class="n">2</span> Ripristina</button>
       <button role="tab" aria-selected="false" data-tab="study"><span class="n">3</span> Ricerca</button>
     </nav>
-    <p class="privacy" id="privacy"><span class="dot" aria-hidden="true"></span><span>Elaborazione su questo dispositivo. Il browser blocca ogni connessione verso altri siti.</span></p>
+    <p class="privacy" id="privacy"><span class="dot" aria-hidden="true"></span><span>Elaborazione su questo dispositivo. Il browser blocca ogni connessione verso altri siti.</span><select id="lang" class="lang" aria-label="Lingua" translate="no"><option value="it">Italiano</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option></select></p>
   </div>
 </header>
 
 <main>
   <section id="tab-anon" class="tab">
+    <header class="tab-head"><h1>Proteggi</h1><p class="text-2">Coprire i dati personali prima di usare l’IA.</p></header>
     <div class="card card-in" id="in">
       <div class="card-head">
         <p class="eyebrow">Documenti del paziente</p>
       </div>
       <label class="pick" for="file" id="drop">
         <span class="pick-ico" aria-hidden="true"></span>
-        <span class="pick-title">Trascinare qui PDF, Word, foto o testi</span>
+        <span class="pick-title">Trascinare qui PDF, Word, email, foto o testi</span>
         <span class="pick-hint">oppure <u>sceglierli dal dispositivo</u> · anche più file insieme</span>
       </label>
-      <input id="file" type="file" multiple accept="image/*,application/pdf,.pdf,.docx,.txt,.md,.csv,.tsv" hidden>
+      <input id="file" type="file" multiple accept="image/*,application/pdf,.pdf,.docx,.doc,.rtf,.msg,.eml,.tif,.tiff,.txt,.md,.csv,.tsv" hidden>
       <ul class="files" id="files" hidden></ul>
 
       <p class="or">Testo copiato da cartella clinica, diario, esami (anche più parti)</p>
@@ -73,12 +75,26 @@
           <button class="btn" id="save-img" type="button">Salva immagine</button>
         </div>
       </div>
-      <pre id="result"></pre>
+      <pre id="result" translate="no"></pre>
       <div id="review" hidden>
-        <p class="hint">Toccare un segnaposto per lasciare quel dato in chiaro. Selezionare una parola per coprirla.</p>
+        <div class="rv-top">
+          <p class="hint">Toccare un segnaposto per cambiargli nome o lasciare quel dato in chiaro. Selezionare una parola per coprirla.</p>
+          <div class="rv-undo">
+            <button class="btn" id="undo" type="button" disabled>↶ Annulla</button>
+            <button class="btn" id="redo" type="button" disabled>↷ Ripeti</button>
+          </div>
+        </div>
         <div id="rv-chips" class="chips"></div>
       </div>
       <button id="selb" type="button" hidden></button>
+      <form id="ph-edit" class="ph-edit" hidden>
+        <p id="ph-orig" translate="no"></p>
+        <label>Nome del segnaposto<input id="ph-name" type="text" maxlength="34" autocomplete="off"></label>
+        <div class="row">
+          <button class="btn-dark" type="submit">Cambia nome</button>
+          <button class="btn" id="ph-clear" type="button">Lascia in chiaro</button>
+        </div>
+      </form>
       <div class="row row-main">
         <button class="btn-dark" id="copy" type="button">Copia per la chat</button>
         <button class="btn" id="share" type="button">Condividi</button>
@@ -103,10 +119,10 @@
   </section>
 
   <section id="tab-study" class="tab" hidden>
+    <header class="tab-head"><h1>Ricerca</h1><p class="text-2">Tabelle e documenti pronti per l'analisi: lo stesso paziente riceve lo stesso codice in tutti i file. I calcoli clinici restano giusti.</p></header>
     <div class="card card-in">
       <div class="card-head">
         <p class="eyebrow">Dati per uno studio</p>
-        <p class="text-2">Tabelle e documenti pronti per l'analisi: lo stesso paziente riceve lo stesso codice in tutti i file. I calcoli clinici restano giusti.</p>
       </div>
       <fieldset class="st-mode">
         <legend>Cosa serve</legend>
@@ -126,7 +142,7 @@
         <span class="pick-title">Trascinare qui Excel, CSV, PDF, Word o testi</span>
         <span class="pick-hint">oppure <u>sceglierli dal dispositivo</u> · anche più file insieme</span>
       </label>
-      <input id="st-file" type="file" multiple accept=".xlsx,.xlsm,.csv,.tsv,application/pdf,.pdf,.docx,.txt,.md" hidden>
+      <input id="st-file" type="file" multiple accept=".xlsx,.xlsm,.csv,.tsv,application/pdf,.pdf,.docx,.doc,.rtf,.msg,.eml,.txt,.md" hidden>
       <div id="st-list"></div>
       <button class="btn-accent" id="st-run" type="button" disabled>Prepara i file per la ricerca</button>
       <p class="status" id="st-status" aria-live="polite"></p>
@@ -134,7 +150,7 @@
     <div class="side">
       <div class="card card-out" id="st-out" hidden>
         <p class="eyebrow">File pronti</p>
-        <ul id="st-files" class="st-files"></ul>
+        <ul id="st-files" translate="no" class="st-files"></ul>
         <div id="st-warn" class="st-warn"></div>
         <p class="text-2" id="st-out-note"></p>
         <div class="row row-main">
@@ -154,10 +170,10 @@
   </section>
 
   <section id="tab-restore" class="tab" hidden>
+    <header class="tab-head"><h1>Ripristina</h1><p class="text-2">Incollare la risposta: i segnaposto ([PAZIENTE_1]…) tornano ai dati originali, solo su questo dispositivo.</p></header>
     <div class="card card-in">
       <div class="card-head">
         <p class="eyebrow">Risposta dell'IA</p>
-        <p class="text-2">Incollare la risposta: i segnaposto ([PAZIENTE_1]…) tornano ai dati originali, solo su questo dispositivo.</p>
       </div>
       <textarea id="reply" rows="8" placeholder="Incollare qui la risposta dell'IA"></textarea>
       <div class="row row-main">
@@ -168,7 +184,7 @@
     <div class="side">
       <div class="card card-out">
         <p class="eyebrow">Con i dati reali</p>
-        <pre id="restored" hidden></pre>
+        <pre id="restored" translate="no" hidden></pre>
         <p class="empty-inline">La risposta con i nomi veri comparirà qui. Resta su questo dispositivo.</p>
         <button class="btn-dark btn-wide" id="copy-restored" type="button" hidden>Copia con i dati reali</button>
       </div>

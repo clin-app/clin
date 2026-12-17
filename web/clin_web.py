@@ -74,6 +74,12 @@ def spans(text, level, previous_json):
     return json.dumps(out)
 
 
+def tiff_to_pdf(path, out_path):
+    """TIFF (fax, scanner) -> PDF: il browser non apre i TIFF, il lettore di PDF si'."""
+    from clin_formati import tiff_pdf
+    Path(out_path).write_bytes(tiff_pdf(Path(path).read_bytes()))
+
+
 def restore(text, mapping_json):
     return restore_text(text, json.loads(mapping_json or "{}"))
 
@@ -250,14 +256,14 @@ def table_text(path, per_nomi=False):
     return "\n".join(dict.fromkeys(c for c in cells if _SENTENCE.search(c)))
 
 
-def review(keep_json="[]", add_json="[]"):
-    """Revisione nell'estensione: valori da lasciare in chiaro e parole da coprire in piu'."""
+def review(keep_json="[]", add_json="[]", rename_json="{}"):
+    """Revisione: valori da lasciare in chiaro, parole da coprire in piu', nomi scelti per i segnaposto."""
     from clin_text import set_review
-    set_review(json.loads(keep_json or "[]"), json.loads(add_json or "[]"))
+    set_review(json.loads(keep_json or "[]"), json.loads(add_json or "[]"), rename=json.loads(rename_json or "{}"))
 
 
 def review_found():
-    """Segnaposto assegnati dall'ultima `review`, per il pannello: [[segnaposto, originale]]."""
+    """Segnaposto assegnati dall'ultima `review`, per il pannello: [[segnaposto, originale, segnaposto di base]]."""
     from clin_text import review_found as _found
     return json.dumps([list(t) for t in _found()], ensure_ascii=False)
 

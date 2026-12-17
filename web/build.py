@@ -60,8 +60,8 @@ VENDOR = {
         "f702fcfad297ce028ede3626d1467b67939f23ff23595f9badd54681cf25a4d3"),
 }
 
-APP_FILES = ["index.html", "app.js", "style.css", "sw.js", "manifest.webmanifest", "clin_web.py", "dona.js", "dona.css", "ocr-orient.js", "firme.js", "ricerca.js"]
-ENGINE_FILES = ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_anonimato.py"]
+APP_FILES = ["index.html", "app.js", "style.css", "sw.js", "manifest.webmanifest", "clin_web.py", "dona.js", "dona.css", "ocr-orient.js", "firme.js", "ricerca.js", "lingua.js"]
+ENGINE_FILES = ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_anonimato.py", "clin_formati.py"]
 
 
 def fetch(url: str, sha: str) -> bytes:
@@ -97,8 +97,8 @@ def render_icons(dest: Path) -> None:
         p.setRenderHint(QPainter.Antialiasing)
         if full:                                           # stessa sfumatura della tessera, fino ai bordi
             g = QLinearGradient(0, 0, 0, size)
-            g.setColorAt(0, QColor("#e2f78e"))
-            g.setColorAt(1, QColor("#c3e24f"))
+            g.setColorAt(0, QColor("#242a25"))
+            g.setColorAt(1, QColor("#0b0e0c"))
             p.fillRect(0, 0, size, size, g)
         renderer.render(p, QRectF(0, 0, size, size))
         p.end()
@@ -114,6 +114,11 @@ def build() -> Path:
         shutil.copy2(WEB / f, target)
     for f in ENGINE_FILES:
         shutil.copy2(ROOT / f, DIST / "py" / f)
+    # il dizionario delle interfacce entra nello script che traduce (stesso file per app web ed estensione)
+    lingua = DIST / "lingua.js"
+    lingua.write_text(lingua.read_text(encoding="utf-8").replace(
+        "const TESTI = {};", f"const TESTI = {json.dumps(json.loads((ROOT / 'lingue.json').read_text(encoding='utf-8')), ensure_ascii=False)};", 1),
+        encoding="utf-8")
     (DIST / "fonts").mkdir()
     shutil.copy2(ROOT / "assets" / "AlbertSans.woff2", DIST / "fonts" / "AlbertSans.woff2")
     shutil.copy2(ROOT / "assets" / "OFL-AlbertSans.txt", DIST / "fonts" / "OFL-AlbertSans.txt")

@@ -38,6 +38,47 @@ class TestDecodifica(unittest.TestCase):
         self.assertEqual(self.decode("Noemi Carbone", [("person", 0, 1, .9), ("address", 2, 0, .9)]), [("person", "Noemi Carbone")])
 
 
+class TestCanale(unittest.TestCase):
+    """Come su Windows, dove non ci sono i socket Unix: il servizio risponde su 127.0.0.1 solo a chi ha la chiave."""
+
+    def test_canale_locale_con_chiave(self):
+        import json
+        import os
+        import socket
+        import tempfile
+        import threading
+        import time
+        import types
+        from unittest import mock
+
+        class Model:
+            from_pretrained = classmethod(lambda cls, name: cls())
+
+            def predict_entities(self, text, labels, threshold):
+                return [{"text": "Anna Bianchi", "label": "person"}]
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.dict(os.environ, {"CLIN_DATI": tmp, "CLIN_MODELLO_NER": tmp, "CLIN_NER_TCP": "1"}), \
+                mock.patch.dict(sys.modules, {"gliner": types.SimpleNamespace(GLiNER=Model)}):
+            self.assertIsNone(clin_ner._ask({"ping": True}, 2))          # servizio spento
+            t = threading.Thread(target=clin_ner.serve, daemon=True)
+            t.start()
+            for _ in range(100):
+                if clin_ner._ask({"ping": True}, 2):
+                    break
+                time.sleep(.05)
+            self.assertEqual(clin_ner._ask({"testo": "x"}, 5), {"entita": [{"testo": "Anna Bianchi", "tipo": "PERSONA"}]})
+            where = json.loads(clin_ner.port_file().read_text())
+            if os.name != "nt":
+                self.assertEqual(clin_ner.port_file().stat().st_mode & 0o077, 0)
+            with socket.create_connection(("127.0.0.1", where["porta"]), 5) as s:   # senza chiave: silenzio
+                s.sendall(b'{"testo": "x"}\n')
+                self.assertEqual(s.recv(100), b"")
+            clin_ner._ask({"stop": True}, 5)
+            t.join(5)
+            self.assertFalse(t.is_alive())
+            self.assertFalse(clin_ner.port_file().exists())
+
+
 class TestImpronte(unittest.TestCase):
     """Gli stessi file di CLINER, con le stesse impronte, per computer, estensione e flusso di release."""
 

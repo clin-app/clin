@@ -9,6 +9,8 @@ inattivita').
 
 * Solo locale: il servizio ascolta su un socket Unix in ~/.clin (cartella 700),
   non su una porta di rete. Nessun altro utente del computer puo' collegarsi.
+  Su Windows, dove Python non ha i socket Unix, usa una porta di 127.0.0.1 scelta a caso e
+  risponde solo a chi presenta la chiave scritta in ~/.clin/ner.porta (cartella dell'utente).
 * Ambiente separato: onnxruntime e tokenizers stanno in ~/.clin/ner, il modello in
   ~/.clin/modelli/cliner (circa 800 MB in tutto), cosi' il Python di sistema resta pulito.
 * Il modello si scarica dalla release modello-cliner-v1 e si usa solo se l'impronta SHA-256
@@ -22,9 +24,11 @@ inattivita').
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import re
+import secrets
 import socket
 import socketserver
 import subprocess
@@ -81,6 +85,15 @@ def socket_path() -> Path:
     return d / "ner.sock"
 
 
+def use_tcp() -> bool:
+    """Windows: niente socket Unix. CLIN_NER_TCP=1 prova la stessa strada su macOS e Linux."""
+    return not hasattr(socketserver, "ThreadingUnixStreamServer") or os.environ.get("CLIN_NER_TCP") == "1"
+
+
+def port_file() -> Path:
+    return data_dir() / "ner.porta"
+
+
 def cliner_dir() -> Optional[Path]:
     p = Path(os.path.expanduser(os.environ.get("CLIN_MODELLO_NER") or str(data_dir() / "modelli" / "cliner")))
     return p if (p / "model.onnx").exists() else None
@@ -126,7 +139,7 @@ def cliner_decode(text: str, words, scores, count, threshold: float = THRESHOLD)
 
 
 def env_python() -> Path:
-    return data_dir() / "ner" / "bin" / "python"
+    return data_dir() / "ner" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
 def installed() -> bool:
@@ -185,6 +198,8 @@ def serve() -> None:
         def handle(self):
             try:
                 req = json.loads(self.rfile.readline() or b"{}")
+                if key and not hmac.compare_digest(str(req.get("chiave", "")).encode(), key.encode()):
+                    return                       # un altro programma sulla stessa porta: nessuna risposta
                 with lock:
                     last[0] = time.time()
                     if req.get("stop"):          # dopo un'installazione: si riparte con il modello nuovo
@@ -198,12 +213,17 @@ def serve() -> None:
                 res = {"errore": exc.__class__.__name__}
             self.wfile.write((json.dumps(res, ensure_ascii=False) + "\n").encode())
 
-    path = socket_path()
+    key = secrets.token_hex(32) if use_tcp() else ""
+    path = port_file() if key else socket_path()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(path.parent, 0o700)
     path.unlink(missing_ok=True)
-    old = os.umask(0o177)                          # socket leggibile solo dall'utente
-    server = socketserver.ThreadingUnixStreamServer(str(path), Handler)
+    old = os.umask(0o177)                          # leggibile solo dall'utente
+    if key:
+        server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Handler)
+        path.write_text(json.dumps({"porta": server.server_address[1], "chiave": key}), encoding="utf-8")
+    else:
+        server = socketserver.ThreadingUnixStreamServer(str(path), Handler)
     os.umask(old)
 
     def watchdog():
@@ -222,10 +242,19 @@ def serve() -> None:
 # Client (usato da clin_llm)
 # --------------------------------------------------------------------------
 def _ask(payload: dict, timeout: float) -> Optional[dict]:
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        if use_tcp():
+            where = json.loads(port_file().read_text(encoding="utf-8"))
+            payload = {**payload, "chiave": where["chiave"]}
+            address = ("127.0.0.1", int(where["porta"]))
+        else:
+            address = str(socket_path())
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    s = socket.socket(socket.AF_INET if use_tcp() else socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(timeout)
     try:
-        s.connect(str(socket_path()))
+        s.connect(address)
         s.sendall((json.dumps(payload, ensure_ascii=False) + "\n").encode())
         buf = b""
         while not buf.endswith(b"\n"):
@@ -256,6 +285,7 @@ def ensure_running(wait: float = 60) -> bool:
     with os.fdopen(fd, "ab") as log:
         subprocess.Popen([str(env_python()), str(Path(__file__).resolve()), "serve"],
                          stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                          env={**os.environ, "HF_HUB_DISABLE_TELEMETRY": "1"})
     deadline = time.time() + wait
     while time.time() < deadline:

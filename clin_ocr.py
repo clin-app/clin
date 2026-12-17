@@ -33,7 +33,7 @@ except ImportError:
 LANGUAGE = "ita"
 OCR_DPI = 300          # lettura: sotto i 300 dpi Tesseract perde le cifre piccole
 RENDER_DPI = 200       # immagine che sostituisce la pagina redatta
-IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp"}
 
 
 def tessdata_dir() -> Path:

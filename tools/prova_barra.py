@@ -1,0 +1,188 @@
+"""
+Prova della barra laterale in Chromium: finta cartella clinica con dati inventati (campi di un modulo, riquadro interno,
+seconda scheda), copertura, controllo, scrittura, nomi rimessi, modifica della bozza, quattro lingue. Poi accesso con
+l'account della struttura, scrittura attraverso la piattaforma e conteggi ricevuti (senza testi).
+
+    python3 tools/prova_barra.py                                     con un'IA finta su questo computer
+    python3 tools/prova_barra.py --ia http://localhost:11434/v1 MODELLO   con un modello vero (Ollama)
+
+Lavora su una copia di extension/dist a cui localhost e' gia' permesso: il clic sull'icona e le domande di Chrome
+non si possono simulare. Gli screenshot restano nella cartella temporanea.
+"""
+import asyncio, functools, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading
+from pathlib import Path
+from playwright.async_api import async_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+SP = Path(tempfile.mkdtemp(prefix="clin-barra-"))
+subprocess.run(["cp", "-Rc", str(ROOT / "extension" / "dist"), str(SP / "ext")], check=False)  # copia istantanea su APFS
+if not (SP / "ext").exists():
+    shutil.copytree(ROOT / "extension" / "dist", SP / "ext")
+m = json.loads((SP / "ext" / "manifest.json").read_text())
+m["host_permissions"].append("http://localhost/*")
+(SP / "ext" / "manifest.json").write_text(json.dumps(m))
+VERA = sys.argv[sys.argv.index("--ia") + 1:][:2] if "--ia" in sys.argv else None
+
+(SP / "site").mkdir()
+(SP / "site" / "cartella.html").write_text("""<!doctype html><meta charset="utf-8"><title>Rossi Mario - Ricovero</title>
+<nav>Elenco reparto: Bruno Gialli, letto 4</nav>
+<h1>Ricovero in Cardiologia</h1>
+<table><tr><td>Paziente</td><td>Mario Rossi</td></tr><tr><td>Nato il</td><td>12/03/1958</td></tr><tr><td>Codice fiscale</td><td>RSSMRA58C12L219X</td></tr></table>
+<form><label>Motivo del ricovero <input value="dolore toracico da tre ore"></label><input type="password" value="segreta-999">
+<label>Diagnosi <textarea>NSTEMI, trattato con angioplastica su IVA</textarea></label>
+<label>Dieta <select><option>libera</option><option selected>iposodica</option></select></label></form>
+<p style="display:none">testo nascosto</p>
+<p>Ingresso 02/11/2026, dimissione 09/11/2026. Referente: Dott.ssa Giulia Bianchi. Telefono della figlia Anna Rossi: 333 1234567.</p>
+<iframe src="esami.html" width="400" height="120"></iframe>""", encoding="utf-8")
+(SP / "site" / "esami.html").write_text("""<!doctype html><meta charset="utf-8"><title>Esami</title>
+<p>Troponina 1240 ng/L, emoglobina 13,5 g/dL, creatinina 0,9 mg/dL. Ecocardiogramma: FE 52%.</p>""", encoding="utf-8")
+(SP / "site" / "terapia.html").write_text("""<!doctype html><meta charset="utf-8"><title>Rossi Mario - Terapia</title>
+<h1>Terapia alla dimissione</h1><p>Sig. Rossi: cardioaspirina 100 mg, ticagrelor 90 mg due volte al giorno, atorvastatina 80 mg, bisoprololo 2,5 mg.</p>""", encoding="utf-8")
+
+RICEVUTI = []
+BOZZA = ("Gentile collega,\nsi dimette [PERSONA_1], ricoverato per NSTEMI trattato con angioplastica su IVA. Troponina 1240 ng/L.\n"
+         "Terapia: cardioaspirina 100 mg, ticagrelor 90 mg, bisoprololo 25 mg.\n[DA COMPLETARE: data del controllo]")
+
+
+class Server(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def _json(self, d):
+        b = json.dumps(d).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+    def do_GET(self):
+        if self.path == "/v1/models": return self._json({"data": [{"id": "ia-finta"}]})
+        super().do_GET()
+
+    def do_POST(self):
+        corpo = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        RICEVUTI.append(corpo)
+        testo = BOZZA if len(corpo["messages"]) == 2 else "Si dimette [PERSONA_1] in terapia con ticagrelor 90 mg."
+        self._json({"choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": testo}}]})
+
+
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 8798), functools.partial(Server, directory=str(SP / "site")))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+# piattaforma vera, con Gemini finto
+sys.path.insert(0, str(ROOT / "piattaforma"))
+import archivio as ar, gemini, server as piattaforma
+os.environ.update(CLIN_ARCHIVIO=str(SP / "p" / "p.db"), GOOGLE_CLOUD_PROJECT="prova", CLIN_INDIRIZZO="http://localhost:8799")
+gemini.google = lambda url, corpo=None: {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": BOZZA}]}}], "usageMetadata": {"promptTokenCount": 900, "candidatesTokenCount": 300}}
+ar.prepara(piattaforma.ARCHIVIO())
+with piattaforma.archivio() as db:
+    db.execute("INSERT INTO strutture(nome,tipo,piano,stato,posti,canone,scadenza,limite_giorno,creata) VALUES('Ospedale di prova','ospedale','Ospedale','attiva',9,0,'2099-01-01',50,0)")
+    db.execute("UPDATE utenti SET password=?, stato='attivo' WHERE id=?", (ar.cifra("parola-di-prova-lunga"), ar.crea_utente(db, "medico@clin.test", "Medico di prova", "utente", 1)))
+threading.Thread(target=piattaforma.avvia, args=(8799, "127.0.0.1"), daemon=True).start()
+VERI = re.compile(r"Rossi|Mario|Bianchi|Giulia|Anna|RSSMRA|333 ?1234567|12/03/1958|Verdi|Carla|segreta|Gialli", re.I)
+
+
+async def attendi(pg, js, ms=60000):      # la pagina vieta eval: niente wait_for_function
+    for _ in range(ms // 100):
+        if await pg.evaluate(js): return
+        await asyncio.sleep(0.1)
+    raise TimeoutError(js)
+
+
+async def main():
+    async with async_playwright() as p:
+        ctx = await p.chromium.launch_persistent_context(tempfile.mkdtemp(prefix="clin-t-"), headless=True, channel="chromium",
+            viewport={"width": 400, "height": 860}, locale="it-IT", permissions=["clipboard-read", "clipboard-write"],
+            args=[f"--disable-extensions-except={SP / 'ext'}", f"--load-extension={SP / 'ext'}"])
+        sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event("serviceworker")
+        base = sw.url.rsplit("/", 1)[0]
+        for nome in ("cartella", "terapia"):
+            await (await ctx.new_page()).goto(f"http://localhost:8798/{nome}.html")
+        clic = """async (n) => { const [t] = await chrome.tabs.query({ url: `http://localhost/${n}.html*` });
+          await chrome.storage.session.set({ scheda: { id: t.id, url: t.url, title: t.title, t: Date.now() } }); }"""
+        await sw.evaluate(clic, "cartella")
+        pg = await ctx.new_page(); errori = []
+        pg.on("console", lambda x: errori.append(x.text) if x.type == "error" else None)
+        pg.on("pageerror", lambda e: errori.append(str(e)))
+        await pg.goto(base + "/lato.html")
+        foto = lambda n: pg.screenshot(path=str(SP / f"{n}.png"))
+
+        await pg.wait_for_selector("#fonti li")                       # la pagina in primo piano arriva da sola
+        await pg.click("#piu-schede"); await pg.click("#schede button:has-text('Terapia')")
+        await attendi(pg, "document.querySelectorAll('#fonti li').length === 2")
+        await pg.fill("#richiesta", "Scrivimi la lettera di dimissione di Mario Rossi")
+        await pg.click("summary")
+        await pg.fill("#esempio", "Gentile collega,\nsi dimette la sig.ra Carla Verdi, nata il 04/05/1941, in buon compenso.")
+        await foto("1_raccogli")
+
+        await pg.click("#avanti"); await pg.wait_for_timeout(500); await foto("2_attesa")
+        await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=180000)
+        await pg.wait_for_timeout(650); await foto("3_animazione")
+        await attendi(pg, "!document.querySelector('.ph.anima')", 15000); await foto("4_controlla")
+        testo = await pg.inner_text("#testo")
+        assert not VERI.search(testo), VERI.search(testo)
+        for atteso in ("dolore toracico da tre ore", "angioplastica", "iposodica", "Troponina 1240", "ticagrelor 90 mg"):
+            assert atteso in testo, atteso
+        assert "testo nascosto" not in testo
+
+        fermo = "!document.querySelector('#testo').classList.contains('aggiorna') && !document.querySelector('#scrivi').disabled"
+        await pg.fill("#parola", "angioplastica"); await pg.press("#parola", "Enter")
+        await attendi(pg, f"{fermo} && !document.querySelector('#testo').textContent.includes('angioplastica')", 60000)
+        await pg.click("[data-v=dati]"); await foto("5_dati")
+        await pg.locator("#dati label", has_text="angioplastica").locator("input").click()
+        await attendi(pg, f"{fermo} && document.querySelector('#testo').textContent.includes('angioplastica')", 60000)
+        await pg.click("[data-v=testo]")
+
+        await pg.click("#scrivi")                                     # nessuna IA ancora: si apre la scelta
+        await pg.click("#ia-tipo label:has([value=clin])"); await foto("6_ia_clin")
+        await pg.click("#ia-tipo label:has([value=locale])")
+        await pg.fill("#ia-url", VERA[0] if VERA else "http://localhost:8798/v1")
+        if VERA: await pg.fill("#ia-modello", VERA[1])
+        await foto("7_ia_locale"); await pg.click("#ia-salva")
+        await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=30000)
+        approvato = await pg.evaluate("document.querySelector('#testo').textContent")
+        await pg.click("#scrivi"); await pg.wait_for_timeout(300); await foto("8_scrive")
+        await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=600000); await foto("9_lettera")
+        lettera = await pg.inner_text("#lettera"); allarmi = await pg.inner_text("#allarmi")
+        print("LETTERA\n" + lettera + "\nALLARMI\n" + allarmi)
+        assert "Mario Rossi" in lettera and not re.search(r"\[[A-Z_]+_\d+\]", lettera)
+        await pg.click("#copia"); await pg.wait_for_timeout(200)
+        assert (await pg.evaluate("navigator.clipboard.readText()")).strip() == lettera.strip()
+        if not VERA:
+            inviato = RICEVUTI[0]["messages"]
+            assert inviato[1]["content"] == approvato and not VERI.search(json.dumps(inviato, ensure_ascii=False))   # parte cio' che si e' visto
+            assert "25" in allarmi and await pg.locator("#lettera mark.dubbio").count() == 2, allarmi
+            # il medico corregge la bozza e chiede una modifica: la correzione torna coperta
+            await pg.evaluate("document.querySelector('#lettera').append('\\nSaluti, Giulia Bianchi')")
+            await pg.fill("#cambia", "Più breve, per Mario Rossi"); await pg.press("#cambia", "Enter")
+            await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000)
+            await attendi(pg, "!document.querySelector('#scrivi').disabled"); await pg.click("#scrivi")
+            await attendi(pg, "document.querySelector('#lettera').textContent.startsWith('Si dimette')", 60000)
+            assert len(RICEVUTI[1]["messages"]) == 4 and not VERI.search(json.dumps(RICEVUTI[1], ensure_ascii=False))
+        for lingua in ("en", "fr", "de"):
+            await pg.evaluate("(l) => chrome.storage.local.set({ lingua: l })", lingua)
+            await pg.wait_for_timeout(200); await foto(f"a_{lingua}")
+            largo = await pg.evaluate("document.documentElement.scrollWidth"); assert largo <= 400, (lingua, largo)
+        await pg.click("#nuova"); assert await pg.input_value("#richiesta") == "" and await pg.locator("#fonti li").count() == 0
+        await pg.emulate_media(color_scheme="dark"); await pg.wait_for_timeout(500); await foto("b_scuro_de"); await pg.emulate_media(color_scheme="light")
+
+        # account della struttura: prima non e' partito nulla, poi solo conteggi
+        assert not await pg.evaluate("chrome.storage.local.get('uso').then((x) => x.uso)")
+        await pg.evaluate("chrome.storage.local.set({ lingua: 'it' })")
+        await pg.click("#apri-ia"); await pg.click("#ia-tipo label:has([value=clin])")
+        await pg.fill("#conto-url", "http://localhost:8799"); await pg.fill("#conto-email", "medico@clin.test"); await pg.fill("#conto-password", "sbagliata"); await pg.click("#conto-entra")
+        await pg.wait_for_selector("#conto-esito:not([hidden])"); await foto("c_accesso")
+        await pg.fill("#conto-password", "parola-di-prova-lunga"); await pg.click("#conto-entra")
+        await pg.wait_for_selector("#conto-dentro:not([hidden])"); await foto("d_entrato"); await pg.click("#ia-salva")
+        await pg.wait_for_selector("main[data-s=raccogli]:not([hidden])")
+        await sw.evaluate(clic, "cartella"); await pg.wait_for_selector("#fonti li"); await pg.click("#avanti")
+        await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(200)
+        await pg.click("#scrivi"); await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=30000)
+        assert "Rossi" in await pg.inner_text("#lettera")
+        await attendi(pg, "chrome.storage.local.get('uso').then((x) => !x.uso)"); await pg.wait_for_timeout(500)
+        with piattaforma.archivio() as db:
+            e = [dict(r) for r in db.execute("SELECT * FROM eventi")]; c = db.execute("SELECT COUNT(*) FROM chiamate").fetchone()[0]; tutto = "".join(db.iterdump())
+        print("CONTEGGI", e); assert len(e) == 1 and c == 1 and not VERI.search(tutto)
+        assert (e[0]["funzione"], e[0]["canale"], e[0]["formato"], e[0]["sistema"], e[0]["esito"]) == ("scrittura", "barra", "pagina", "gemini_ue", "ok") and e[0]["coperti"] > 3 and e[0]["durata"] > 0
+        await pg.click("#apri-ia"); await pg.click("#conto-esci"); await pg.wait_for_selector("#conto-fuori:not([hidden])")
+        assert not await pg.evaluate("chrome.storage.local.get('conto').then((x) => x.conto)")
+        errori = [x for x in errori if "401" not in x]
+        print("errori:", errori, "\nscreenshot in", SP)
+        assert not errori
+        await ctx.close()
+asyncio.run(main())

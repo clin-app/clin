@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "piattaforma": { "description": "Indirizzo del servizio Clin della struttura: il medico scrive solo email e password.", "type": "string" },
+    "ia": {
+      "description": "IA che scrive i documenti, scelta dalla struttura. Se presente, il medico non puo' cambiarla.",
+      "type": "object",
+      "properties": {
+        "tipo": { "type": "string", "enum": ["clin", "claude", "compatibile", "locale"] },
+        "url": { "type": "string" },
+        "modello": { "type": "string" },
+        "chiave": { "type": "string" }
+      }
+    }
+  }
+}

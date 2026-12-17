@@ -1,0 +1,242 @@
+"""Piattaforma: accesso, ruoli, isolamento fra strutture, conteggi senza testi, scrittura con Gemini. Senza rete esterna."""
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "piattaforma"))
+import archivio as ar  # noqa: E402
+import gemini  # noqa: E402
+import server  # noqa: E402
+
+PW = "parola-di-prova-lunga"
+CIFRATA = ar.cifra(PW)
+EVENTO = {"funzione": "scrittura", "canale": "barra", "formato": "pagina", "sistema": "gemini_ue", "lingua": "it", "esito": "ok", "versione": "2.6.0",
+          "documenti": 1, "coperti": 10, "aggiunti": 1, "scoperti": 0, "allarmi": 0, "durata": 4000}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        server._tentativi.clear()
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        for p in (mock.patch.dict(os.environ, {"CLIN_ARCHIVIO": tmp.name + "/p.db", "GOOGLE_CLOUD_PROJECT": "prova", "CLIN_INDIRIZZO": "https://clin.test"}),):
+            p.start(); self.addCleanup(p.stop)
+        os.environ.pop("CLIN_DIMOSTRAZIONE", None)
+        ar.prepara(server.ARCHIVIO())
+        self.db = ar.apri(server.ARCHIVIO()); self.addCleanup(self.db.close)
+        with self.db as db:
+            for n in ("A", "B"):
+                db.execute("INSERT INTO strutture(nome,tipo,piano,stato,posti,canone,scadenza,limite_giorno,creata) VALUES(?,'ospedale','Ospedale','attiva',20,100000,'2099-01-01',3,0)", ("Ospedale " + n,))
+            for s, n in ((1, "Grande"), (1, "Piccolo"), (1, "Medio"), (2, "Altrove")):
+                db.execute("INSERT INTO reparti(struttura,nome) VALUES(?,?)", (s, n))
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), server.Piattaforma)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close); self.addCleanup(self.srv.shutdown)
+
+    def account(self, email, ruolo="utente", struttura=1, reparto=None, permessi=()):
+        """Account attivo e gettone di sessione."""
+        with self.db as db:
+            i = ar.crea_utente(db, email, email, ruolo, struttura, reparto, list(permessi))
+            db.execute("UPDATE utenti SET password=?, stato='attivo' WHERE id=?", (CIFRATA, i))
+            return i, ar.apri_sessione(db, i, "clin" if ruolo == "utente" else "web", 1)
+
+    def chiama(self, percorso, corpo=None, gettone="", web=True, tipo="application/json"):
+        h = {"Content-Type": tipo, **({"Cookie": f"__Host-clin={gettone}"} if web else {"Authorization": f"Bearer {gettone}"})}
+        req = urllib.request.Request(f"http://127.0.0.1:{self.srv.server_port}{percorso}", data=None if corpo is None else json.dumps(corpo).encode(), headers=h)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                testo = r.read().decode("utf-8-sig"); self.testate = r.headers
+                return r.status, json.loads(testo) if "json" in r.headers["Content-Type"] else testo
+        except urllib.error.HTTPError as exc:
+            with exc: return exc.code, json.load(exc)
+
+    def dati(self, g, misure="azioni", per="", **q):
+        return self.chiama(f"/api/dati?misure={misure}&per={per}&da=2020-01-01&a=2099-01-01" + "".join(f"&{k}={v}" for k, v in q.items()), gettone=g)
+
+
+class TestAccesso(Base):
+    def test_invito_e_secondo_fattore(self):
+        with self.db as db:
+            i = ar.crea_utente(db, "Capo@clin.test", "Capo", "admin", None); invito = ar.invita(db, i)
+        _, r = self.chiama("/api/invito", {"invito": invito})
+        codice = lambda p=0: ar.codice_totp(r["totp"], ar.adesso() // 30 + p)
+        self.assertEqual(self.chiama("/api/invito/accetta", {"invito": invito, "password": PW, "codice": "000"})[0], 400)
+        self.assertEqual(self.chiama("/api/invito/accetta", {"invito": invito, "password": "corta", "codice": codice()})[0], 400)
+        self.assertEqual(self.chiama("/api/invito/accetta", {"invito": invito, "password": PW, "codice": codice()})[0], 200)
+        self.assertEqual(self.chiama("/api/invito", {"invito": invito})[0], 404)                          # usa e getta
+        dati = {"email": "capo@clin.test", "password": PW}
+        self.assertEqual(self.chiama("/api/entra", dati)[1], {"serve_codice": True})
+        self.assertNotIn("Set-Cookie", self.testate)
+        self.assertEqual(self.chiama("/api/entra", {**dati, "codice": codice()})[0], 401)                  # codice gia' usato
+        stato, io = self.chiama("/api/entra", {**dati, "codice": codice(1)})
+        self.assertEqual((stato, io["ruolo"]), (200, "admin"))
+        for x in ("HttpOnly", "Secure", "SameSite=Strict"): self.assertIn(x, self.testate["Set-Cookie"])
+        self.assertNotIn(PW, "".join(self.db.iterdump()))
+
+    def test_senza_secondo_fattore_non_si_entra(self):
+        self.account("g@clin.test", "gestore", permessi=["utilizzo"])
+        self.assertEqual(self.chiama("/api/entra", {"email": "g@clin.test", "password": PW})[0], 403)
+
+    def test_troppi_tentativi(self):
+        self.account("m@clin.test")
+        esiti = [self.chiama("/v1/accesso", {"email": "m@clin.test", "password": "x"})[0] for _ in range(6)]
+        self.assertEqual(esiti, [401] * 5 + [429])
+        self.assertEqual(self.chiama("/v1/accesso", {"email": "m@clin.test", "password": PW})[0], 429)
+
+    def test_sospensione_chiude_tutto(self):
+        _, a = self.account("a@clin.test", "admin", None)
+        i, m = self.account("m@clin.test")
+        self.assertEqual(self.chiama("/v1/models", gettone=m, web=False)[0], 200)
+        self.assertEqual(self.chiama("/api/utenti/azione", {"id": i, "azione": "sospendi"}, a)[0], 200)
+        self.assertEqual(self.chiama("/v1/models", gettone=m, web=False)[0], 401)
+
+    def test_ogni_percorso_chiede_l_accesso(self):
+        _, m = self.account("m@clin.test")
+        for g in ("", m):      # nemmeno il gettone di un medico apre il cruscotto
+            for p in (*server.LETTURE, "/api/esporta"): self.assertEqual(self.chiama(p, gettone=g)[0], 401, p)
+            for p in server.MODIFICHE: self.assertEqual(self.chiama(p, {}, g)[0], 401, p)
+        _, a = self.account("a@clin.test", "admin", None)
+        self.assertEqual(self.chiama("/api/reparti", {"nome": "X", "struttura": 1}, a, tipo="text/plain")[0], 400)   # modulo da un altro sito
+
+
+class TestRuoli(Base):
+    def setUp(self):
+        super().setUp()
+        self.medici = {}
+        with self.db as db: db.execute("UPDATE strutture SET posti=50")
+        for rep, n, s in ((1, 6, 1), (2, 2, 1), (3, 5, 1), (4, 5, 2)):
+            for k in range(n): self.medici[rep, k] = self.account(f"m{rep}{k}@clin.test", struttura=s, reparto=rep)[0]
+        with self.db as db:
+            for i in self.medici.values():
+                ar.salva_uso(db, ar.come_utente(db.execute("SELECT * FROM utenti WHERE id=?", (i,)).fetchone()), [EVENTO])
+        self.tutto = list(ar.PERMESSI)
+        self.g = self.account("g@clin.test", "gestore", 1, permessi=self.tutto)[1]
+        self.a = self.account("a@clin.test", "admin", None)[1]
+
+    def test_solo_la_propria_struttura(self):
+        self.assertEqual(self.dati(self.a)[1]["righe"][0]["valori"], [18])
+        self.assertEqual(self.dati(self.g)[1]["righe"][0]["valori"], [13])
+        self.assertEqual(self.dati(self.g, struttura=2)[1]["righe"][0]["valori"], [0])
+        self.assertEqual([r["nomi"] for r in self.dati(self.g, per="struttura")[1]["righe"]], [["Ospedale A"]])
+        self.assertEqual({x["id"] for x in self.chiama("/api/strutture", gettone=self.g)[1]["strutture"]}, {1})
+        self.assertEqual({x["struttura"] for x in self.chiama("/api/reparti", gettone=self.g)[1]["reparti"]}, {1})
+        self.assertEqual({x["struttura"] for x in self.chiama("/api/utenti", gettone=self.g)[1]["utenti"]}, {1})
+        altro = self.medici[4, 0]
+        for p, c in (("/api/utenti/azione", {"id": altro, "azione": "cancella"}), ("/api/utenti", {"id": altro, "nome": "X"}), ("/api/reparti", {"id": 4, "nome": "X"})):
+            self.assertEqual(self.chiama(p, c, self.g)[0], 404, p)
+        self.assertEqual(self.chiama("/api/utenti", {"email": "n@clin.test", "nome": "N", "ruolo": "admin", "struttura": 2, "permessi": self.tutto}, self.g)[0], 200)
+        n = self.db.execute("SELECT ruolo, struttura, permessi FROM utenti WHERE email='n@clin.test'").fetchone()
+        self.assertEqual(tuple(n), ("utente", 1, "[]"))
+
+    def test_riservato_all_amministratore(self):
+        for p, c in (("/api/strutture", {"id": 1}), ("/api/impostazioni", {})): self.assertEqual(self.chiama(p, c, self.g)[0], 403)
+        self.assertEqual(self.chiama("/api/salute", gettone=self.g)[0], 403)
+
+    def test_ogni_permesso(self):
+        g = self.account("zero@clin.test", "gestore", 1)[1]
+        for misura, (_, _, permesso) in ar.MISURE.items():
+            self.assertEqual(self.dati(g, misura)[0], 403, misura)
+            with self.db as db: db.execute("UPDATE utenti SET permessi=? WHERE email='zero@clin.test'", (json.dumps([permesso]),))
+            self.assertEqual(self.dati(g, misura)[0], 200, misura)
+            with self.db as db: db.execute("UPDATE utenti SET permessi='[]' WHERE email='zero@clin.test'")
+        for p in ("/api/strutture", "/api/reparti", "/api/utenti", "/api/registro", "/api/coorti", "/api/esporta"): self.assertEqual(self.chiama(p, gettone=g)[0], 403, p)
+        self.assertEqual(self.chiama("/api/avvisi", gettone=g)[1]["avvisi"], [])
+
+    def test_persone_e_reparti_piccoli(self):
+        r = self.dati(self.g, per="reparto")[1]["righe"]
+        self.assertEqual({x["nomi"][0]: x["valori"][0] for x in r}, {"Grande": 6, "Reparti piccoli": 7})      # due soli account: vi entra anche «Medio»
+        self.assertEqual(self.dati(self.g, reparto=2)[0], 403); self.assertEqual(self.dati(self.g, reparto=1)[0], 200)
+        self.assertEqual(self.dati(self.g, per="utente")[0], 403); self.assertEqual(self.dati(self.g, utente=1)[0], 403)
+        u = self.chiama("/api/utenti", gettone=self.g)[1]["utenti"][0]
+        self.assertTrue(u["visto"] is None and "azioni" not in u)
+        s = {"id": 1, "nome": "Ospedale A", "tipo": "ospedale", "stato": "attiva", "posti": 50, "canone": 0, "limite_giorno": 3, "scadenza": "2099-01-01", "dettaglio": True}
+        self.assertEqual(self.chiama("/api/strutture", s, self.a)[0], 400)                                   # serve l'accordo
+        self.assertEqual(self.chiama("/api/strutture", {**s, "accordo": "Accordo RSU n. 1"}, self.a)[0], 200)
+        self.assertEqual(len(self.dati(self.g, per="utente")[1]["righe"]), 13)
+
+    def test_cancellazione_e_posti(self):
+        i = self.medici[1, 0]
+        self.assertEqual(self.chiama("/api/utenti/azione", {"id": i, "azione": "cancella"}, self.g)[0], 200)
+        self.assertEqual(self.dati(self.g)[1]["righe"][0]["valori"], [13])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM eventi WHERE utente=?", (i,)).fetchone()[0], 0)
+        self.assertNotIn("m10@clin.test", "".join(self.db.iterdump()))
+        with self.db as db: db.execute("UPDATE strutture SET posti=12 WHERE id=1")
+        self.assertEqual(self.chiama("/api/utenti", {"email": "n@clin.test", "nome": "N"}, self.g)[0], 409)
+
+    def test_csv_senza_formule(self):
+        with self.db as db: db.execute("UPDATE strutture SET nome='=1+1' WHERE id=1")
+        self.assertIn("'=1+1;13", self.chiama("/api/esporta?misure=azioni&per=struttura&da=2020-01-01&a=2099-01-01", gettone=self.g)[1])
+
+
+class TestConteggi(Base):
+    def test_nessun_testo_puo_entrare(self):
+        _, m = self.account("m@clin.test", reparto=1)
+        uso = lambda **x: self.chiama("/v1/uso", {"eventi": [{**EVENTO, **x}]}, m, web=False)[0]
+        self.assertEqual(uso(), 200)
+        for male in ({"testo": "Mario Rossi"}, {"formato": "referto_rossi.pdf"}, {"versione": "Mario"}, {"coperti": "Mario"}, {"coperti": -1}, {"durata": True}, {"lingua": ["it"]}, {"quando": 1}):
+            self.assertEqual(uso(**male), 400, male)
+        self.assertNotIn("ossi", "".join(self.db.iterdump()))
+
+    def test_dopo_il_limite_si_stacca_la_persona(self):
+        i, _ = self.account("m@clin.test")
+        with self.db as db:
+            ar.salva_uso(db, ar.come_utente(db.execute("SELECT * FROM utenti WHERE id=?", (i,)).fetchone()), [EVENTO, EVENTO])
+            db.execute("UPDATE eventi SET giorno='2020-01-01' WHERE id=1"); ar.pulisci(db)
+        self.assertEqual([r[0] for r in self.db.execute("SELECT utente FROM eventi ORDER BY id")], [None, i])
+
+
+class TestScrittura(Base):
+    def setUp(self):
+        super().setUp()
+        self.viste = []
+        def finto(url, corpo=None):
+            self.viste.append((url, corpo))
+            return {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "Si dimette [PAZIENTE_1]."}]}}], "usageMetadata": {"promptTokenCount": 1000, "candidatesTokenCount": 500}}
+        for p in (mock.patch.object(gemini, "google", finto), mock.patch("builtins.print")):
+            self.stampe = p.start(); self.addCleanup(p.stop)
+        with self.db as db: db.execute("INSERT INTO impostazioni VALUES('prezzi','{\"gemini-3.8-flash\": [1, 2]}')")
+        _, self.m = self.account("m@clin.test")
+
+    def scrivi(self, testo, **altro):
+        return self.chiama("/v1/chat/completions", {"messages": [{"role": "system", "content": "regole"}, {"role": "user", "content": testo}], **altro}, self.m, web=False)
+
+    def test_bozza_solo_in_ue(self):
+        stato, r = self.scrivi("Dimettere [PAZIENTE_1], PA 130/80.", tools=[{"googleSearch": {}}], model="altro")
+        self.assertEqual((stato, r["choices"][0]["message"]["content"]), (200, "Si dimette [PAZIENTE_1]."))
+        url, corpo = self.viste[0]
+        self.assertTrue(url.startswith("https://aiplatform.eu.rep.googleapis.com/") and "/locations/eu/" in url, url)
+        self.assertEqual(set(corpo), {"contents", "generationConfig", "systemInstruction"})   # niente strumenti ne' cache
+        c = self.db.execute("SELECT * FROM chiamate").fetchone()
+        self.assertEqual((c["gettoni_in"], c["gettoni_out"], c["esito"], round(c["costo"], 6)), (1000, 500, "ok", 0.002))
+
+    def test_rifiuta_dati_in_chiaro(self):
+        for dato in ("CF RSSMRA58C12L219X", "tel 333 1234567", "IBAN IT60X0542811101000000123456"):
+            self.assertEqual(self.scrivi(f"Paziente: {dato}")[0], 422, dato)
+        self.assertEqual(self.viste, [])
+
+    def test_limite_e_abbonamento(self):
+        self.assertEqual([self.scrivi("Febbre.")[0] for _ in range(4)], [200, 200, 200, 429])
+        with self.db as db: db.execute("UPDATE strutture SET scadenza='2020-01-01'")
+        self.assertEqual(self.scrivi("Febbre.")[0], 402)
+
+    def test_nessuna_traccia_del_contenuto(self):
+        self.scrivi("Diagnosi riservatissima.")
+        with mock.patch.object(gemini, "google", side_effect=RuntimeError("riservatissima")): self.assertEqual(self.scrivi("Diagnosi riservatissima.")[0], 500)
+        tutto = "".join(self.db.iterdump()) + str(self.stampe.call_args_list)
+        self.assertIn("RuntimeError", tutto); self.assertNotIn("riservatissima", tutto); self.assertNotIn("PAZIENTE_1", tutto)
+
+    def test_modello_fuori_ue(self):
+        with mock.patch.dict(os.environ, {"CLIN_MODELLO": "gemini-3.1-pro-preview"}), self.assertRaises(SystemExit):
+            gemini.modello()
+
+
+if __name__ == "__main__":
+    unittest.main()
