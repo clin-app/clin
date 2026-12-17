@@ -61,8 +61,8 @@ def main():
     # 3. estensione completa (lascia extension/dist pronta per l'uso locale)
     run(sys.executable, "extension/build.py")
     shutil.move(EXT / "clin-estensione.zip", OUT / "clin-estensione.zip")
-    if not (EXT / "dist" / "vendor" / "gliner" / "model" / "model.onnx").exists():
-        sys.exit("Modello assente: indicare la cartella di CLINER con CLIN_MODELLO_ONNX prima di pubblicare.")
+    if not (EXT / "dist" / "vendor" / "gliner" / "model" / "gliner2_config.json").exists():
+        sys.exit("Modello CLINER assente: indicare la cartella di CLINER con CLIN_MODELLO_ONNX prima di pubblicare.")
 
     # plugin per Claude Code: ramo `plugin` con i soli file necessari (da inviare dopo il push di main)
     run(sys.executable, "tools/plugin_branch.py")

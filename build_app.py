@@ -9,6 +9,7 @@ se la cartella del progetto viene spostata, rieseguire questo script.
 
 from __future__ import annotations
 
+import json
 import os
 import plistlib
 import shutil
@@ -20,6 +21,7 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parent
 APP_NAME = "Clin"
 BUNDLE_ID = "local.clin.app"
+VERSION = json.loads((PROJECT / "extension" / "manifest.json").read_text(encoding="utf-8"))["version"]
 
 
 def render_icns(svg: Path, out_icns: Path) -> None:
@@ -95,8 +97,8 @@ def build(dest_dir: Path) -> Path:
             "CFBundleExecutable": APP_NAME,
             "CFBundleIconFile": APP_NAME,
             "CFBundlePackageType": "APPL",
-            "CFBundleShortVersionString": "2.2",
-            "CFBundleVersion": "2.2",
+            "CFBundleShortVersionString": VERSION,
+            "CFBundleVersion": VERSION,
             "LSMinimumSystemVersion": "11.0",
             "NSHighResolutionCapable": True,
             "LSApplicationCategoryType": "public.app-category.medical",

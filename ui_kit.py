@@ -80,9 +80,9 @@ def load_brand_font() -> None:
         QFontDatabase.addApplicationFont(str(font_file))
 
 
-def app_icon() -> QIcon:
+def app_icon(disegno: str = "logo.svg") -> QIcon:
     """Icona dell'applicazione, dal logo vettoriale."""
-    svg = ASSETS / "logo.svg"
+    svg = ASSETS / disegno
     if not svg.exists():
         return QIcon()
     renderer = QSvgRenderer(str(svg))

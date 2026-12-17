@@ -2606,7 +2606,8 @@ def main():
     app.setStyle("Fusion")
     load_brand_font()
     app.setFont(QFont("Albert Sans", 13))
-    app.setWindowIcon(app_icon())
+    # nel Dock le icone hanno un margine: senza, quella di Clin risulta piu' grande delle altre
+    app.setWindowIcon(app_icon("icona-app.svg" if sys.platform == "darwin" else "logo.svg"))
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(ORG_NAME)
     clin_lingua.install(QSettings(ORG_NAME, APP_NAME).value("ui/lang", "") or clin_lingua.system_lang())

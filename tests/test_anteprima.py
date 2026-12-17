@@ -92,6 +92,13 @@ class TestFinestra(unittest.TestCase):
         w.add_to_blacklist("Verdi")           # una scelta nuova cancella il «ripeti»
         self.assertEqual(w._future, [])
 
+    def test_icona_del_dock_con_margine(self):
+        self.app = QApplication.instance() or QApplication([])
+        import ui_kit
+        img = ui_kit.app_icon("icona-app.svg").pixmap(512, 512).toImage()
+        pieni = [x for x in range(img.width()) if img.pixelColor(x, img.height() // 2).alpha() > 200]
+        self.assertAlmostEqual(len(pieni) / img.width(), 824 / 1024, delta=0.02)   # griglia delle icone macOS
+
     def test_finestra_in_tedesco(self):
         import clin_lingua
         from PySide6.QtWidgets import QPushButton
