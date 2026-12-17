@@ -2,7 +2,7 @@
 # Si costruisce dalla cartella principale:  docker build -f piattaforma/Dockerfile -t clin-piattaforma .
 FROM python:3.12-slim
 
-RUN pip install --no-cache-dir PyMuPDF==1.28.0 tzdata \
+RUN pip install --no-cache-dir PyMuPDF==1.28.0 tzdata cryptography==48.0.0 "pymongo[srv]==4.20.3" \
  && useradd --system --uid 10001 --home-dir /nonexistent clin \
  && install -d -o clin /dati_clin
 

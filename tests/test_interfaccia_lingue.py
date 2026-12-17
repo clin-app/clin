@@ -72,7 +72,7 @@ class TestLingueInterfaccia(unittest.TestCase):
         self.assertEqual(clin_lingua.t("Salva"), "Salva")
 
     def test_pagine(self):
-        for name in ("web/index.html", "extension/popup.html", "extension/lato.html"):
+        for name in ("web/index.html", "web/accedi.html", "extension/popup.html", "extension/lato.html"):
             p = _Visible()
             html = (ROOT / name).read_text(encoding="utf-8")
             p.feed(html[html.find("<body"):] if "<body" in html else html)
@@ -88,11 +88,22 @@ class TestLingueInterfaccia(unittest.TestCase):
 
     def test_barra_laterale(self):
         """Frasi scritte nel codice della barra e del collegamento all'IA (il prompt e i tipi di documento restano in italiano)."""
-        src = read_js("lato.js") + read_js("ia.js").split("`;", 1)[1]
+        src = read_js("lato.js") + re.sub(r"const FORMATO = .*", "", read_js("ia.js").split("`;", 1)[1])
         found = [a or re.sub(r"\$\{[^}]*\}", "7", b) for a, b in re.findall(r'"([^"\n]*)"|`([^`\n]*)`', src)]
-        kinds = {"richiesta del medico", "esempio di stile", "bozza corretta dal medico", "Word", "AbortError", "Content-Type", "Bearer 7"}
+        kinds = {"richiesta del medico", "esempio di stile", "bozza corretta dal medico", "Word", "AbortError", "Content-Type", "Bearer 7", "dubbio manca"}
         self.assertEqual(missing(s for s in found if re.match(r"7? ?[A-ZÈa-z’]+[.…]?( |$|…)", s) and re.search(r"[a-zà-ù]{3} |^[A-ZÈ][a-zà-ù]{3}", s)
                                  and s not in kinds), [])
+
+    def test_accesso(self):
+        """Le frasi della pagina d'accesso e i motivi per cui il servizio dice no."""
+        web = (ROOT / "web/accedi.js").read_text(encoding="utf-8") + (ROOT / "web/accesso.js").read_text(encoding="utf-8")
+        found = [a or re.sub(r"\$\{[^}]*\}", "7", b) for a, b in re.findall(r'"([A-ZÈ][^"\n]{4,})"|`([A-ZÈ][^`\n]{4,})`', web)]
+        servizio = (ROOT / "piattaforma/server.py").read_text(encoding="utf-8") + (ROOT / "piattaforma/archivio.py").read_text(encoding="utf-8")
+        for funzione in ("accesso", "registrati", "licenza", "frena", "_tentativi"):
+            corpo = re.search(rf"^def {funzione}\(.*?(?=^\S)", servizio, re.M | re.S)
+            found += re.findall(r'Errore\("([^"]+)"', corpo.group()) if corpo else []
+        self.assertGreater(len(found), 15)
+        self.assertEqual(missing(s for s in found if s not in {"Bearer 7", "Content-Type", "Authorization"}), [])
 
     def test_app_desktop(self):
         """Ogni testo fisso passato ai controlli della finestra e' nel dizionario."""

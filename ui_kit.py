@@ -42,8 +42,8 @@ INK_SOFT = "#0f1210"      # etichette dei controlli
 MUTED = "#50544f"         # testo secondario (Ink 2)
 FAINT = "#6c706b"         # testo terziario (Ink 3)
 
-HAIRLINE = "#ebebe9"      # filetti (Line)
-BORDER = "#dfdfdc"        # bordi dei campi
+HAIRLINE = "transparent"  # niente linee fra le zone: spazio e superfici morbide
+BORDER = "#dfdfdc"        # interruttori, caselle, barre di scorrimento, menu: # bordi dei campi
 
 ACCENT = "#d4f06b"        # Lime: un solo elemento in evidenza per schermata
 ACCENT_HOVER = "#c6e555"  # Lime 2
@@ -115,6 +115,8 @@ _ICONS: Dict[str, str] = {
                 '<path d="M18 16h4"/>',
     "help": '<circle cx="12" cy="12" r="8.5"/><path d="M9.8 9.5a2.3 2.3 0 1 1 3 2.2c-.6.3-.9.8-.9 1.5v.4"/>'
             '<path d="M12 16.8h.01"/>',
+    "key": '<circle cx="8.5" cy="15.5" r="4"/><path d="M11.4 12.6L19 5M16 8l2.6 2.6M13.6 10.4l1.8 1.8"/>',
+    "mail": '<rect x="4" y="6" width="16" height="12.5" rx="2"/><path d="M4.8 7.6l7.2 5.6 7.2-5.6"/>',
     "shield": '<path d="M12 3.5l7 2.6v5.2c0 4.3-2.9 7.6-7 9.2-4.1-1.6-7-4.9-7-9.2V6.1z"/>'
               '<path d="M9 12.2l2.1 2.1 4-4.2"/>',
     "chevron-left": '<path d="M14.5 6.5L9 12l5.5 5.5"/>',
@@ -215,10 +217,10 @@ BTN_PRIMARY = f"""
 
 BTN_SECONDARY = f"""
     QPushButton {{
-        background-color: {SURFACE}; color: {INK}; border: 1px solid {HAIRLINE};
+        background-color: {SURFACE_SUNK}; color: {INK}; border: 1px solid {HAIRLINE};
         border-radius: {R_SM}px; padding: 7px 15px; font-size: 13px; font-weight: 500;
     }}
-    QPushButton:hover {{ background-color: {SOFT}; }}
+    QPushButton:hover {{ background-color: #e7e7e4; }}
     QPushButton:pressed {{ background-color: {BORDER}; }}
     QPushButton:disabled {{ color: {FAINT}; background-color: {SOFT}; }}
 """
@@ -297,13 +299,13 @@ def make_button(
 # Contenitori
 # --------------------------------------------------------------------------
 class Panel(QFrame):
-    """Scheda bianca con filetto sottile."""
+    """Scheda morbida, senza contorno."""
 
     def __init__(self, padding: int = 22, spacing: int = 12):
         super().__init__()
         self.setObjectName("panel")
         self.setStyleSheet(
-            f"QFrame#panel {{ background-color: {SURFACE}; border: 1px solid {HAIRLINE};"
+            f"QFrame#panel {{ background-color: {SOFT}; border: 1px solid {HAIRLINE};"
             f" border-radius: {R_LG}px; }}"
         )
         self.body = QVBoxLayout(self)
@@ -705,7 +707,7 @@ def app_stylesheet() -> str:
         QLabel {{ color: {INK}; font-size: 13px; }}
 
         QLineEdit {{
-            background-color: {SURFACE_ALT}; border: 1px solid {BORDER};
+            background-color: {SURFACE_SUNK}; border: 1px solid {HAIRLINE};
             border-radius: {R_SM}px; padding: 8px 12px; font-size: 13px; color: {INK};
             selection-background-color: {ACCENT_SOFT}; selection-color: {INK};
         }}
@@ -713,7 +715,7 @@ def app_stylesheet() -> str:
         QLineEdit::placeholder {{ color: {FAINT}; }}
 
         QTextEdit {{
-            background-color: {SURFACE_ALT}; border: 1px solid {BORDER};
+            background-color: {SURFACE_SUNK}; border: 1px solid {HAIRLINE};
             border-radius: {R_SM + 2}px; padding: 8px 10px; font-size: 13px; color: {INK};
             selection-background-color: {ACCENT_SOFT}; selection-color: {INK};
         }}
@@ -754,7 +756,7 @@ def app_stylesheet() -> str:
         }}
 
         QComboBox {{
-            background-color: {SURFACE}; border: 1px solid {BORDER}; border-radius: {R_SM}px;
+            background-color: {SURFACE_SUNK}; border: 1px solid {HAIRLINE}; border-radius: {R_SM}px;
             padding: 8px 12px; font-size: 12.5px; color: {INK}; min-height: 20px;
         }}
         QComboBox:hover {{ border-color: {FAINT}; }}
@@ -766,7 +768,7 @@ def app_stylesheet() -> str:
         }}
 
         QSpinBox {{
-            background-color: {SURFACE}; border: 1px solid {BORDER};
+            background-color: {SURFACE_SUNK}; border: 1px solid {HAIRLINE};
             border-radius: {R_SM}px; padding: 3px 6px; font-size: 12px; color: {INK};
         }}
         QSpinBox:focus {{ border-color: {ACCENT_INK}; }}

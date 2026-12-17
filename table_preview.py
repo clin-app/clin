@@ -25,7 +25,7 @@ from tabular_engine import (
     TableDoc, TableSettings, load_table, plan_sheet,
 )
 from ui_kit import (
-    ACCENT, ACCENT_LINE, ACCENT_SOFT, BORDER, FAINT, HAIRLINE, INK, INK_SOFT,
+    ACCENT, ACCENT_LINE, ACCENT_SOFT, FAINT, HAIRLINE, INK, INK_SOFT,
     MUTED, R_MD, R_SM, SURFACE, SURFACE_ALT, SURFACE_SUNK, WARNING,
     Segmented, icon, make_button,
 )
@@ -122,7 +122,7 @@ class TablePreviewWidget(QWidget):
         self.table.setStyleSheet(f"""
             QTableWidget {{
                 background-color: {SURFACE}; border: 1px solid {HAIRLINE};
-                border-radius: {R_MD}px; gridline-color: {HAIRLINE};
+                border-radius: {R_MD}px; gridline-color: {SURFACE_SUNK};
                 font-size: 12px; color: {INK_SOFT};
                 selection-background-color: {ACCENT_SOFT}; selection-color: {INK};
             }}
@@ -130,14 +130,14 @@ class TablePreviewWidget(QWidget):
             QTableWidget::item {{ padding: 3px 6px; }}
             QHeaderView::section {{
                 background-color: {SURFACE_ALT}; color: {MUTED};
-                border: none; border-right: 1px solid {HAIRLINE};
-                border-bottom: 1px solid {HAIRLINE};
+                border: none; border-right: 1px solid {SURFACE_SUNK};
+                border-bottom: 1px solid {SURFACE_SUNK};
                 padding: 6px 8px; font-size: 11px; font-weight: 600;
             }}
             QHeaderView::section:hover {{ background-color: {SURFACE_SUNK}; color: {INK}; }}
             QTableCornerButton::section {{
                 background-color: {SURFACE_ALT}; border: none;
-                border-bottom: 1px solid {HAIRLINE};
+                border-bottom: 1px solid {SURFACE_SUNK};
             }}
         """)
         layout.addWidget(self.table, 1)

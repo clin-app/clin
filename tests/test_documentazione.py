@@ -24,6 +24,11 @@ class TestDocumentazione(unittest.TestCase):
         v = json.loads(read("extension/manifest.json"))["version"].split(".")
         self.assertIn(f"Versione {v[0]}.{v[1]}", read(GUIDA), "aggiornare la versione in docs/guida.html")
 
+    def test_stessa_versione_ovunque(self):
+        """I conteggi dicono da quale versione vengono: computer e app web la portano scritta."""
+        v = json.loads(read("extension/manifest.json"))["version"]
+        self.assertIn(f'VERSIONE = "{v}"', read("clin_accesso.py")); self.assertIn(f'VERSIONE = "{v}"', read("web/accesso.js"))
+
     def test_ogni_comando_e_nella_guida(self):
         src, guida = read("clin.py"), read(GUIDA)
         commands = set(re.findall(r'sub\.add_parser\("([a-z_]+)"', src))
@@ -86,16 +91,22 @@ class TestDocumentazione(unittest.TestCase):
         capitolo = guida.split('<section id="piattaforma">')[1].split("</section>")[0]
         for rotta in set(re.findall(r'"(/v1/[a-z/]+)"', server)):
             self.assertIn(rotta, capitolo)
-        variabili = set(re.findall(r'environ(?:\.get\(|\[)"(\w+)"', server + read("piattaforma/gemini.py"))) - {"CLIN_DIMOSTRAZIONE", "GOOGLE_TOKEN"}
+        variabili = set(re.findall(r'environ(?:\.get\(|\[)"(\w+)"', server + read("piattaforma/gemini.py") + read("piattaforma/posta.py"))) - {"CLIN_DIMOSTRAZIONE", "GOOGLE_TOKEN"}
         self.assertGreater(len(variabili), 4)
         for v in variabili:
             self.assertIn(f"`{v}`", deploy)
-        for comando in ("admin", "copia", "verifica"):
+        for comando in ("admin", "copia", "verifica", "chiave"):
             self.assertIn(f"piattaforma/server.py {comando}", deploy)
         self.assertEqual(len(re.findall(r'^    "\w+": "', re.sub(r', "', ',\n    "', read("piattaforma/archivio.py").split("PERMESSI = {")[1].split("}")[0]), re.M)), 10, "permesso nuovo: aggiornare guida e cruscotto")
         for doc in ("docs/privacy.html", "docs/index.html", GUIDA, "extension/lato.html"):
             self.assertRegex(read(doc), r"(?i)mai (testi|che cosa)|testi, nomi dei file e conversazioni non|un testo, un nome di file", doc)
         self.assertIn("barra laterale", guida.lower())
+        # ogni misura che si concede ha un nome nella pagina, e ogni luogo da cui si conta e' nella guida
+        archivio, pagina = read("piattaforma/archivio.py"), read("piattaforma/web/app.js")
+        misure = set(re.findall(r'"(\w+)": \("(?:eventi|chiamate)"', archivio))
+        concesse = set(re.findall(r'"(\w+)"', pagina.split("const DI_QUALE = ")[1].split(";")[0]))
+        self.assertGreater(len(misure), 15); self.assertEqual(misure, concesse)
+        for dove in ("Chat", "Barra laterale", "App nel browser", "App desktop e agenti", "Appunti"): self.assertIn(dove, capitolo)
 
     def test_profilo_dell_ospedale(self):
         """Ogni azione di `clin ospedale` e' nella guida; i numeri mandati al cruscotto sono quelli che la piattaforma accetta."""
@@ -109,6 +120,38 @@ class TestDocumentazione(unittest.TestCase):
         self.assertEqual(len(accetta), 8)
         for doc in (GUIDA, SERVER, "docs/privacy.html"):
             self.assertIn("otto numeri", read(doc), doc)
+
+    def test_guida_per_gli_ospedali(self):
+        """La pagina per chi compra segue il codice: versione, numeri, carte, collegamenti."""
+        osp, guida = read("docs/ospedali.html"), read(GUIDA)
+        v = json.loads(read("extension/manifest.json"))["version"].split(".")
+        self.assertIn(f"Versione {v[0]}.{v[1]}", osp)
+        numero = lambda nome, file: re.search(rf"\b{nome}\b[^=\n]*= ?(?:[\w.]+, )?(\d+)", read(file)).group(1)  # noqa: E731
+        self.assertIn(f"{numero('GIORNI', 'piattaforma/licenze.py')} giorni", osp)
+        campi, parole, giorni = re.search(r"CAMPI, PAROLE, MASSIMO, GIORNI = (\d+), (\d+), [\w.]+, (\d+)", read("clin_impara.py")).groups()
+        self.assertEqual((campi, parole), ("2", "3"), "aggiornare «Clin impara» in ospedali.html e guida.html")
+        for doc in (osp, guida, read("docs/privacy.html")):
+            self.assertIn(f"{giorni} giorni", doc)
+        self.assertEqual(sorted(set(re.findall(r'href="(modelli/[^"]+)"', osp))), sorted(f"modelli/{f.name}" for f in (ROOT / "docs/modelli").glob("*.docx")))
+        self.assertFalse(set(re.findall(r'href="#([^"]+)"', osp)) - ids(osp))
+        self.assertFalse(set(re.findall(r'href="guida\.html#([^"]+)"', osp)) - ids(guida))
+        for doc in (HOME, GUIDA, "README.md"):
+            self.assertIn("ospedali.html", read(doc), doc)
+        self.assertNotRegex(osp, r"€|\beuro\b", "niente prezzi sul sito")
+
+    def test_nome_e_comando(self):
+        """Il prodotto si chiama «Clin»; con la barra davanti, /clin, solo il comando della Skill. Niente «//» decorativi."""
+        for f in [*(ROOT / "docs").glob("*.html"), *(ROOT / "docs").glob("*.js"), *(ROOT / "web").glob("*.html"), *(ROOT / "extension").glob("*.html")]:
+            self.assertNotIn("/Clin<", f.read_text(encoding="utf-8"), f.name)
+        for f in [*(ROOT / "docs").glob("*.css"), *(ROOT / "web").glob("*.css"), *(ROOT / "extension").glob("*.css"), ROOT / "piattaforma/web/stile.css"]:
+            self.assertNotRegex(f.read_text(encoding="utf-8"), r"content: *['\"]//", f.name)
+
+    def test_account(self):
+        """Chi legge sa che serve un account e come entrare, e nessuna pagina promette piu' l'uso senza."""
+        for doc in (GUIDA, "integrations/claude-code/PLUGIN.md", "integrations/claude-code/clin/SKILL.md"):
+            self.assertIn("accedi", read(doc), doc)
+        for doc in (HOME, GUIDA, SERVER, "README.md", "docs/privacy.html"):
+            self.assertNotRegex(read(doc), r"(?i)senza account <span[^>]*>Clin</span> funziona|non manda email|è gratuito|installa gratis", doc)
 
     def test_ok_di_una_persona(self):
         """L'approvazione e' spiegata a tutti, e nessuna pagina promette piu' un passaggio senza domande."""

@@ -4,14 +4,16 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .9em; 
 .card-lime code { background: rgba(255, 255, 255, .55); }
 .brand-mark { overflow: hidden; }
 
-/* il nome, sempre come comando: /Clin in una pillola lime */
-.clin, h1 > .clin, h2 > span.clin, .foot-top h2 > span.clin {
+/* il nome: pillola lime nei titoli e nel marchio, verde nel testo. Con la barra davanti, /clin, solo il comando della Skill (.cmd) */
+.clin { color: var(--forest-2); font-weight: 600; white-space: nowrap; }
+h1 > .clin, h2 > span.clin, .foot-top h2 > span.clin, .brand .clin, .clin.cmd, .cd-clin .clin, .cc-clin .clin {
   display: inline-block; padding: .06em .42em .1em; border-radius: 999px;
   background: var(--lime); color: var(--ink); font-weight: 500; line-height: 1.15;
   letter-spacing: -.01em; white-space: nowrap; vertical-align: baseline;
 }
-.brand .clin { font-size: 15px; padding: 3px 9px; }
-.eyebrow .clin { text-transform: none; letter-spacing: 0; padding: 1px 7px; }
+/* alta quanto il logo accanto (34px) */
+.brand .clin { display: inline-flex; align-items: center; height: 34px; padding: 0 14px 1px; font-size: 20px; line-height: 1; }
+.eyebrow .clin { text-transform: none; letter-spacing: 0; }
 .wordmark { letter-spacing: -.05em; }
 .brand-mark img { width: 34px; height: 34px; display: block; }
 .link-in { color: var(--forest-2); text-underline-offset: 3px; }

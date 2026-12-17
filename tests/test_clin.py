@@ -358,6 +358,37 @@ class TestTestoPerIA(unittest.TestCase):
             check_path(f, [Path.home() / "cartella-che-non-esiste"])
 
 
+class TestIndirizzi(unittest.TestCase):
+    """«Corso» e «via» sono strade, ma anche terapie in corso e vie di somministrazione."""
+
+    def test_terapia_in_corso_resta(self):
+        for t in ("In corso\tBisoprololo 2,5 mg una volta al giorno", "In corso Bisoprololo 2.5 mg", "in corso levotiroxina 12,5 mcg", "In corso\tFurosemide 1",
+                  "Via Sottocutanea 4000 UI", "Via Orale 2 cp", "per via endovenosa 2 g", "Per via della febbre 39", "Nel corso ricovero 2 episodi", "in corso PA 120/80 mmHg"):
+            for forma in (t, t.lower(), t.upper()):
+                self.assertEqual(anonymize_text(forma).text, forma)
+
+    def test_farmaci_e_malattie_restano(self):
+        for t in ("CIPRALEX 10 MG X 2", "CIPROXIN 1 CP LA SERA", "PAZIENTE AFFETTO DA ARTERITE DI HORTON.", "Paziente portatrice di stent", "PAZIENTE SOTTOPOSTO A INTERVENTO DI HARTMANN", "Il medico la controlla e la firma: deve poterla usare"):
+            self.assertEqual(anonymize_text(t).text, t)
+        for t, nome in (("PAZIENTE ROSSI MARIO AFFETTO DA GOTTA", "ROSSI"), ("Paziente: Amato Anna", "Amato"), ("CIP 1234567890", "1234567890"), ("BSN-nummer 123456782", "123456782")):
+            self.assertNotIn(nome, anonymize_text(t).text)
+
+    def test_testo_gia_coperto_resta_identico(self):
+        import clin_llm
+        t = "Paziente: [PAZIENTE_1], nato il [DATA_NASCITA_1], CF [ID_1]"
+        self.assertEqual(anonymize_text(t).text, t)
+        self.assertEqual(anonymize_text("Dott. [MEDICO_1] e dott. Bianchi Luca").text, "Dott. [MEDICO_1] e dott. [MEDICO_2]")
+        self.assertNotIn("Roma", anonymize_text("nato il 03/04/1961 a Roma").text)
+        self.assertEqual(clin_llm._verified([("Documento 10", "DOCUMENTO"), ("Patente AB1234567", "DOCUMENTO")], "Documento 10, Patente AB1234567"), [("AB1234567", "DOCUMENTO")])
+
+    def test_strade_coperte(self):
+        for t, nome in (("Residente in corso Garibaldi 12", "garibaldi"), ("domiciliato in corso Buenos Aires 2/A", "buenos"), ("abita in via Verdi 12/3", "verdi"),
+                        ("Corso Francia 2, 10143 Torino", "francia"), ("In via della Conciliazione 5", "conciliazione"), ("Via Posta Vecchia 3", "vecchia"),
+                        ("residente in via garibaldi con la moglie", "garibaldi"), ("via 4 novembre 12", "novembre"), ("residente in corso Bisoprololo 2", "bisoprololo")):
+            for forma in (t, t.lower(), t.upper()):
+                self.assertNotIn(nome, anonymize_text(forma).text.lower(), forma)
+
+
 class TestServerMcp(unittest.TestCase):
     def test_protocollo(self):
         d = Path(tempfile.mkdtemp())

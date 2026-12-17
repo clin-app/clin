@@ -104,6 +104,8 @@ function cercatore(testo, valore, cambia) { const i = el("input"); i.type = "sea
 
 // scheda con grafico: la stessa domanda si puo' vedere come tabella e scaricare
 async function scheda(classe, titolo, nota, misure, per, disegna, altro) {
+  if (!permesso.has(misure[0])) return null;      // misura non concessa: la scheda non c'e'
+  misure = misure.filter((m) => permesso.has(m));
   const corpo = el("div"), testa = el("div", "testa", el("div", "", el("h2", "", titolo), nota ? el("p", "nota", nota) : null)), c = carta(classe, testa, corpo);
   try {
     const r = await chiedi(misure, per, altro);
@@ -146,6 +148,8 @@ const inBarre = (d, misura, quante = 12) => (r) => {
 };
 
 async function numeri(misure, conLinea = true) {      // riquadri con il confronto sul periodo precedente
+  misure = misure.filter((m) => permesso.has(m));
+  if (!misure.length) return [];
   const [r, t] = await Promise.all([chiedi(misure, [], { confronto: 1 }), conLinea ? chiedi(misure, [passo()]) : null]);
   const ora = r.righe[0]?.valori || [], prima = r.prima[0]?.valori || [], chiavi = ascisse(passo()), serie = new Map(t?.righe.map((x) => [x.chiavi[0], x.valori]));
   return misure.map((m, i) => {
@@ -205,7 +209,7 @@ const SEZIONI = {
     carta("", el("p", "nota", "Le correzioni dei medici misurano Clin, non i medici. «Aggiunti a mano»: dati che Clin non aveva coperto. «Rimessi in chiaro»: coperture inutili. «Avvisi»: numeri o codici della bozza non trovati nel materiale. Non si registra mai quale fosse il dato.")),
     ...await Promise.all([
       scheda("c8", "Coperture confermate", "Quota di dati che il medico non ha dovuto correggere", ["precisione"], [passo()], inTempo("precisione")),
-      scheda("c4", "Dati aggiunti a mano", "Per tipo di documento", ["aggiunti", "coperti"].filter((m) => m === "aggiunti" || permesso.has("utilizzo")), ["formato"], inBarre("formato", "aggiunti")),
+      scheda("c4", "Dati aggiunti a mano", "Per tipo di documento", ["aggiunti", "coperti"], ["formato"], inBarre("formato", "aggiunti")),
       scheda("c6", "Utilizzi annullati", "Il medico ha chiuso prima di finire", ["annullati"], [passo()], inTempo("annullati")),
       scheda("c6", "Dati rimessi in chiaro", "Per tipo di documento", ["scoperti"], ["formato"], inBarre("formato", "scoperti")),
     ])]],
@@ -253,6 +257,7 @@ function sezioneAvvisi() {
 }
 
 async function fedelta() {
+  if (!permesso.has("attivi")) return null;
   const { coorti } = await chiama("/api/coorti"), n = Math.max(1, ...coorti.map((c) => Math.max(...Object.keys(c.valori).map(Number)) + 1));
   return carta("", el("div", "testa", el("div", "", el("h2", "", "Chi continua a usarlo"), el("p", "nota", "Account per mese del primo utilizzo, e quanti usano ancora Clin nei mesi dopo"))),
     tabella(["Primo utilizzo", "Account", ...Array.from({ length: n - 1 }, (_, i) => `+${i + 1} mesi`)], coorti.map((c) => [data(`${c.mese}-01`, { month: "long", year: "numeric" }), it(c.valori[0]),
@@ -262,9 +267,9 @@ async function fedelta() {
 async function sezioneReparti() {
   const { reparti } = await chiama("/api/reparti"), gestisce = permesso.has("gestione");
   elenchi.reparti = reparti;
-  const uso = permesso.has("utilizzo") ? new Map((await chiama(`/api/dati?${new URLSearchParams({ misure: "azioni,documenti", per: "reparto", ...ultimi30() })}`)).righe.map((r) => [r.chiavi[0], r.valori])) : new Map();
+  const uso = permesso.has("azioni") ? new Map((await chiama(`/api/dati?${new URLSearchParams({ misure: "azioni", per: "reparto", ...ultimi30() })}`)).righe.map((r) => [r.chiavi[0], r.valori])) : new Map();
   const righe = reparti.filter((r) => !filtri.struttura || r.struttura == filtri.struttura).map((r) => [el("div", "", r.nome, tutte() ? el("small", "", r.di) : null), it(r.account), it(r.entrati),
-    r.piccolo ? el("span", "nota", "riservato") : r.account ? `${it(r.attivi)} (${it(100 * r.attivi / r.account)}%)` : "–", r.piccolo ? "" : F.n(uso.get(r.id)?.[0] || 0), r.piccolo || !r.attivi ? "" : F.n((uso.get(r.id)?.[0] || 0) / r.attivi),
+    r.piccolo ? el("span", "nota", "riservato") : r.account && r.attivi != null ? `${it(r.attivi)} (${it(100 * r.attivi / r.account)}%)` : "–", r.piccolo ? "" : F.n(permesso.has("azioni") ? uso.get(r.id)?.[0] || 0 : null), r.piccolo || !r.attivi || !permesso.has("azioni") ? "" : F.n((uso.get(r.id)?.[0] || 0) / r.attivi),
     ...(gestisce ? [el("div", "azioni", bottone("Rinomina", () => finestraReparto(r)))] : [])]);
   return [carta("", el("div", "testa", el("div", "", el("h2", "", "Ultimi 30 giorni"), el("p", "nota", "I reparti con meno di 5 account sono riservati: i numeri descriverebbero singole persone. Se serve a proteggerli, lo diventa anche il successivo.")), gestisce ? bottone("Nuovo reparto", () => finestraReparto({}), "b pri", "piu") : null),
     righe.length ? tabella(["Reparto", "Account", "Entrati", "Attivi", "Utilizzi", "Per persona attiva", ...(gestisce ? [""] : [])], righe, ["", "n", "n", "n", "n", "n", ""]) : el("p", "vuoto", "Nessun reparto."))];
@@ -273,8 +278,8 @@ const ultimi30 = () => { const d = new Date(); d.setDate(d.getDate() - 29); retu
 
 let scelta = { misura: "azioni", per: "giorno", poi: "" };
 async function sezioneEsplora() {
-  const ok = (d) => (d !== "reparto" || permesso.has("reparti")) && (d !== "utente" || io.persone) && (d !== "struttura" || tutte());
-  const misure = Object.entries(DI_QUALE).filter(([p]) => permesso.has(p)).flatMap(([, m]) => m);
+  const ok = (d) => (d !== "esito" || (permesso.has("errori") && permesso.has("annullati"))) && (d !== "reparto" || permesso.has("reparti")) && (d !== "utente" || io.persone) && (d !== "struttura" || tutte());
+  const misure = Object.entries(DI_QUALE).filter(([p]) => permesso.has(p)).flatMap(([, m]) => m).filter((m) => permesso.has(m));
   if (!misure.includes(scelta.misura)) scelta.misura = misure[0];
   const g = GEMINI.has(scelta.misura), dims = Object.keys(D).filter((d) => ok(d) && (g ? !["funzione", "canale", "formato", "sistema", "lingua", "versione"].includes(d) : d !== "modello"));
   if (!dims.includes(scelta.per)) scelta.per = "giorno";
@@ -305,10 +310,10 @@ async function sezioneUtenti() {
     conto.textContent = `${it(v.length)} account${v.length > 200 ? ", i primi 200 qui sotto" : ""}`;
     corpo.replaceChildren(v.length ? tabella(["Nome", tutte() ? "Struttura e reparto" : "Reparto", "Ruolo", "Stato", ...(persone ? ["Ultimo accesso", "Utilizzi, 30 giorni"] : []), ...(gestisce ? [""] : [])], v.slice(0, 200).map((u) => [
       el("div", "persona", el("span", "faccia", iniziali(u.nome)), el("div", "", u.nome, el("small", "", u.email))), tutte() ? el("div", "", u.di || "Clin", el("small", "", u.reparto_nome || "")) : u.reparto_nome || "–", NOMI[u.ruolo], el("span", `stato ${u.stato}`, u.stato),
-      ...(persone ? [quando(u.visto), `${it(u.azioni)} in ${it(u.giorni)} giorni`] : []), ...(gestisce ? [el("div", "azioni", bottone("Modifica", () => finestraUtente(u)))] : [])]), ["", "", "", "", ...(persone ? ["", "n"] : []), ""]) : el("p", "vuoto", "Nessun account corrisponde."));
+      ...(persone ? [quando(u.visto), u.azioni == null ? "–" : `${it(u.azioni)} in ${it(u.giorni)} giorni`] : []), ...(gestisce ? [el("div", "azioni", bottone("Modifica", () => finestraUtente(u)))] : [])]), ["", "", "", "", ...(persone ? ["", "n"] : []), ""]) : el("p", "vuoto", "Nessun account corrisponde."));
   };
   ruolo.addEventListener("input", disegna_);
-  box.append(el("div"), el("div", "strumenti", conto, cercatore("Cerca nome, email o reparto", cerca, (x) => { q = x; disegna_(); }), ...(tutte() ? [ruolo] : []), ...(gestisce ? [bottone("Nuovo account", () => finestraUtente({}), "b pri", "piu")] : [])), corpo); disegna_();
+  box.append(el("div"), el("div", "strumenti", conto, cercatore("Cerca nome, email o reparto", cerca, (x) => { q = x; disegna_(); }), ...(tutte() ? [ruolo] : []), ...(gestisce ? [bottone("Nuovo account", () => finestraUtente({}), "b", "piu"), bottone("Abilita un elenco", finestraElenco, "b pri", "persone")] : [])), corpo); disegna_();
   return [persone ? null : el("p", "nota sotto-titolo", "L’uso delle singole persone non si vede: serve l’accordo sindacale o l’autorizzazione previsti dall’art. 4 della legge 300/1970. Lo attiva l’amministratore di Clin."), box];
 }
 
@@ -318,7 +323,7 @@ function finestra(titolo, campi, salva, testoSalva = "Salva") {
   male.hidden = true; male.setAttribute("role", "alert");
   f.addEventListener("submit", async (e) => {
     e.preventDefault(); ok.disabled = true; male.hidden = true;
-    try { const r = await salva(new FormData(f)); if (r?.invito) mostraInvito(r.invito); else d.close(); await prepara(); await disegna(); }
+    try { const r = await salva(new FormData(f)); if (r?.invito) mostraInvito(r.invito); else if (r?.mostra) r.mostra(); else d.close(); await prepara(); await disegna(); }
     catch (err) { male.textContent = err.message; male.hidden = false; } finally { ok.disabled = false; }
   });
   d.replaceChildren(f); if (!d.open) d.showModal();
@@ -339,7 +344,16 @@ function finestraUtente(u) {
   const struttura = scegli("struttura", "Struttura", [["", "Nessuna: vede tutte le strutture"], ...elenchi.strutture.map((s) => [s.id, s.nome])], u.struttura ?? filtri.struttura), reparto = scegli("reparto", "Reparto", [], "");
   const ruolo = el("fieldset", "", el("legend", "", "Ruolo"), ...[["utente", "Medico", "Usa Clin ogni giorno", "asterisco"], ["gestore", "Gestore", "Vede solo i dati che gli si concedono", "grafico"], ["admin", "Amministratore", "Vede e fa tutto, con il secondo passaggio", "scudo"]].map(([v, t, n, d]) => {
     const i = el("input"); i.type = "radio"; i.name = "ruolo"; i.value = v; i.checked = v === (u.ruolo || "utente"); return el("label", "scelta-r", i, tondo(d), el("div", "", el("b", "", t), el("span", "nota", n))); }));
-  const permessi = el("fieldset", "", el("legend", "", "Che cosa può vedere e fare"), ...Object.entries(PERMESSI).map(([k, t]) => spunta("permessi", t, nuovo ? ["utilizzo", "reparti", "sistemi", "qualita", "utenti", "gestione", "abbonamento"].includes(k) : u.permessi?.includes(k), k)));
+  // una spunta per voce; dove la voce contiene numeri, sotto c'e' una spunta per ogni misura
+  const permessi = el("fieldset", "", el("legend", "", "Che cosa può vedere e fare"), el("p", "nota", "Vale solo per la sua struttura. Si può concedere una voce intera o una misura alla volta."), ...Object.entries(PERMESSI).map(([k, t]) => {
+    const si = nuovo ? ["utilizzo", "reparti", "sistemi", "qualita", "utenti", "gestione", "abbonamento"].includes(k) : u.permessi?.includes(k), tutta = spunta("permessi", t, si, k);
+    if (!DI_QUALE[k]) return tutta;
+    const t0 = tutta.querySelector("input"), sue = DI_QUALE[k].map((m) => spunta("permessi", M[m][0] + (GEMINI.has(m) && m.startsWith("attesa") ? " (Gemini)" : ""), nuovo ? si : u.permessi?.includes(m), m)), q = sue.map((x) => x.querySelector("input"));
+    const segna = () => { const n = q.filter((i) => i.checked).length; t0.checked = n > 0; t0.indeterminate = n > 0 && n < q.length; };
+    t0.addEventListener("change", () => { for (const i of q) i.checked = t0.checked; segna(); });
+    for (const i of q) i.addEventListener("change", segna);
+    segna(); return el("div", "voce-misure", tutta, el("div", "misure", ...sue));
+  }));
   const s = struttura.querySelector("select"), rep = reparto.querySelector("select");
   const aggiorna = () => {
     const id = nuovo ? (tutte() ? s.value : io.struttura.id) : u.struttura;
@@ -355,6 +369,56 @@ function finestraUtente(u) {
     ...(nuovo ? [] : [el("div", "strumenti", bottone("Nuovo invito", agisci("invito")), u.stato === "sospeso" ? bottone("Riattiva", agisci("riattiva")) : bottone("Sospendi", agisci("sospendi")), bottone("Cancella", agisci("cancella", `Cancellare l’account di ${u.nome}? I conteggi restano, senza più il suo nome. Non si può annullare.`)))])],
   (f) => chiama("/api/utenti", { id: u.id, nome: f.get("nome"), email: f.get("email") || undefined, ruolo: f.get("ruolo"), struttura: nuovo ? Number(f.get("struttura")) || null : undefined, reparto: Number(f.get("reparto")) || null, permessi: f.getAll("permessi") }), nuovo ? "Crea e invita" : "Salva");
 }
+
+// elenco di email istituzionali, incollato da Excel o preso da un CSV: una riga a persona, colonne in qualsiasi ordine
+const E_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+function leggiElenco(testo) {
+  const righe = testo.split(/\r?\n/).filter((r) => r.trim()), sep = ["\t", ";", ","].find((s) => righe.some((r) => r.includes(s))) || "\t";
+  const celle = righe.map((r) => (r.match(sep === "\t" ? /[^\t]+|(?<=\t|^)(?=\t|$)/g : new RegExp(`"(?:[^"]|"")*"|[^${sep}]+|(?<=${sep}|^)(?=${sep}|$)`, "g")) || []).map((c) => c.trim().replace(/^"([^]*)"$/, "$1").replaceAll('""', '"').trim()));
+  const testa = celle[0] && !celle[0].some((c) => c.includes("@")) ? celle.shift() : [], dove = (x) => testa.findIndex((t) => x.test(t));
+  const i = { cognome: dove(/cognome|surname|last/i), reparto: dove(/reparto|unit[aà]|servizio|struttura|dipartimento|ward/i) };
+  i.nome = testa.findIndex((t, n) => n !== i.cognome && /nome|nominativo|dipendente|name/i.test(t));
+  const persone = [], scarti = [];
+  for (const c of celle) {
+    const email = c.find((x) => E_EMAIL.test(x)), altre = c.filter((x) => x && x !== email);
+    if (!email) { scarti.push(c.filter(Boolean).join(" ")); continue; }
+    persone.push(testa.length ? { email, nome: [c[i.nome], c[i.cognome]].filter(Boolean).join(" "), reparto: c[i.reparto] || "" } : { email, nome: altre[0] || "", reparto: altre[1] || "" });
+  }
+  return { persone, scarti };
+}
+function scaricaCsv(nome, righe) {      // apostrofo davanti a = + - @: Excel non deve eseguire formule
+  const a = el("a"), cella = (x) => `"${String(x).replace(/^(?=[=+\-@])/, "'").replaceAll('"', '""')}"`;
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + righe.map((r) => r.map(cella).join(";")).join("\r\n")], { type: "text/csv" })); a.download = nome; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function finestraElenco() {
+  const testo = el("textarea"), file = el("input"), letto = el("p", "nota"); testo.rows = 7; testo.required = true; testo.placeholder = "Nome e cognome, email, reparto"; file.type = "file"; file.accept = ".csv,.tsv,.txt";
+  const conta = () => {
+    const { persone, scarti } = leggiElenco(testo.value), reparti = new Set(persone.map((p) => p.reparto.toLowerCase()).filter(Boolean));
+    letto.textContent = !testo.value.trim() ? "Bastano le email; con nome e reparto il cruscotto è più leggibile." : `${it(persone.length)} ${persone.length === 1 ? "persona" : "persone"}${reparti.size ? `, ${it(reparti.size)} reparti` : ""}${scarti.length ? `. Righe senza email, saltate: ${it(scarti.length)} («${scarti[0].slice(0, 40)}»)` : ""}`;
+  };
+  testo.addEventListener("input", conta); conta();
+  file.addEventListener("change", async () => {
+    const b = await file.files[0]?.arrayBuffer(); if (!b) return;
+    try { testo.value = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch (_) { testo.value = new TextDecoder("windows-1252").decode(b); }
+    conta();
+  });
+  const modo = el("fieldset", "", el("legend", "", "Come arrivano gli inviti"), ...[["posta", "Li manda Clin per email", "Ognuno riceve il suo collegamento e sceglie la password", "destra"], ["file", "Li mando io", "Scarico un file con un collegamento per persona, da usare con la posta dell’ospedale", "scarica"]]
+    .filter(([v]) => v === "file" || io.posta).map(([v, t, n, d], i) => { const r = el("input"); r.type = "radio"; r.name = "modo"; r.value = v; r.checked = !i; return el("label", "scelta-r", r, tondo(d), el("div", "", el("b", "", t), el("span", "nota", n))); }));
+  finestra("Abilita un elenco", [el("p", "nota", "Copiare da Excel le colonne con email, nome e reparto e incollarle qui, oppure scegliere un file CSV. Chi è già abilitato non cambia."),
+    ...(tutte() ? [scegli("struttura", "Struttura", [["", "Scegliere…"], ...elenchi.strutture.map((s) => [s.id, s.nome])], filtri.struttura)] : []), el("label", "", "Elenco", testo), el("label", "", "Oppure un file CSV", file), letto, modo],
+  async (f) => {
+    const { persone } = leggiElenco(testo.value); if (!persone.length) throw new Error("Nell’elenco non c’è nessuna email.");
+    const r = await chiama("/api/utenti/elenco", { struttura: Number(f.get("struttura")) || undefined, righe: persone, modo: f.get("modo") });
+    return { mostra: () => mostraElenco(r) };
+  }, "Abilita");
+}
+function mostraElenco(r) {
+  const scarica = r.inviti.length ? bottone("Scarica gli inviti", () => scaricaCsv("inviti-clin.csv", [["Nome", "Email", "Collegamento"], ...r.inviti.map((x) => [x.nome, x.email, x.link])]), "b pri", "scarica") : null;
+  const note = [r.gia ? `${it(r.gia)} erano già abilitate.` : "", r.spostati ? `${it(r.spostati)} avevano già un account gratuito: ora sono della struttura.` : "", r.errate.length ? `Email non valide, saltate: ${r.errate.slice(0, 5).join(", ")}${r.errate.length > 5 ? "…" : ""}.` : "",
+    r.creati ? (r.spediti ? "Gli inviti stanno partendo: l’esito è nel registro." : "Ogni collegamento è personale: mandare a ciascuno solo il suo. Si vedono solo adesso.") : ""].filter(Boolean).join(" ");
+  $("#finestra").replaceChildren(el("div", "riuscito", el("span", "anello", icona("spunta")), r.creati ? el("span", "stato attivo", icona("orologio"), "Inviti validi 14 giorni") : null, el("h1", "", r.creati === 1 ? "1 persona abilitata" : `${it(r.creati)} persone abilitate`), el("p", "nota", note), el("div", "piede", bottone("Chiudi", () => $("#finestra").close(), "b"), scarica)));
+}
 function finestraReparto(r) {
   const s = tutte() && !r.id ? [scegli("struttura", "Struttura", elenchi.strutture.map((x) => [x.id, x.nome]), filtri.struttura)] : [];
   finestra(r.id ? "Rinomina reparto" : "Nuovo reparto", [campo("nome", "Nome", r.nome, "text", { required: true }), ...s], (f) => chiama("/api/reparti", { id: r.id, nome: f.get("nome"), struttura: r.struttura || Number(f.get("struttura")) || undefined }));
@@ -367,9 +431,9 @@ async function sezioneStrutture() {
   const attive = strutture.filter((s) => s.stato === "attiva" && s.scadenza >= iso(new Date())), somma = (k, v = strutture) => v.reduce((a, s) => a + s[k], 0);
   return [riquadro(tutte() ? "Strutture attive" : "Piano", tutte() ? it(attive.length) : strutture[0].piano, tutte() ? `${it(strutture.length)} in tutto` : `scade il ${data(strutture[0].scadenza, { day: "numeric", month: "long", year: "numeric" })}`, "edificio", 2),
     riquadro("Canoni al mese", euro(somma("canone", attive)), tutte() ? `${euro(12 * somma("canone", attive))} l’anno` : "IVA esclusa", "euro", 1),
-    riquadro("Posti occupati", `${it(somma("usati"))} su ${it(somma("posti"))}`, `${it(100 * somma("usati") / (somma("posti") || 1))}%`, "persone", 4), riquadro("Account attivi", it(somma("attivi")), "ultimi 30 giorni", "grafico", 3),
+    riquadro("Posti occupati", `${it(somma("usati"))} su ${it(somma("posti"))}`, `${it(100 * somma("usati") / (somma("posti") || 1))}%`, "persone", 4), permesso.has("attivi") ? riquadro("Account attivi", it(somma("attivi")), "ultimi 30 giorni", "grafico", 3) : null,
     carta("", el("div", "testa", el("div", "", el("h2", "", tutte() ? "Clienti" : "Abbonamento")), admin ? bottone("Nuova struttura", () => finestraStruttura({}), "b pri", "piu") : null),
-      tabella(["Struttura", "Stato", "Posti", "Attivi", "Utilizzi, 30 giorni", "Ultimo uso", "Canone al mese", "Scadenza", ...(admin ? [""] : [])], strutture.map((s) => [el("div", "", s.nome, el("small", "", `${s.piano} · ${s.tipo}`)), el("span", `stato ${s.stato}`, s.stato), `${it(s.usati)} su ${it(s.posti)}`, it(s.attivi), it(s.azioni), s.ultimo ? data(s.ultimo) : "mai", euro(s.canone),
+      tabella(["Struttura", "Stato", "Posti", "Attivi", "Utilizzi, 30 giorni", "Ultimo uso", "Canone al mese", "Scadenza", ...(admin ? [""] : [])], strutture.map((s) => [el("div", "", s.nome, el("small", "", `${s.piano} · ${s.tipo}`)), el("span", `stato ${s.stato}`, s.stato), `${it(s.usati)} su ${it(s.posti)}`, F.n(s.attivi), F.n(s.azioni), s.ultimo ? data(s.ultimo) : permesso.has("azioni") ? "mai" : "–", euro(s.canone),
         data(s.scadenza, { day: "numeric", month: "short", year: "numeric" }), ...(admin ? [el("div", "azioni", bottone("Modifica", () => finestraStruttura(s)))] : [])]), ["", "", "n", "n", "n", "", "n", "", ""]))];
 }
 function finestraStruttura(s) {
@@ -380,7 +444,7 @@ function finestraStruttura(s) {
     el("div", "due", campo("posti", "Posti (medici)", s.posti || 10, "number", { min: 1, required: true }), campo("canone", "Canone al mese, euro", (s.canone || 0) / 100, "number", { min: 0, step: "0.01" })),
     campo("limite_giorno", "Documenti scritti con Gemini, massimo al giorno", s.limite_giorno ?? 200, "number", { min: 0 }),
     spunta("dettaglio", "Il gestore vede l’uso delle singole persone. È un controllo a distanza dei lavoratori: serve l’accordo sindacale o l’autorizzazione dell’Ispettorato (art. 4 L. 300/1970) e l’informativa al personale.", Boolean(s.dettaglio)),
-    campo("accordo", "Riferimento dell’accordo o dell’autorizzazione", s.accordo)],
+    campo("accordo", "Riferimento dell’accordo o dell’autorizzazione", s.accordo), ...(s.id ? [el("div", "strumenti", bottone("Licenza per server", () => licenzaServer(s)))] : [])],
   (f) => chiama("/api/strutture", { id: s.id, nome: f.get("nome"), tipo: f.get("tipo"), stato: f.get("stato"), piano: f.get("piano"), scadenza: f.get("scadenza"), posti: Number(f.get("posti")), canone: Math.round(Number(f.get("canone")) * 100), limite_giorno: Number(f.get("limite_giorno")), dettaglio: f.has("dettaglio"), accordo: f.get("accordo") }));
 }
 
@@ -415,6 +479,13 @@ async function collegaStruttura(p) {
   await disegna();
 }
 
+async function licenzaServer(s) {      // per computer senza persone davanti: agenti, container, reti chiuse
+  let r; try { r = await chiama("/api/licenza-server", { struttura: s.id }); } catch (err) { alert(err.message); return; }
+  const copia = bottone("Copia la licenza", async () => { await navigator.clipboard.writeText(r.licenza); copia.lastChild.data = "Copiato"; }, "b pri", "collegamento");
+  $("#finestra").replaceChildren(el("div", "riuscito", el("span", "anello", icona("scudo")), el("h1", "", "Licenza per server"), el("p", "nota", `Per i computer di ${s.nome} che lavorano senza una persona davanti. Vale fino al ${data(r.fino, { day: "numeric", month: "long", year: "numeric" })} anche senza rete. Sul server: clin accedi --licenza, oppure la variabile CLIN_LICENZA.`), el("code", "invito", r.licenza), el("div", "piede", bottone("Chiudi", () => $("#finestra").close(), "b"), copia)));
+  if (!$("#finestra").open) $("#finestra").showModal();
+}
+
 async function sezioneServizio() {
   const s = await chiama("/api/salute");
   const ore = s.acceso_da / 3600, f = el("form");
@@ -424,7 +495,12 @@ async function sezioneServizio() {
   f.style.display = "grid"; f.style.gap = "14px"; f.style.maxWidth = "560px";
   const esito = el("p", "nota"), b = el("button", "b pri", "Salva"); b.style.justifySelf = "start"; f.append(b, esito);
   f.addEventListener("submit", async (e) => { e.preventDefault(); const d = new FormData(f); try { await chiama("/api/impostazioni", { prezzi: Object.fromEntries(modelli.map((m) => [m, [Number(d.get(`${m}|0`)), Number(d.get(`${m}|1`))]])), giorni_persona: Number(d.get("giorni_persona")) }); esito.textContent = "Salvato. I prezzi valgono per le richieste da ora in poi."; } catch (err) { esito.textContent = err.message; } });
-  return [riquadro("Acceso da", ore > 48 ? `${it(ore / 24)} giorni` : `${it(ore, 1)} ore`, `accessi aperti: ${it(s.sessioni)}`, "servizio", 1), riquadro("Gemini in UE", s.scrittura ? "Attivo" : "Spento", s.modello, "scintille", 4), riquadro("Richieste, 24 ore", it(s.chiamate), `${it(s.errori)} fallite · 95 su 100 entro ${F.s(s.attesa95 == null ? null : s.attesa95 / 1000)}`, "grafico", 2), riquadro("Archivio", `${it(s.archivio_byte / 1e6, 1)} MB`, `ultimo conteggio: ${quando(s.ultimo_conteggio)}`, "registro", 3),
+  const a = el("form"), testo = el("textarea"), manda = el("input"), esitoA = el("p", "nota"), salva = el("button", "b pri", "Pubblica l’avviso");
+  testo.rows = 4; testo.maxLength = 400; testo.value = s.avviso; testo.setAttribute("aria-label", "Testo dell’avviso"); manda.type = "checkbox"; manda.disabled = !s.posta;
+  a.style.display = "grid"; a.style.gap = "14px"; a.style.maxWidth = "560px"; salva.style.justifySelf = "start";
+  a.append(el("p", "nota", "Compare una volta in Clin a ogni account, entro un giorno. Vuoto: nessun avviso. Serve per esempio quando l’uso gratuito finisce."), testo, el("label", "spunta", manda, "Manda anche per email a tutti gli account"), salva, esitoA);
+  a.addEventListener("submit", async (e) => { e.preventDefault(); salva.disabled = true; try { const r = await chiama("/api/avviso", { testo: testo.value, email: manda.checked }); manda.checked = false; esitoA.textContent = r.email ? `Pubblicato. Email in partenza: ${it(r.email)}. L’esito è nel registro.` : "Salvato."; } catch (err) { esitoA.textContent = err.message; } finally { salva.disabled = false; } });
+  return [carta("c12", el("div", "testa", el("h2", "", "Avviso a tutti gli account")), a), riquadro("Acceso da", ore > 48 ? `${it(ore / 24)} giorni` : `${it(ore, 1)} ore`, `accessi aperti: ${it(s.sessioni)}`, "servizio", 1), riquadro("Gemini in UE", s.scrittura ? "Attivo" : "Spento", s.modello, "scintille", 4), riquadro("Richieste, 24 ore", it(s.chiamate), `${it(s.errori)} fallite · 95 su 100 entro ${F.s(s.attesa95 == null ? null : s.attesa95 / 1000)}`, "grafico", 2), riquadro("Archivio", `${it(s.archivio_byte / 1e6, 1)} MB`, `ultimo conteggio: ${quando(s.ultimo_conteggio)}`, "registro", 3),
     carta("c6", el("div", "testa", el("h2", "", "Versioni di Clin in uso")), s.versioni.length ? barre(s.versioni.map((v) => ({ nome: v.versione, valore: v.account })), (v) => `${it(v)} account`) : el("p", "vuoto", "Nessun dato.")), carta("c6", el("div", "testa", el("h2", "", "Impostazioni")), f)];
 }
 
@@ -436,12 +512,12 @@ function disegnaFiltri(sezione) {
   if (SENZA_FILTRI.has(sezione)) return;
   const id = io.struttura?.id || filtri.struttura, rep = elenchi.reparti.filter((r) => r.struttura == id && !r.piccolo);
   if (rep.length) lista("Reparto", [["", "Tutti i reparti"], ...rep.map((r) => [r.id, r.nome])], filtri.reparto, (v) => { filtri.reparto = v; });
-  lista("Dove", [["", "Ovunque"], ...["barra", "chat"].map((c) => [c, NOMI[c]])], filtri.canale, (v) => { filtri.canale = v; });
+  lista("Dove", [["", "Ovunque"], ...["barra", "chat", "computer", "web", "agenti"].map((c) => [c, NOMI[c]])], filtri.canale, (v) => { filtri.canale = v; });
   lista("IA", [["", "Tutte le IA"], ...["gemini_ue", "chatgpt", "claude", "gemini", "copilot", "mistral", "ospedale", "locale"].map((c) => [c, NOMI[c]])], filtri.sistema, (v) => { filtri.sistema = v; });
   lista("Periodo", [["7", "Ultimi 7 giorni"], ["30", "Ultimi 30 giorni"], ["90", "Ultimi 90 giorni"], ["365", "Ultimi 12 mesi"], ["altro", "Date scelte"]], periodo, (v) => { if (v === "altro") Object.assign(filtri, intervallo()); periodo = v; });
   if (periodo === "altro") for (const k of ["da", "a"]) { const i = el("input"); i.type = "date"; i.value = filtri[k]; i.setAttribute("aria-label", k === "da" ? "Dal" : "Al"); i.addEventListener("change", () => { if (i.value) { filtri[k] = i.value; disegna(); } }); f.append(i); }
 }
-const concessa = (s) => (s === "avvisi" ? ["abbonamento", "sistemi", "reparti"].some((p) => permesso.has(p)) : SEZIONI[s][1] === "admin" ? io.ruolo === "admin" : permesso.has(SEZIONI[s][1]));
+const concessa = (s) => (s === "avvisi" ? permesso.has("abbonamento") || permesso.has("chiamate_errore") || (permesso.has("reparti") && permesso.has("azioni")) : SEZIONI[s][1] === "admin" ? io.ruolo === "admin" : permesso.has(SEZIONI[s][1]));
 function voce(v, qui) {
   const a = el("a", "", icona(VOCI[v][0]), el("span", "", nomeVoce(v))), gravi = elenchi.avvisi.filter((x) => x.grave).length;
   const n = v === "avvisi" ? (gravi ? `${it(gravi)} urgent${gravi === 1 ? "e" : "i"}` : elenchi.avvisi.length) : v === "strutture" && tutte() ? elenchi.strutture.length : v === "reparti" ? elenchi.reparti.length : 0;
@@ -469,8 +545,10 @@ async function prepara() {
 async function settimana() {      // riassunto nella colonna di sinistra, non cambia con i filtri
   if (!permesso.has("utilizzo")) return;
   const d = new Date(); d.setDate(d.getDate() - 6);
-  const misure = ["documenti", "coperti", "attivi"], v = (await chiama(`/api/dati?${new URLSearchParams({ misure: misure.join(","), per: "", da: iso(d), a: iso(new Date()) })}`)).righe[0]?.valori || [];
-  $("#settimana").replaceChildren(el("p", "sigla", "Ultimi 7 giorni"), el("ul", "", ...misure.map((m, i) => { const p = el("i", "punto"); p.style.color = `var(--s${ICONE[m][1]})`; return el("li", "", p, el("span", "", ["Documenti", "Dati coperti", "Account attivi"][i]), el("b", "", F.n(v[i] || 0, true))); }))); $("#settimana").hidden = false;
+  const misure = ["documenti", "coperti", "attivi"].filter((m) => permesso.has(m));
+  if (!misure.length) return;
+  const v = (await chiama(`/api/dati?${new URLSearchParams({ misure: misure.join(","), per: "", da: iso(d), a: iso(new Date()) })}`)).righe[0]?.valori || [];
+  $("#settimana").replaceChildren(el("p", "sigla", "Ultimi 7 giorni"), el("ul", "", ...misure.map((m, i) => { const p = el("i", "punto"); p.style.color = `var(--s${ICONE[m][1]})`; return el("li", "", p, el("span", "", { documenti: "Documenti", coperti: "Dati coperti", attivi: "Account attivi" }[m]), el("b", "", F.n(v[i] || 0, true))); }))); $("#settimana").hidden = false;
 }
 async function inizia(profilo) {
   io = profilo; permesso = new Set(io.permessi);
@@ -503,21 +581,22 @@ modulo($("#entra"), async (c) => {
   if (r.serve_codice) { vai($("#entra"), 1, 2); return; }
   $("#entra").reset(); await inizia(r);
 });
-const invito = /^#invito=([\w-]+)$/.exec(location.hash)?.[1];
+const invito = /^#invito=([\w-]+)$/.exec(location.hash)?.[1] || sessionStorage.getItem("clin.invito");
 if (invito) {
+  sessionStorage.setItem("clin.invito", invito);      // ricaricando la pagina a meta' non si perde; vale per questa scheda soltanto
   history.replaceState(null, "", "/");      // il collegamento non resta nella cronologia
   $("#porta").hidden = false; $("#entra").hidden = true; $("#invito").hidden = false;
   let quanti = 1;
   try {
     const r = await chiama("/api/invito", { invito });
     $("#invito-chi").textContent = `${r.nome}, ${r.email}`;
-    if (r.totp) { quanti = 2; $("#totp-chiave").textContent = r.totp.match(/.{4}/g).join(" "); $("#totp-apri").href = `otpauth://totp/Clin:${encodeURIComponent(r.email)}?secret=${r.totp}&issuer=Clin`; }
+    if (r.totp) { quanti = 2; $("#totp-chiave").textContent = r.totp.match(/.{4}/g).join(" "); $("#totp-apri").href = `otpauth://totp/Clin:${encodeURIComponent(r.email)}?secret=${r.totp}&issuer=Clin`; $("#totp-qr").src = r.qr || ""; $("#totp-qr").hidden = !r.qr; }
     vai($("#invito"), 0, quanti);
-  } catch (err) { $("#invito-chi").textContent = err.message; for (const x of $("#invito").querySelectorAll("label, button")) x.hidden = true; }
+  } catch (err) { sessionStorage.removeItem("clin.invito"); $("#invito-chi").textContent = err.message; for (const x of $("#invito").querySelectorAll("label, button")) x.hidden = true; }
   modulo($("#invito"), async (c) => {
     if ($("#invito").passo < quanti - 1) { vai($("#invito"), 1, quanti); return; }
     const r = await chiama("/api/invito/accetta", { invito, ...c });
-    $("#invito").hidden = true;
+    sessionStorage.removeItem("clin.invito"); $("#invito").hidden = true;
     if (r.ruolo === "utente") $("#fatto").hidden = false; else $("#entra").hidden = false;
   });
 } else {

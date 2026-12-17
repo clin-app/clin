@@ -23,6 +23,15 @@ class TestControlli(unittest.TestCase):
         self.assertEqual(self.js(f"ia.controlla({json.dumps(bozza)}, {json.dumps(materiale)})"),
                          {"esempio": ["[PAZIENTE_2]"], "inventati": ["[MEDICO_9]"], "numeri": ["25", "5"]})
 
+    def test_dividi(self):
+        """La lettera e i punti da controllare si separano; formato mancato o troncato non perde la bozza."""
+        prova = lambda t: self.js(f"ia.dividi({json.dumps(t)})")
+        lettera = "[STRUTTURA_1]\n\nTERAPIA:\n- apixaban 5 mg [DA COMPLETARE: dose]"
+        piena = f"```\n=== DOCUMENTO ===\n{lettera}\n\n=== DA CONTROLLARE ===\n- Dose di [PAZIENTE_1]\n• Allergia\n=== FINE ===\n```"
+        self.assertEqual(prova(piena), {"testo": lettera, "note": ["Dose di [PAZIENTE_1]", "Allergia"], "intera": True})
+        self.assertEqual(prova(piena.split("- Dose")[0]), {"testo": lettera, "note": [], "intera": False})
+        self.assertEqual(prova("**Lettera**\nbuona"), {"testo": "Lettera\nbuona", "note": [], "intera": True})
+
     def test_indirizzi(self):
         prova = "((u) => { try { return ia.indirizzo(u); } catch (_) { return null; } })"
         for url, atteso in {"https://ia.ospedale.it/v1/": "https://ia.ospedale.it/v1", "http://localhost:11434/v1": "http://localhost:11434/v1",

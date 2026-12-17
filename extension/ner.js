@@ -281,9 +281,10 @@ const memo = new Map();
 const MEMO_MAX = 1500;
 
 // sink[i]: Map in cui finiscono le entita' del brano parts[i]
-async function run(g, parts, sink, original) {
+async function run(g, parts, sink, original, avanza) {
   if (g.cliner) {   // CLINER legge gia' in minuscolo: una sola passata; tipi come clin_ner.CLINER_KINDS
     for (let i = 0; i < parts.length; i++) {
+      await avanza?.(i, parts.length);
       for (const [lab, a, b] of await g.cliner.predict(parts[i])) {
         const value = parts[i].slice(a, b).trim();
         if (value && g.cliner.kinds[lab]) sink[i].set(value + "|" + lab, [value, g.cliner.kinds[lab]]);
@@ -293,6 +294,7 @@ async function run(g, parts, sink, original) {
   }
   for (let i = 0; i < parts.length; i += 4) {
     const batch = parts.slice(i, i + 4);
+    await avanza?.(i, parts.length);
     const res = await g.inference({ texts: batch, entities: LABELS, flatNer: true, threshold: 0.5 });
     res.forEach((list, k) => {
       for (const e of list) {
@@ -317,8 +319,27 @@ async function run(g, parts, sink, original) {
   }
 }
 
-// [(valore, "PERSONA" | "INDIRIZZO")] per tutti i testi; null se il modello non e' ancora pronto
-export async function entities(texts) {
+// Negli elenchi lunghi (esami, parametri, diario) le righe sono quasi tutte uguali, numeri a parte: il modello ne legge una
+// per forma. Le righe con qualcosa che somiglia a un codice o a un telefono si leggono tutte. I valori trovati si cercano poi in tutto il documento, quindi una riga uguale e' coperta lo stesso; se in una
+// riga trova un dato che contiene cifre (un indirizzo con il civico) rilegge tutte quelle della stessa forma.
+const forma = (riga) => riga.replace(/\d/g, "#").trim();
+const codice = (riga) => /\d{5}|\p{L}[-\/_.]?\d{3}| \d{4}|(\d[ .\-\/]?){7}/u.test(riga.replace(/\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b|\b\d{1,2}:\d{2}\b/g, "|"));
+export function diverse(texts) {
+  const viste = new Set(), saltate = new Map();
+  const ridotti = texts.map((t) => t.split("\n").filter((riga) => {
+    const f = forma(riga);
+    if (!f || !viste.has(f) || codice(riga)) { viste.add(f); return true; }
+    if (f.includes("#")) saltate.set(f, (saltate.get(f) || new Set()).add(riga));
+    return false;
+  }).join("\n"));
+  const lungo = (l) => l.reduce((n, t) => n + t.length, 0);
+  // un testo normale resta com'e': il contesto attorno ai nomi aiuta il modello
+  return lungo(ridotti) < lungo(texts) * 0.6 ? { ridotti, saltate } : { ridotti: texts, saltate: new Map() };
+}
+
+// [(valore, "PERSONA" | "INDIRIZZO")] per tutti i testi; null se il modello non e' ancora pronto.
+// avanza(fatti, totale): chiamata prima di ogni brano; se solleva un errore l'analisi si ferma
+export async function entities(texts, avanza) {
   if (!(await available())) {
     if (await hasTokenizer()) {
       startDownload().then((bytes) => load(bytes)).catch(() => {});
@@ -326,14 +347,23 @@ export async function entities(texts) {
     return null;
   }
   const g = await load();
+  const { ridotti, saltate } = diverse(texts), found = new Map();
+  for (const v of await analizza(g, ridotti, avanza)) found.set(v.join("|"), v);
+  const conCifre = [...found.values()].map(([v]) => v).filter((v) => /\d/.test(v) && /\p{L}/u.test(v)).map(forma);
+  const ancora = [...saltate].filter(([f]) => conCifre.some((c) => f.includes(c))).flatMap(([, righe]) => [...righe]);
+  if (ancora.length) for (const v of await analizza(g, [ancora.join("\n")], avanza)) found.set(v.join("|"), v);
+  return [...found.values()];
+}
+
+async function analizza(g, texts, avanza) {
   const parts = [...new Set(texts.flatMap((t) => chunks(t)).filter((t) => t.trim().length >= 8))];
   const fresh = parts.filter((p) => !memo.has(p));
   if (fresh.length) {
     const sink = fresh.map(() => new Map());
-    await run(g, fresh, sink, null);
+    await run(g, fresh, sink, null, avanza);
     const norm = g.cliner ? fresh : fresh.map(caseNormalized);
     const changed = norm.map((t, i) => (t !== fresh[i] ? i : -1)).filter((i) => i >= 0);
-    if (changed.length) await run(g, changed.map((i) => norm[i]), changed.map((i) => sink[i]), changed.map((i) => fresh[i]));
+    if (changed.length) await run(g, changed.map((i) => norm[i]), changed.map((i) => sink[i]), changed.map((i) => fresh[i]), avanza);
     if (memo.size + fresh.length > MEMO_MAX) memo.clear();
     fresh.forEach((p, i) => memo.set(p, sink[i]));
   }

@@ -144,7 +144,7 @@
       const icon = st.name === 'Bash' ? 'M3.5 5.5l2.5 2.5-2.5 2.5M8 10.5h4.5' : 'M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12';
       this.add(`<div class="cd-tool${st.ok ? '' : ' err'}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg><span class="cd-tv">${esc(st.name)}</span><span class="cd-ta">${esc(arg)}</span><span class="cd-chev">›</span></div>`);
     },
-    clin(text) { this.add(`<div class="cd-clin"><span class="clin">/Clin</span><span>${inline(text)}</span></div>`); },
+    clin(text) { this.add(`<div class="cd-clin"><span class="clin">Clin</span><span>${inline(text)}</span></div>`); },
     assistant(text, done) {
       this.add(`<div class="cd-asst"><div class="cd-text"></div></div>`);
       stream(this.col.lastElementChild.querySelector('.cd-text'), text, () => this.scroll(), done);
@@ -208,7 +208,7 @@
         (st.more ? `<div class="cc-out">     … +${st.more} lines (ctrl+o to expand)</div>` : '');
       this.add(`<div class="cc-tool"><span class="${st.ok ? 'cc-green' : 'cc-red'}">⏺</span> <b>${esc(st.name)}</b>(${esc(st.arg)})</div>${out}`);
     },
-    clin(text) { this.add(`<div class="cc-out cc-clin">  ⎿  Stop hook · <span class="clin">/Clin</span> ${inline(text)}</div>`); },
+    clin(text) { this.add(`<div class="cc-out cc-clin">  ⎿  Stop hook · <span class="clin">Clin</span> ${inline(text)}</div>`); },
     assistant(text, done) {
       this.add(`<div class="cc-asst"><span>⏺</span><div class="cc-text"></div></div>`);
       stream(this.log.lastElementChild.querySelector('.cc-text'), text, () => this.scroll(), done);

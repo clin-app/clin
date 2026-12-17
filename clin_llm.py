@@ -237,6 +237,20 @@ def not_a_name(token: str) -> bool:
     return t in _NOT_NAMES or bool(_NOT_NAME_SUFFIX.match(t))
 
 
+# Desinenze dei principi attivi (denominazioni comuni internazionali): bisoprololo, ramipril, apixaban, ceftriaxone…
+_DRUG = re.compile(r"(?i)^(?:cef[^\W\d_]{4,}|[^\W\d_]{2,}(?:ololo|april|opril|april[ei]|sartan|statina|prazolo|conazolo|nidazolo|cillina|micina|floxacina|ciclina|xaban|"
+                   r"gliflozin|gliptin|glutide|formina|dipina|parina|azepam|azolam|triptan|triptyl\w*|triptilina|semide|tiazide|lattone|olone|tinib|"
+                   r"[^\W\d_]{2}mab|ciclovir|navir|buvir|profene|fenac|dronato|trexato|platino|taxel|rubicina|caina|tropina|darone|setron|terolo|tropio|cortisone|tiroxina|zepina|piridolo|apina|metacina|xetina|tralina))$")
+
+
+def clinical_term(word: str) -> bool:
+    """Vero per farmaci, malattie e parole del linguaggio clinico. E' un indizio: un'etichetta («Sig.», «residente in») vale di piu'."""
+    import anonymize_engine
+    w = word.casefold()
+    return not_a_name(w) or w in _CLINICAL_WORDS or bool(_DRUG.match(w)) or w in anonymize_engine._FILE_WORDS \
+        or bool(anonymize_engine._CLINICAL_WORD.match(w))
+
+
 def plausible_person(value: str) -> Optional[str]:
     """Ripulisce un nome proposto; None se non sembra il nome di una persona."""
     value = _TITLE.sub("", " ".join(value.split())).strip(" .,;:()[]\"'«»")
@@ -402,6 +416,7 @@ def _verified(items, text: str) -> List[Tuple[str, str]]:
                 value = ""
         elif kind in ("CARTELLA", "ID", "DOCUMENTO"):   # un codice: cifre dentro, niente frasi ne' valori di laboratorio
             value = value.strip(" .,;:")
+            value = re.sub(r"^(?:[^\W\d_]{4,}\s+)+", "", value)      # «Documento 10» e' un titolo: conta solo il codice
             if any(_PRODUCT_CODE.search(text, max(0, m.start() - 30), m.start()) for m in re.finditer(re.escape(value), text)):
                 value = ""      # lotto, numero di serie, codice del farmaco: identifica un prodotto, non una persona
             if sum(c.isalnum() for c in value) < 5 or not re.search(r"\d", value) or len(value.split()) > 3 \

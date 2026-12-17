@@ -6,7 +6,7 @@ RUN pip install --no-cache-dir PyMuPDF==1.28.0 openpyxl==3.1.5 cryptography==48.
  && useradd --system --uid 10001 --home-dir /nonexistent clin
 
 WORKDIR /opt/clin
-COPY anonymize_engine.py clin.py clin_api.py clin_approva.py clin_formati.py clin_guard.py clin_indizi.py clin_lingue.py clin_llm.py clin_mcp.py clin_ner.py clin_ospedale.py \
+COPY accesso.json anonymize_engine.py clin.py clin_accesso.py clin_api.py clin_approva.py clin_formati.py clin_guard.py clin_indizi.py clin_lingue.py clin_llm.py clin_mcp.py clin_ner.py clin_ospedale.py \
      clin_ocr.py clin_results.py clin_sanitario.py clin_settings.py clin_text.py tabular_engine.py ./
 COPY scripts/fetch_ocr_model.py scripts/
 # modello OCR italiano (2,6 MB), scaricato e verificato con SHA-256 durante la costruzione dell'immagine

@@ -28,7 +28,7 @@
     <div class="sopra"><div class="passi"></div><a class="b" href="https://clin-app.github.io/clin/guida.html#piattaforma" target="_blank" rel="noopener"><i data-icona="aiuto"></i>Aiuto</a></div>
     <div class="mezzo">
       <div data-passo="Accesso">
-        <h1>Entrare in Clin</h1>
+        <h1>Fai l’accesso</h1>
         <p class="nota">Con l’account ricevuto dall’amministratore.</p>
         <label>Email<input name="email" type="email" autocomplete="username" required></label>
         <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
@@ -40,7 +40,7 @@
       </div>
       <p class="male" role="alert" hidden></p>
     </div>
-    <div class="sotto"><button class="b indietro" type="button" hidden><i data-icona="sinistra"></i>Indietro</button><button class="b pri">Entra<i data-icona="destra"></i></button></div>
+    <div class="sotto"><button class="b indietro" type="button" hidden><i data-icona="sinistra"></i>Indietro</button><button class="b pri">Accedi<i data-icona="destra"></i></button></div>
   </form>
   <form id="invito" hidden>
     <div class="sopra"><div class="passi"></div><a class="b" href="https://clin-app.github.io/clin/guida.html#piattaforma" target="_blank" rel="noopener"><i data-icona="aiuto"></i>Aiuto</a></div>
@@ -49,12 +49,13 @@
         <h1>Scegliere la password</h1>
         <p class="nota" id="invito-chi"></p>
         <label>Password, almeno 12 caratteri<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+        <p class="nota"><a href="https://clin-app.github.io/clin/privacy.html" target="_blank" rel="noopener">Informativa sulla privacy</a></p>
       </div>
       <div data-passo="Verifica" id="invito-totp" hidden>
         <h1>Secondo passaggio</h1>
-        <p class="nota">Inserire questa chiave in un’app di verifica (Google Authenticator, Microsoft Authenticator, 1Password) e scrivere qui il codice che mostra.</p>
-        <code id="totp-chiave"></code>
-        <a id="totp-apri" class="nota">Apri nell’app di verifica su questo dispositivo</a>
+        <p class="nota">Sul telefono, aprire un’app di verifica (Google Authenticator, Microsoft Authenticator, 1Password), aggiungere un account e inquadrare questo codice. Poi scrivere qui le 6 cifre che mostra.</p>
+        <img id="totp-qr" alt="Codice da inquadrare con l’app di verifica" width="180" height="180" hidden>
+        <details class="nota"><summary>Non si riesce a inquadrarlo?</summary><p>Scrivere nell’app questa chiave, oppure <a id="totp-apri">aprirla su questo dispositivo</a>.</p><code id="totp-chiave"></code></details>
         <label>Codice a 6 cifre<input name="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
       </div>
       <p class="male" role="alert" hidden></p>
@@ -66,8 +67,9 @@
       <span class="anello"><i data-icona="spunta"></i></span>
       <span class="stato attivo"><i data-icona="spunta"></i>Password salvata</span>
       <h1>Account pronto</h1>
-      <p class="nota">Ora si entra dalla barra laterale di Clin nel browser.</p>
-      <div class="riquadro"><img src="/icona.svg" alt="" width="40" height="40"><div><b>Estensione di Clin</b><span class="nota">Impostazioni, poi «Account Clin»</span></div></div>
+      <p class="nota">Ora si fa l’accesso a Clin con la propria email e questa password, su ogni computer.</p>
+      <div class="riquadro"><img src="/icona.svg" alt="" width="40" height="40"><div><b>Browser, app e terminale</b><span class="nota">Clin chiede l’accesso la prima volta che si apre</span></div></div>
+      <a class="b pri" href="https://clin-app.github.io/clin/app/">Apri Clin nel browser</a>
     </div>
   </div>
 </section>

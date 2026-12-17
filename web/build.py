@@ -60,7 +60,7 @@ VENDOR = {
         "f702fcfad297ce028ede3626d1467b67939f23ff23595f9badd54681cf25a4d3"),
 }
 
-APP_FILES = ["index.html", "app.js", "style.css", "sw.js", "manifest.webmanifest", "clin_web.py", "dona.js", "dona.css", "ocr-orient.js", "firme.js", "ricerca.js", "lingua.js"]
+APP_FILES = ["index.html", "app.js", "style.css", "sw.js", "manifest.webmanifest", "clin_web.py", "dona.js", "dona.css", "ocr-orient.js", "firme.js", "ricerca.js", "lingua.js", "accesso.js", "accedi.html", "accedi.js"]
 ENGINE_FILES = ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_anonimato.py", "clin_formati.py", "clin_indizi.py", "clin_ospedale.py"]
 
 
@@ -119,6 +119,13 @@ def build() -> Path:
     lingua.write_text(lingua.read_text(encoding="utf-8").replace(
         "const TESTI = {};", f"const TESTI = {json.dumps(json.loads((ROOT / 'lingue.json').read_text(encoding='utf-8')), ensure_ascii=False)};", 1),
         encoding="utf-8")
+    # account: la sola pagina d'accesso puo' collegarsi al servizio scritto in accesso.json, le altre restano chiuse
+    shutil.copy2(ROOT / "accesso.json", DIST / "accesso.json")
+    servizio = json.loads((ROOT / "accesso.json").read_text(encoding="utf-8"))["servizio"]
+    stile = (ROOT / "piattaforma" / "web" / "stile.css").read_text(encoding="utf-8")      # la stessa schermata del cruscotto
+    (DIST / "accedi.css").write_text(stile.replace("url(/AlbertSans.woff2)", "url(fonts/AlbertSans.woff2)"), encoding="utf-8")
+    accedi = DIST / "accedi.html"
+    accedi.write_text(accedi.read_text(encoding="utf-8").replace("connect-src 'self'", f"connect-src 'self' {servizio}".rstrip(), 1), encoding="utf-8")
     (DIST / "fonts").mkdir()
     shutil.copy2(ROOT / "assets" / "AlbertSans.woff2", DIST / "fonts" / "AlbertSans.woff2")
     shutil.copy2(ROOT / "assets" / "OFL-AlbertSans.txt", DIST / "fonts" / "OFL-AlbertSans.txt")

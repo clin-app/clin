@@ -24,9 +24,10 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 try:
     import pymupdf as fitz  # PyMuPDF >= 1.24.3; "fitz" e' il nome storico, deprecato
@@ -101,9 +102,8 @@ _STREET_WORD = r"(?:[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’.]*|[IVXLC]{1,6}|\d
 _STREET_PART = r"(?:d[ei]|de[il]|dell[ao']?|degli|delle|d'|da|la|le|lo|il|san|santa|sant')"
 _STREET_NAME = (_STREET_WORD + r"(?:[ \t]+(?:" + _STREET_PART + r"[ \t]+|" + _STREET_PART + r"(?=[A-ZÀ-Ö]))?"
                 + _STREET_WORD + r"){0,5}")
-_NOT_STREET = (r"(?!(?:orale|os|endovenosa|e\.?v\.?|intramuscolare|i\.?m\.?|sottocutanea|s\.?c\.?|"
-               r"rettale|sublinguale|inalatoria|topica|transdermica|aeree?|biliari?|urinari[ae]|"
-               r"telefonica|telefono|e-?mail|mail|pec|fax|web|posta|internet|libera|di|del|della)\b)")
+_STREET_LOW = (r"(?:via|viale|v\.le|piazza|piazzale|p\.zza|corso|c\.so|largo|vicolo|strada|contrada|c\.da|borgo|"
+               r"lungomare|circonvallazione)")
 _CIVICO = r"(?:,?[ \t]*(?:n\.?[ \t]*|n°[ \t]*)?\d{1,4}(?:[ \t]*/?[ \t]*[A-Za-z](?![A-Za-z]))?(?:/\d{1,3})?)"
 
 _MONTHS_IT = r"(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|genn?\.?|febb?r?\.?|mar\.?|apr\.?|magg?\.?|giu\.?|lug\.?|ago\.?|sett?\.?|ott\.?|nov\.?|dic\.?)"
@@ -133,7 +133,7 @@ OFFICIAL_ID_PATTERNS = [
     r'(?:Kranken)?versicherten(?:nummer|-?nr\.?)|KV-?Nr\.?|Versicherungsnummer|Sozialversicherungsnummer|SV-?Nr\.?|Steuer-?ID|'
     r'NUSS|NIF|NIE|TIS|CIP|(?:n[úu]mero\s*de\s*)?(?:la\s*)?seguridad\s*social|'
     r'n[ºo°]?\s*(?:de\s*)?utente|n[úu]mero\s*de\s*utente|NISS|cart[ãa]o\s*de\s*cidad[ãa]o|'
-    r'BSN|burgerservicenummer|PESEL|NIP|CNP|cod\s*numeric\s*personal|SSN|AHV-?Nr\.?|AVS)'
+    r'BSN|burgerservicenummer|PESEL|NIP|CNP|cod\s*numeric\s*personal|SSN|AHV-?Nr\.?|AVS)(?:(?![^\W\d_])|(?=n(?:ummer|umber|[úu]mero|umer|[or]\b)))-?'      # «CIPRALEX 10» non e' un CIP
     r'\s*(?:n(?:o|r|°|º)?\.?|number|nummer|n[úu]mero|numer)?\s*[:#]?\s*'
     r'(?P<v>(?-i:(?=[A-Z0-9 \-]*\d)[A-Z0-9](?:[A-Z0-9\-]|[ ](?=[A-Z0-9]))*[A-Z0-9]))',
     r'(?<![\d.])(?:756\.\d{4}\.\d{4}\.\d{2}|756 \d{4} \d{4} \d{2}|756\d{10})(?!\d)',          # AVS/AHV svizzero: 756.1234.5678.97
@@ -224,11 +224,13 @@ CONTACT_PATTERNS = [
     # indirizzo senza etichetta: "Via Roma 12", "P.zza Garibaldi, 3", "Via dei Mille 5"
     # con l'iniziale maiuscola ("Via Roma", "P.zza Garibaldi") il civico e' facoltativo
     r'\b' + _STREET_TYPES + r'[ \t]+' + _STREET_NAME + _CIVICO + r'?',
-    # "via"/"piazza" minuscolo ("abita in via Roma 12"): solo con numero civico,
-    # e mai le vie di somministrazione o i mezzi ("per via orale", "via email")
-    r'(?i)\b(?:via|viale|piazza|corso|largo|vicolo|strada|contrada|v\.le|p\.zza)[ \t]+' + _NOT_STREET
-    + r'[a-zà-ùA-ZÀ-Ö\'][a-zà-ùA-ZÀ-Ö\']*(?:[ \t]+[a-zà-ùA-ZÀ-Ö\']+){0,3}[ \t]+\d{1,4}[a-z]?\b'
-    + r'(?![ \t]*(?:cp|cpr|compress|mg|g|ml|gtt|gocce|fl|fiale|volte|x|ui|mcg|/))',
+    # gli stessi scritti in qualunque modo, con il civico: «abita in via roma 12», «VIA DELLA CONCILIAZIONE 5».
+    # «Corso» e «via» non sono sempre strade («in corso bisoprololo 2,5 mg»): decide _not_street, dal significato
+    r'(?i)\b' + _STREET_LOW + r'[ \t]+(?:\d{1,2}[ \t]+)?[^\W\d_][^\W\d_\'’.]*(?:[ \t]+[^\W\d_][^\W\d_\'’.]*){0,4}'
+    + _CIVICO + r'(?:/[a-z]\b)?',
+    # dopo «residente in», «abita in», «domicilio» il civico puo' mancare
+    r'(?i)\b(?:resident[ei]|residenza|abit[ao]|abitante|domiciliat[oa]|domicilio|indirizzo)\b[^\n.;:]{0,30}?\b(?P<v>' + _STREET_LOW
+    + r'[ \t]+(?:' + _STREET_PART + r'[ \t]+)*(?!(?:con|e|al?|dal?)\b)[^\W\d_]{3,}(?:[ \t]+(?!(?:con|e|ed|al?|dal?|in|è|insieme|presso|tel|cell|cap|dove|ma)\b)[^\W\d_]{2,}){0,2})',
     # indirizzi in altre lingue: "12 Baker Street", "15 rue de la Paix", "Hauptstraße 5",
     # "Calle Mayor 10", "Rua Augusta 100", "Kerkstraat 12", "ul. Marszałkowska 10", "Strada Victoriei 25"
     r'\b\d{1,4}[a-zA-Z]?,?[ \t]+(?:[A-Z][a-z\'’]+[ \t]+){1,3}(?:Street|St\.|Road|Rd\.|Avenue|Ave\.|Lane|Drive|Close|Way|Place|Square|Court|Crescent|Terrace|Gardens)\b',
@@ -612,6 +614,8 @@ class FileResult:
     # nominativi individuati nel documento: restano in memoria, servono a
     # ripulire il nome del file di output
     detected_names: List[str] = field(default_factory=list, repr=False)
+    distinti: Set[str] = field(default_factory=set, repr=False)   # dati diversi coperti: se ne conta solo il numero
+    durata: int = 0      # millisecondi
 
     @property
     def ok(self) -> bool:
@@ -966,6 +970,38 @@ _MODEL_CATEGORIES = {"PERSONA": "Persone", "STRUTTURA": "Struttura sanitaria", "
                      "ID": "ID ufficiali", "DOCUMENTO": "Documenti"}
 
 
+# --- Strada o linguaggio clinico? ---------------------------------------------------------------------------------
+# Le maiuscole non dicono nulla: nei referti sono casuali. Contano le parole, cio' che c'e' prima e cio' che segue.
+_STREET_RULES = {p for p in CONTACT_PATTERNS if _STREET_LOW in p or p.startswith(r'\b' + _STREET_TYPES)}
+# parole che sono strade ma anche parole comuni: «in corso», «campo visivo», «strada», «salita», «galleria»
+_AMBIGUOUS_STREET = re.compile(r"(?i)^(?:corso|largo|campo|strada|salita|discesa|traversa|galleria|borgo|frazione|v\.)(?!\w)")
+_VIA_CLINICA = re.compile(r"""(?ix)^(?:via|v\.)\s+(?:per\s+)?(?:orale|os|e\.?v\.?|i\.?m\.?|s\.?c\.?|endovenosa|intravenosa|venosa|arteriosa|intramuscolare|
+    sottocutanea|intradermica|rettale|vaginale|sublinguale|buccale|nasale|oftalmica|auricolare|inalatoria|topica|transdermica|cutanea|percutanea|
+    parenterale|enterale|intratecale|epidurale|peridurale|intraossea|intraperitoneale|intravescicale|aere[ae]|bilia?r[ei]|urinari[ae]|digestiv[ae]|
+    transfemorale|femorale|radiale|transradiale|laparoscopica|laparotomica|endoscopica|transvaginale|transuretrale|ematica|linfatica|
+    telefonica|telefono|e-?mail|mail|pec|fax|web|posta\s+elettronica|internet|
+    preventiva|cautelativa|precauzionale|definitiva|provvisoria|prioritaria|eccezionale|empirica|transitoria|libera)\b""")
+_DOSE_DOPO = re.compile(r"""(?ix)^\s*(?:[.,]\d+)?\s*(?:mg|mcg|µg|ug|g|gr|kg|ml|cl|dl|l|ui|u\.i\.|u|unit\w*|meq|mmol|mmhg|bpm|cpr?|cps|compress\w*|capsul\w*|
+    fial[ae]|fl|gtt|gocc\w*|puff|bust\w*|cerott\w*|supposta|volt[ae]|die|x|%|h|ore|giorn\w*|gg|settiman\w*|mes[ei]|ann[io]|cicl\w*|episod\w*|/\s*(?:\d|die|h|kg))(?![^\W\d_])
+    |^[.,]\d""")
+_LUOGO_PRIMA = re.compile(r"(?i)(?:resident\w*|residenza|abit\w+|domicili\w*|indirizzo|recapito|ubicat\w*|sede|sito|sita)\b[^\n.;]{0,30}$")
+_LUOGO_DOPO = re.compile(r"^[ \t]*[,\-–(]?[ \t]*\d{5}\b")
+
+
+def _not_street(text: str, m: "re.Match") -> bool:
+    """Vero se «corso …», «via …» e' linguaggio clinico («in corso bisoprololo 2,5 mg», «per via orale 2») e non un indirizzo."""
+    import clin_llm
+    trovato, prima, dopo = m.group(0), text[max(0, m.start() - 60):m.start()], text[m.end():m.end() + 24]
+    if _LUOGO_PRIMA.search(prima) or _LUOGO_DOPO.match(dopo):
+        return False
+    if _VIA_CLINICA.match(trovato) or (re.search(r"(?i)\bper\s+$", prima) and re.match(r"(?i)via\s+(?:d[ei]|de[il]|dell[aeo']|degli)\b", trovato)):
+        return True                                                    # «per via orale», «per via della febbre 39»
+    if _DOSE_DOPO.match(dopo) and trovato[-1:].isdigit():
+        return True
+    return bool(_AMBIGUOUS_STREET.match(trovato)) and any(
+        clin_llm.clinical_term(w) for w in re.findall(r"[^\W\d_]{3,}", trovato)[1:])
+
+
 def find_matches(
     text: str,
     sensitivity_level: int = 5,
@@ -1032,11 +1068,15 @@ def find_matches(
         for rx in patterns:
             for m in rx.finditer(text):
                 has_value = "v" in (rx.groupindex or {}) and m.group("v") is not None
+                if rx.pattern in _STREET_RULES and _not_street(text, m):
+                    continue
                 if has_value and category in ("Nome paziente", "Persone", "Medici", "Personale sanitario") \
                         and _false_name(rx, m, text):
                     continue
                 if has_value:
                     v_start, v_end = _value_bounds(text, *m.span("v"))
+                    if _GIA_CODICE.match(text, v_start):             # «nato il [DATA_NASCITA_1]»: e' gia' coperto
+                        continue
                     if v_end <= v_start:
                         continue
                     # Senza `keep_labels` viene oscurata anche l'etichetta: lo
@@ -1181,6 +1221,12 @@ def _is_cap_stem(tok: str) -> bool:
     return bool(m and m.group(1)[:1].isupper())
 
 
+_GIA_CODICE = re.compile(r"(?i)(?:il|in data|on|am|le|el|em|op)?\s*\[[A-Z_]+_\d+\]")
+_FRASE_CLINICA = re.compile(r"""(?ix)^(?:gi[àa]\s+|not[oa]\s+)?(?:affett[oaie]|portator[ei]|portatric[ei]|sottopost[oaie]|trattat[oaie]|seguit[oaie]|ricoverat[oaie]|trasferit[oaie]|
+    operat[oaie]|dimess[oaie]|inviat[oaie]|giunt[oaie]|allergic[oahei]+|intollerante|not[oaie]|sofferente|candidat[oaie]|arruolat[oaie]|deceduto|deceduta|
+    valutat[oaie]|vist[oaie]|monitorat[oaie]|intubat[oaie]|diabetic[oa]|ipertes[oa]|cardiopatic[oa]|fumatore|fumatrice)(?:\s+(?:da|d[ai]l\w*|d[ie]|a|al\w*|per|con|in|nel\w*|presso|e|non|ex)\b|$)""")
+
+
 def _false_name(rx: "re.Pattern", m: "re.Match", text: str) -> bool:
     """Vero se il valore trovato da un pattern di nome e' testo comune e non un nominativo."""
     value = m.group("v")
@@ -1190,7 +1236,10 @@ def _false_name(rx: "re.Pattern", m: "re.Match", text: str) -> bool:
     if rx.pattern != _SURNAME_COMMA:
         # dopo un'etichetta: si scarta solo se non resta nessuna parola che possa essere un nome
         # ("MEDICO CURANTE, VISTI I SINTOMI": "CURANTE" non e' il nome del medico)
-        return all(clin_llm.not_a_name(t) for t in tokens)
+        # «PAZIENTE AFFETTO DA ARTERITE», «PAZIENTE PORTATRICE DI STENT»: e' una frase, non un nominativo
+        if tokens[0].lower() in {"deve", "devono", "può", "possono", "va", "vanno", "è", "sono", "viene", "ha", "hanno"}:
+            return True         # «…la firma: deve poterla usare»: dopo l'etichetta comincia una frase
+        return bool(_FRASE_CLINICA.match(" ".join(tokens))) or all(clin_llm.not_a_name(t) for t in tokens)
     # "COGNOME, Nome" non ha etichetta: basta una parola comune a escluderlo
     if any(clin_llm.not_a_name(t) for t in tokens):
         return True
@@ -1783,6 +1832,7 @@ def anonymize_document(
                         result.per_category["Firme e timbri"] = result.per_category.get("Firme e timbri", 0) + len(signs)
                 for det in detections:
                     result.per_category[det.category] = result.per_category.get(det.category, 0) + 1
+                    result.distinti.add(" ".join(det.text.casefold().split()))
                     if det.category in _NAME_CATEGORIES:   # anche per ripulire il nome del file
                         page_names.add(det.text.split(":")[-1])
                 result.redactions += len(rects)
@@ -1851,6 +1901,7 @@ def anonymize_document(
                         page.add_redact_annot(rect, fill=fill_color)
                         result.redactions += 1
                 result.per_category[det.category] = result.per_category.get(det.category, 0) + 1
+                result.distinti.add(" ".join(det.text.casefold().split()))
                 if det.category in _NAME_CATEGORIES:   # anche per ripulire il nome del file
                     page_names.add(det.text.split(":")[-1])
 
@@ -2176,6 +2227,7 @@ def process_batch_files(
             collected.cancelled = True
             break
 
+        inizio = time.monotonic()
         ext = src_path.suffix.lower()
         out_ext = (".pdf" if ext in clin_ocr.IMAGE_SUFFIXES
                    else ".txt" if ext in TEXT_ONLY_SUFFIXES else src_path.suffix)
@@ -2252,6 +2304,7 @@ def process_batch_files(
         elif anonymize_filenames and out_path.name.startswith(".clin-"):
             out_path.unlink(missing_ok=True)   # elaborazione fallita: niente file a meta'
         res.detected_names = []
+        res.durata = int((time.monotonic() - inizio) * 1000)
 
         collected.results.append(res)
         if result_callback:

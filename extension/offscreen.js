@@ -9,7 +9,7 @@ let py = null, fs = null, pdfjs = null, booting = null, step = "", activeTabId =
 
 function report(msg, pct) {
   step = msg;
-  if (!activeTabId) return;
+  // con una scheda avvisa la chat (tramite background.js), senza avvisa la barra laterale
   try {
     chrome.runtime.sendMessage({ target: "background", op: "progress", tabId: activeTabId, step: msg, pct }).catch(() => {});
   } catch (_) {}
@@ -36,10 +36,15 @@ async function boot() {
 // che li verifica (compaiono nel testo, non sono eponimi ne' termini clinici) come sul computer
 let nerNote = "";
 async function withNer(texts) {
+  const mio = job;
   try {
     report("Analisi nomi con modello locale…", 62);
     const ner = nerMod || (nerMod = await import("./ner.js"));
-    const found = await ner.entities(texts.filter(Boolean));
+    const found = await ner.entities(texts.filter(Boolean), async (i, n) => {
+      report("Analisi nomi con modello locale…", Math.round(25 + 57 * i / n));
+      await new Promise((r) => setTimeout(r));        // lascia lavorare la barra, che sta nello stesso processo
+      if (mio && job !== mio) throw new Error("annullato");
+    });
     py.set_ner(found ? JSON.stringify(found) : "");
     if (found) {
       nerNote = "";
@@ -52,6 +57,7 @@ async function withNer(texts) {
       }
     }
   } catch (err) {
+    if (err.message === "annullato") throw err;
     console.error(err);
     py.set_ner("");
     nerNote = "Modello locale non disponibile in questo momento: nomi senza etichetta riconosciuti solo dal contesto.";
@@ -153,7 +159,7 @@ async function anonymize(items, previous) {
   const many = items.length > 1;
   for (const it of items) {
     n++;
-    const title = it.kind === "testo incollato" ? "Testo incollato" : `Documento ${n} (${it.kind})`;
+    const title = it.kind === "testo incollato" ? "Testo incollato" : `Documento ${n} (${it.stile ? "esempio di stile" : it.kind})`;
     if (it.text !== undefined) { bundle.push({ titolo: title, pagine: [it.text] }); continue; }
     const data = it.bytes;
     const ext = (it.name.match(/\.[^.]+$/) || [""])[0].toLowerCase();

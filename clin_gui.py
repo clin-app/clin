@@ -14,6 +14,7 @@ from __future__ import annotations
 import csv
 import os
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -54,7 +55,7 @@ from clin_lingua import t
 from tabular_engine import TABLE_SUFFIXES, TableSettings, is_table_file
 from table_preview import TablePreviewWidget
 from ui_kit import (
-    ACCENT, ACCENT_BG, ACCENT_HOVER, ACCENT_INK, ACCENT_LINE, ACCENT_SOFT, BORDER, BTN_DANGER,
+    ACCENT, ACCENT_BG, ACCENT_HOVER, ACCENT_INK, ACCENT_LINE, ACCENT_SOFT, BTN_DANGER,
     BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY, CANVAS, DANGER, DANGER_SOFT, FAINT,
     HAIRLINE, INK, INK_SOFT, MONO_STACK, MUTED, R_LG, R_MD, R_PILL, R_SM,
     SUCCESS, SURFACE, SURFACE_ALT, SURFACE_SUNK, WARNING, WARNING_SOFT,
@@ -1595,6 +1596,7 @@ class ClinMainWindow(QMainWindow):
         self.setAcceptDrops(True)
 
         self.settings_store = QSettings(ORG_NAME, APP_NAME)
+        self._a_mano = 0      # parole coperte a mano dall'ultima elaborazione, per il cruscotto
         # mai la cartella corrente: avviata da Clin.app sarebbe la cartella nascosta del programma
         docs = Path.home() / "Documents"
         self.input_folder: Path = docs if docs.is_dir() else Path.home()
@@ -1614,6 +1616,7 @@ class ClinMainWindow(QMainWindow):
 
         self.setStyleSheet(app_stylesheet())
         self.init_ui()
+        self.show_account()
         self.init_menu()
         self.load_preferences()
         self.refresh_worktrees()
@@ -1682,7 +1685,8 @@ class ClinMainWindow(QMainWindow):
         name = QLabel(APP_NAME)
         name.setStyleSheet(f"color: {INK}; font-size: 15px; font-weight: 600; letter-spacing: -0.2px;")
         titles.addWidget(name)
-        titles.addWidget(caption("Solo su questo computer", FAINT, 12))
+        self.lbl_account = caption("Solo su questo computer", FAINT, 12)
+        titles.addWidget(self.lbl_account)
         brand.addWidget(mark)
         brand.addLayout(titles, 1)
         col.addLayout(brand)
@@ -1812,7 +1816,7 @@ class ClinMainWindow(QMainWindow):
 
         card = QFrame()
         card.setObjectName("split")
-        card.setStyleSheet(f"QFrame#split {{ background-color: {SURFACE}; border: 1px solid {HAIRLINE};"
+        card.setStyleSheet(f"QFrame#split {{ background-color: {SOFT}; border: 1px solid {HAIRLINE};"
                            f" border-radius: {R_LG}px; }}")
         inner = QVBoxLayout(card)
         inner.setContentsMargins(1, 1, 1, 1)
@@ -1837,7 +1841,7 @@ class ClinMainWindow(QMainWindow):
         """Prima del primo documento: una sola area dove trascinare o scegliere."""
         area = QFrame()
         area.setObjectName("drop")
-        area.setStyleSheet(f"QFrame#drop {{ background-color: {SURFACE}; border: 1px dashed #cfd1cc;"
+        area.setStyleSheet(f"QFrame#drop {{ background-color: {SOFT}; border: none;"
                            f" border-radius: {R_LG}px; }}")
         col = QVBoxLayout(area)
         col.setSpacing(6)
@@ -2270,10 +2274,38 @@ class ClinMainWindow(QMainWindow):
         self._add_action(m_help, "Come funziona", QKeySequence.HelpContents, self.open_how_it_works)
         self._add_action(m_help, "Impostazioni", QKeySequence.Preferences, self.open_settings)
         self._add_action(m_help, "Cosa rimuovere…", None, lambda: CategoriesDialog(self).exec())
+        import clin_accesso
+        if clin_accesso.serve():
+            m_help.addSeparator()
+            self._add_action(m_help, "Esci dall’account…", None, self.sign_out)
+
+    def sign_out(self):
+        import clin_accesso
+        clin_accesso.esci()
+        self.hide()
+        if accesso():
+            self.show_account()
+            self.show()
+        else:
+            self.close()
+
+    def show_account(self):
+        """Nome e struttura sotto il marchio, al posto di «Solo su questo computer»."""
+        import clin_accesso
+        d = clin_accesso.licenza() if clin_accesso.serve() else None
+        if d:
+            self.lbl_account.setText(d["struttura"])
+            self.lbl_account.setToolTip(f"{d['nome']} · {d.get('email', '')}")
+            # avviso dell'amministratore a tutti gli account: una volta sola
+            if d.get("avviso") and self.settings_store.value("avviso_letto") != d["avviso"]:
+                self.settings_store.setValue("avviso_letto", d["avviso"])
+                QTimer.singleShot(400, lambda: QMessageBox.information(self, "Clin", d["avviso"]))
 
     def run_ai_action(self, action: str):
         """Strumenti per l'uso con le IA (vedi clin.py)."""
         import clin
+        if action == "appunti" and not accesso(self):
+            return
         try:
             if action == "appunti":
                 msg = clin.clip_anonymize(lambda testo: testo if ApprovaDialog(self, testo).exec() == QDialog.Accepted else None)
@@ -2712,6 +2744,25 @@ class ClinMainWindow(QMainWindow):
         self.log(f"{target_name} · {text_clean}", "ok")
         animate_widget_flash(widget)
         self.sync_preview_settings()
+        if to_blacklist:
+            self._a_mano += 1
+            self.impara(text_clean)
+
+    def impara(self, parola: str):
+        """Correzione fatta guardando un documento: se l'apprendimento e' acceso, Clin la ricorda (clin_impara.py)."""
+        import clin_impara
+        import clin_ospedale
+        anteprima = self.preview_widget
+        doc = anteprima._guess_original_file() or anteprima.current_file_path
+        if not doc or not clin_impara.stato()["attivo"]:
+            return
+
+        def fai():      # in disparte: rileggere una scansione richiede qualche secondo
+            try:
+                clin_impara.registra(clin_ospedale.testo_di(doc), parola, str(doc))
+            except Exception as exc:
+                print(f"Clin: correzione non imparata ({type(exc).__name__}).", file=sys.stderr)
+        threading.Thread(target=fai, daemon=True).start()
 
     def focus_search(self):
         self.preview_widget.toggle_view_mode(True)
@@ -2755,6 +2806,8 @@ class ClinMainWindow(QMainWindow):
             QMessageBox.information(self, "Nessun documento da elaborare", msg)
             return
 
+        if not accesso(self):      # l'app puo' restare aperta per settimane
+            return
         import clin_approva
         try:
             self.output_folder.mkdir(parents=True, exist_ok=True)
@@ -2832,7 +2885,10 @@ class ClinMainWindow(QMainWindow):
         import clin_approva
         self._batch = batch
         clin_approva.segna(clin_approva.deposito(self.output_folder),
-                           {r.output_path.name: str(r.input_path) for r in batch.results if r.output_path}, sovrascrivi=self.overwrite)
+                           {r.output_path.name: str(r.input_path) for r in batch.results if r.output_path}, sovrascrivi=self.overwrite,
+                           uso={p.name: {**u, "aggiunti": self._a_mano} for p, u in clin_approva.uso_di(batch.results, "computer").items()})
+        clin_approva.conta_errori(batch.results, "computer")
+        self._a_mano = 0
 
     def on_finished(self, processed: int, total_redactions: int):
         elapsed = time.time() - self._start_time
@@ -2919,6 +2975,219 @@ class ClinMainWindow(QMainWindow):
         self.log("Regole del foglio aggiornate.")
 
 
+class SceltaAccesso(QPushButton):
+    """Scelta a tutta larghezza: icona nel cerchio, titolo e spiegazione."""
+
+    def __init__(self, titolo: str, nota: str, disegno: str):
+        super().__init__()
+        self.disegno = disegno
+        self.setCheckable(True)
+        self.setAutoExclusive(True)
+        self.setAutoDefault(False)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setMinimumHeight(66)
+        self.setAccessibleName(clin_lingua.t(titolo))
+        self.setAccessibleDescription(clin_lingua.t(nota))
+        self.setStyleSheet(f"QPushButton {{ background: {SOFT}; border: 1px solid {HAIRLINE}; border-radius: 13px; }}"
+                           f"QPushButton:checked {{ background: {ACCENT_BG}; border: 2px solid {ACCENT_LINE}; }}"
+                           f"QPushButton:focus {{ border: 2px solid {INK}; }}")
+        self.tondo = QLabel()
+        self.tondo.setFixedSize(38, 38)
+        self.tondo.setAlignment(Qt.AlignCenter)
+        testi = QVBoxLayout()
+        testi.setSpacing(1)
+        testi.addWidget(caption(titolo, INK, 13.5))
+        testi.addWidget(caption(nota, MUTED, 12.5))
+        riga = QHBoxLayout(self)
+        riga.setContentsMargins(14, 10, 14, 10)
+        riga.setSpacing(12)
+        riga.addWidget(self.tondo)
+        riga.addLayout(testi, 1)
+        for w in self.findChildren(QLabel):
+            w.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.toggled.connect(self.colora)
+        self.colora(False)
+
+    def colora(self, scelta: bool):
+        self.tondo.setPixmap(icon(self.disegno, INK, 18).pixmap(18, 18))
+        self.tondo.setStyleSheet(f"background: {ACCENT if scelta else SOFT}; border: none; border-radius: 19px;")
+
+
+class AccountDialog(QDialog):
+    """Accesso con l'account della struttura, un passaggio alla volta: la stessa schermata del browser e del cruscotto."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setModal(True)
+        self.setWindowTitle("Clin · Accesso")
+        self.setStyleSheet(app_stylesheet() + f"QDialog {{ background: {SURFACE}; }} QLineEdit {{ min-height: 28px; background: {SURFACE}; }}")
+        self.setFixedSize(900, 580)
+        self.passo, self.quanti = 0, 2
+        lato = QLabel()
+        lato.setFixedSize(400, 560)
+        lato.setAccessibleName("")
+        lato.setPixmap(self.illustrazione(lato.size()))
+        self.puntini = QLabel()
+        aiuto = make_button("Aiuto", "help", "secondary")
+        aiuto.setAutoDefault(False)
+        aiuto.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://clin-app.github.io/clin/guida.html#account")))
+        sopra = QHBoxLayout()
+        sopra.addWidget(self.puntini, 1)
+        sopra.addWidget(aiuto, 0, Qt.AlignTop)
+
+        self.email, self.password, self.codice = QLineEdit(), QLineEdit(), QLineEdit()
+        self.password.setEchoMode(QLineEdit.Password)
+        self.ho = SceltaAccesso("Ho la password", "Accedo con la mia email e la password", "key")
+        self.prima = SceltaAccesso("È la prima volta, o ho dimenticato la password", "Ricevo un messaggio per sceglierla", "mail")
+        self.ho.setChecked(True)
+        self.ho.toggled.connect(lambda: self.vai(0))
+        self.chi = caption("", MUTED, 13.5)
+        self.pagine = QStackedWidget()
+        self.pagina("Fai l’accesso", caption("L’account è gratuito. Chi lavora in una struttura che usa Clin scrive l’email istituzionale.", MUTED, 13.5), "Email", self.email, self.ho, self.prima)
+        self.pagina("La password", self.chi, "Password", self.password)
+        self.pagina("Codice di verifica", caption("Le 6 cifre mostrate ora dall’app di verifica.", MUTED, 13.5), "Codice", self.codice)
+        self.messaggio = caption("", MUTED, 12.5)
+        self.messaggio.setWordWrap(True)
+        self.messaggio.setMinimumHeight(40)
+
+        self.indietro = make_button("Indietro", None, "secondary")
+        self.indietro.setAutoDefault(False)
+        self.indietro.clicked.connect(lambda: self.vai(0))
+        self.avanti = make_button("Continua", None, "primary")
+        self.avanti.setDefault(True)
+        self.avanti.clicked.connect(self.prosegui)
+        sotto = QHBoxLayout()
+        sotto.addWidget(self.indietro)
+        sotto.addStretch()
+        sotto.addWidget(self.avanti)
+
+        destra = QVBoxLayout()
+        destra.setContentsMargins(34, 22, 26, 22)
+        destra.addLayout(sopra)
+        destra.addStretch(1)
+        destra.addWidget(self.pagine)
+        destra.addWidget(self.messaggio)
+        destra.addStretch(1)
+        destra.addLayout(sotto)
+        tutto = QHBoxLayout(self)
+        tutto.setContentsMargins(10, 10, 0, 10)
+        tutto.setSpacing(0)
+        tutto.addWidget(lato)
+        tutto.addLayout(destra, 1)
+        self.vai(0)
+
+    def illustrazione(self, misura: QSize) -> QPixmap:
+        from PySide6.QtGui import QPainterPath
+        from PySide6.QtSvg import QSvgRenderer
+        base, scala = Path(__file__).resolve().parent / "assets", self.devicePixelRatioF()
+        img = QPixmap(misura * scala)
+        img.setDevicePixelRatio(scala)
+        img.fill(Qt.transparent)
+        p = QPainter(img)
+        p.setRenderHint(QPainter.Antialiasing)
+        bordo = QPainterPath()
+        bordo.addRoundedRect(QRectF(0, 0, misura.width(), misura.height()), 16, 16)
+        p.setClipPath(bordo)
+        p.fillPath(bordo, QColor("#f7f7f6"))
+        QSvgRenderer(str(base / "accesso.svg")).render(p, QRectF(0, 10, 400, 540))
+        QSvgRenderer(str(base / "logo.svg")).render(p, QRectF(24, 24, 38, 38))
+        p.setPen(QColor(INK))
+        carattere = self.font()
+        carattere.setPixelSize(14)
+        carattere.setWeight(QFont.DemiBold)
+        p.setFont(carattere)
+        p.drawText(QRectF(74, 24, 200, 38), Qt.AlignVCenter, "Clin")
+        p.end()
+        return img
+
+    def pagina(self, titolo: str, nota: QLabel, nome: str, campo: QLineEdit, *altro):
+        w = QWidget()
+        w.setObjectName("transparent")
+        col = QVBoxLayout(w)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(8)
+        grande = QLabel(titolo)
+        grande.setStyleSheet(f"color: {INK}; font-size: 28px; font-weight: 500;")
+        etichetta = caption(nome, INK, 12.5)
+        etichetta.setBuddy(campo)
+        campo.setAccessibleName(clin_lingua.t(nome))
+        for x in (grande, nota):
+            col.addWidget(x)
+        col.addSpacing(12)
+        for x in (etichetta, campo):
+            col.addWidget(x)
+        col.addSpacing(6)
+        for x in altro:
+            col.addWidget(x)
+        col.addStretch()
+        self.pagine.addWidget(w)
+
+    def vai(self, passo: int):
+        self.passo, self.quanti = passo, max(2, passo + 1)
+        self.pagine.setCurrentIndex(passo)
+        self.indietro.setVisible(bool(passo))
+        self.avanti.setText(clin_lingua.t("Accedi" if passo else "Mandami il messaggio" if self.prima.isChecked() else "Continua"))
+        self.puntini.setPixmap(self.disegna_puntini())
+        self.puntini.setAccessibleName(clin_lingua.t(f"Passaggio {passo + 1} di {self.quanti}"))
+        self.di("", False)
+        (self.email, self.password, self.codice)[passo].setFocus()
+
+    def disegna_puntini(self) -> QPixmap:
+        scala = self.devicePixelRatioF()
+        img = QPixmap(QSize(260, 40) * scala)
+        img.setDevicePixelRatio(scala)
+        img.fill(Qt.transparent)
+        p = QPainter(img)
+        p.setRenderHint(QPainter.Antialiasing)
+        carattere = self.font()
+        carattere.setPixelSize(13)
+        p.setFont(carattere)
+        p.setPen(QColor(MUTED))
+        p.drawText(QRectF(0, 0, 260, 18), Qt.AlignVCenter, clin_lingua.t(f"Passaggio {self.passo + 1} di {self.quanti}"))
+        p.setPen(Qt.NoPen)
+        x = 0
+        for i in range(self.quanti):
+            largo = 38 if i == self.passo else 10
+            p.setBrush(QColor("#3fb36b" if i < self.passo else ACCENT_LINE if i == self.passo else SOFT))
+            p.drawRoundedRect(QRectF(x, 26, largo, 10), 5, 5)
+            x += largo + 7
+        p.end()
+        return img
+
+    def di(self, testo: str, male: bool = True):
+        self.messaggio.setText(clin_lingua.t(testo))
+        self.messaggio.setStyleSheet(f"color: {DANGER if male else INK}; font-size: 12.5px;")
+
+    def prosegui(self):
+        import clin_accesso
+        email = self.email.text().strip()
+        if not self.passo:
+            if "@" not in email:
+                return self.di("Scrivere un’email valida.")
+            if not self.prima.isChecked():
+                self.chi.setText(email)
+                return self.vai(1)
+        QApplication.setOverrideCursor(Qt.WaitCursor)      # una sola richiesta breve: niente thread
+        try:
+            if not self.passo:
+                self.di("Fra poco arriva un messaggio per scegliere la password. Se non arriva, guardare fra la posta indesiderata." if clin_accesso.registrati(email)
+                        else "Il collegamento per scegliere la password lo manda chi gestisce Clin nella struttura: chiederlo lì.", False)
+            elif clin_accesso.entra(email, self.password.text(), self.codice.text()):
+                self.accept()
+            else:
+                self.vai(2)
+        except ValueError as exc:
+            self.di(str(exc))
+        finally:
+            QApplication.restoreOverrideCursor()
+
+
+def accesso(parent=None) -> bool:
+    """Vero se c'e' una licenza valida, chiedendo l'accesso se manca."""
+    import clin_accesso
+    return not clin_accesso.serve() or bool(clin_accesso.licenza()) or AccountDialog(parent).exec() == QDialog.Accepted
+
+
 def main():
     app = QApplication(sys.argv)
     # Lo stile nativo di macOS ridisegna i controlli ignorando parte del foglio
@@ -2930,7 +3199,12 @@ def main():
     app.setWindowIcon(app_icon("icona-app.svg" if sys.platform == "darwin" else "logo.svg"))
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(ORG_NAME)
-    clin_lingua.install(QSettings(ORG_NAME, APP_NAME).value("ui/lang", "") or clin_lingua.system_lang())
+    lingua = QSettings(ORG_NAME, APP_NAME).value("ui/lang", "") or clin_lingua.system_lang()
+    clin_lingua.install(lingua)
+    import clin_accesso
+    clin_accesso.LINGUA = lingua
+    if not accesso():
+        return
     window = ClinMainWindow()
     window.show()
     sys.exit(app.exec())

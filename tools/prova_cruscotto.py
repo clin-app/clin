@@ -44,6 +44,17 @@ async def main():
                 await q.wait_for_selector("#entra:not([hidden])"); await q.fill("#entra [name=email]", "nuovo@clin.test"); await q.fill("#entra [name=password]", "una-frase-di-prova"); await q.click("#entra .pri")
                 await q.wait_for_selector("#riga-codice:not([hidden])"); await q.fill("#entra [name=codice]", ar.codice_totp(chiave, ar.adesso() // 30 + 1)); await q.click("#entra .pri")
                 await q.wait_for_selector("#voci a"); assert "Santa Chiara" in await q.inner_text("#dove")
+                # una misura alla volta: l'amministratore lascia solo «Documenti protetti», il gestore vede solo quella
+                await pg.goto(f"http://localhost:{PORTA}/"); await pg.goto(f"http://localhost:{PORTA}/#utenti"); await pg.fill("#vista .ricerca input", "nuovo@clin.test"); await pg.click("#vista button:has-text('Modifica')")
+                for m in ("sistemi", "qualita", "utilizzo"): await pg.set_checked(f"dialog input[value={m}]", False)
+                await pg.set_checked("dialog input[value=documenti]", True); assert await pg.evaluate("document.querySelector('dialog input[value=utilizzo]').indeterminate")
+                await pg.screenshot(path=str(FUORI / "z_misure.png")); await pg.click("dialog .pri"); await pg.wait_for_selector("dialog", state="hidden")
+                await q.set_viewport_size({"width": 1360, "height": 900})
+                for v in ("panoramica", "utilizzo", "esplora", "reparti", "strutture", "avvisi"):
+                    await q.goto(f"http://localhost:{PORTA}/"); await q.goto(f"http://localhost:{PORTA}/#{v}"); await q.wait_for_timeout(700); await q.screenshot(path=str(FUORI / f"z_solo_{v}.png"), full_page=True)
+                    testo = await q.inner_text("#vista"); assert "Dati non concessi" not in testo, (v, testo)
+                    if v == "panoramica": assert "Documenti protetti" in testo and "Account attivi" not in testo, testo
+                assert await q.evaluate("fetch('/api/dati?misure=azioni&per=&da=2026-01-01&a=2026-12-31').then((r) => r.status)") == 403
             else:
                 await pg.set_viewport_size({"width": 390, "height": 844})
                 for v in voci:

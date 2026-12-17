@@ -4,10 +4,13 @@ Piattaforma Clin: account e abbonamenti, cruscotto d'uso, scrittura con Gemini i
   python3 piattaforma/server.py                          avvia (dietro HTTPS, vedi deploy/README.md)
   python3 piattaforma/server.py admin EMAIL "NOME"       primo amministratore: stampa il collegamento per scegliere la password
   python3 piattaforma/server.py copia FILE               copia di sicurezza dell'archivio, anche a servizio acceso
+  python3 piattaforma/server.py chiave                   chiave pubblica delle licenze, da mettere in accesso.json
   python3 piattaforma/server.py verifica                 controlla che la cache di Vertex AI sia spenta
 
 Variabili: CLIN_ARCHIVIO (file dei dati, /dati_clin/piattaforma.db), CLIN_INDIRIZZO (https://clin.esempio.it),
-PORT (8080), GOOGLE_CLOUD_PROJECT e CLIN_MODELLO (solo per la scrittura), CLIN_PROXY=1 se davanti c'e' un proxy fidato.
+PORT (8080), GOOGLE_CLOUD_PROJECT e CLIN_MODELLO (solo per la scrittura), CLIN_PROXY=1 se davanti c'e' un proxy fidato,
+CLIN_MONGO (indirizzo di MongoDB: i dati stanno li' e non su un disco, vedi deposito.py), CLIN_SMTP e CLIN_MITTENTE (posta.py),
+CLIN_LIBERA=1 (chiunque puo' registrarsi: account gratuiti), CLIN_ADMIN (email del primo amministratore, invitato all'avvio).
 
 Ogni regola su chi vede che cosa sta in archivio.py; qui ci sono accesso, percorsi e limiti. Mai testi nei registri.
 """
@@ -31,7 +34,10 @@ from urllib.parse import parse_qsl, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import archivio as ar  # noqa: E402
+import deposito  # noqa: E402
 import gemini  # noqa: E402
+import licenze  # noqa: E402
+import posta  # noqa: E402
 from archivio import Errore  # noqa: E402
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -45,6 +51,27 @@ MAX_BYTE = 1_000_000
 _tentativi: dict = {}
 _lucchetto = threading.Lock()
 AVVIO = time.time()
+ORE_ELENCO = 14 * 24      # invito mandato a molti insieme: non tutti leggono la posta in tre giorni
+_deposito: deposito.Deposito | None = None
+
+
+def prepara() -> None:
+    global _deposito
+    if os.environ.get("CLIN_MONGO"):
+        _deposito = deposito.apri(os.environ["CLIN_MONGO"])
+    else:
+        ar.prepara(ARCHIVIO())
+
+
+def conferma(db) -> None:
+    """Chiude la transazione: prima su MongoDB, se c'e', poi qui."""
+    if _deposito:
+        try:
+            _deposito.salva(db)
+        except deposito.Superato as exc:      # un servizio piu' recente ha preso il posto: questo si ferma
+            print(json.dumps({"ora": ar.adesso(), "errore": str(exc)}), flush=True)
+            os._exit(3)
+    db.commit()
 
 
 @contextmanager
@@ -53,18 +80,19 @@ def archivio():
     try:
         with db:
             yield db
+            conferma(db)
     finally:
         db.close()
 
 
 def frena(chiave: str, esito: bool | None = None) -> None:
-    """Dopo 5 password sbagliate in 15 minuti ci si ferma, per account e per indirizzo (20)."""
+    """Dopo 5 password sbagliate in 15 minuti ci si ferma. Per indirizzo 100: un ospedale intero esce spesso con uno solo."""
     with _lucchetto:
         ora = time.time()
         for k in [k for k, v in _tentativi.items() if v[-1] < ora - 900]:
             del _tentativi[k]
         if esito is None:
-            if len(_tentativi.get(chiave, [])) >= (20 if chiave.startswith("ip:") else 5):
+            if len(_tentativi.get(chiave, [])) >= (100 if chiave.startswith("ip:") else 5):
                 raise Errore("Troppi tentativi: riprovare fra 15 minuti.", 429)
         elif esito:
             _tentativi.pop(chiave, None)
@@ -80,7 +108,7 @@ def entra(corpo: dict, ip: str, tipo: str, ore: int) -> tuple:
         if not ar.password_giusta(r and r["password"], password) or not r or r["stato"] != "attivo":
             frena("ip:" + ip, False); frena(email, False)
             if r: ar.scrivi_registro(db, None, "accesso rifiutato", email, r["struttura"])
-            db.commit()
+            conferma(db)
             raise Errore("Email o password errata.", 401)
         if r["totp"]:
             if not corpo.get("codice"):
@@ -93,18 +121,56 @@ def entra(corpo: dict, ip: str, tipo: str, ore: int) -> tuple:
         elif r["ruolo"] != "utente" and not (os.environ.get("CLIN_DIMOSTRAZIONE") and INDIRIZZO().startswith("http://localhost:")):
             raise Errore("Account senza secondo fattore: chiedere un nuovo invito.", 403)
         u = ar.come_utente(r)
+        altro = {"licenza": licenze.persona(db, u)} if tipo == "clin" else {}
         if u["ruolo"] == "utente":
             ar.licenza(db, u)
         frena(email, True)
         if tipo == "web":
             ar.scrivi_registro(db, u, "accesso al cruscotto", "", u["struttura"])
-        return ar.apri_sessione(db, u["id"], tipo, ore), profilo(db, u)
+        return ar.apri_sessione(db, u["id"], tipo, ore), {**profilo(db, u), **altro}
+
+
+def spedisci(messaggi: list, chi: dict | None, struttura, aspetta: bool = True) -> None:
+    """In un altro filo. Si aspetta la fine, perche' i servizi a consumo fermano il programma appena risponde; non si aspetta
+    solo dove il tempo di risposta direbbe se un'email e' abilitata.
+    shortcut: li', su un servizio a consumo, l'email parte alla richiesta successiva; serve una coda se si chiude la registrazione libera."""
+    def lavoro():
+        n, male = 0, ""
+        try: n = posta.manda(messaggi)
+        except Exception as exc: male = type(exc).__name__
+        with archivio() as db:
+            ar.scrivi_registro(db, chi, "inviti spediti" if not male else "inviti non spediti", f"{n} su {len(messaggi)}" + (f" ({male})" if male else ""), struttura)
+    filo = threading.Thread(target=lavoro, daemon=True); filo.start()
+    if aspetta: filo.join(240)
+
+
+def registrati(corpo: dict, ip: str) -> dict:
+    """La persona scrive la sua email e riceve il collegamento per scegliere la password (anche se l'ha dimenticata): se e'
+    abilitata o, con la registrazione libera, sempre. La risposta e' la stessa, cosi' non si puo' sapere chi ha un account."""
+    email = str(corpo.get("email", "")).strip().lower()
+    if not re.fullmatch(ar.EMAIL, email):
+        raise Errore("Scrivere un’email valida.")
+    frena("ip:r" + ip); frena("r" + email); frena("ip:r" + ip, False); frena("r" + email, False)
+    if posta.attiva():
+        with archivio() as db:
+            if libera := ar.libera(db):
+                if not db.execute("SELECT 1 FROM utenti WHERE email=?", (email,)).fetchone():
+                    ar.registra_libero(db, email)
+            r = db.execute("SELECT * FROM utenti WHERE email=? AND ruolo='utente' AND stato!='sospeso'", (email,)).fetchone()
+            try: s = r and ar.licenza(db, dict(r))
+            except Errore: s = None
+            if s:
+                link = f"{INDIRIZZO()}/#invito={ar.invita(db, r['id'])}"
+                messaggio = posta.libero(email, link, 72) if libera and s["id"] == libera["id"] else posta.invito(email, r["nome"], s["nome"], link, 72)
+        if s:
+            spedisci([messaggio], None, s["id"], aspetta=bool(libera))
+    return {"posta": posta.attiva()}
 
 
 def profilo(db, u: dict) -> dict:
     s = db.execute("SELECT id, nome, piano, posti, scadenza, dettaglio, accordo FROM strutture WHERE id=?", (u["struttura"],)).fetchone()
     return {"id": u["id"], "nome": u["nome"], "email": u["email"], "ruolo": u["ruolo"], "permessi": u["permessi"], "persone": ar.vede_persone(db, u),
-            "struttura": dict(s) if s else None}
+            "struttura": dict(s) if s else None, "posta": posta.attiva()}
 
 
 def serve(u: dict, *permessi: str) -> None:
@@ -133,7 +199,8 @@ def strutture(db, u: dict, q: dict) -> dict:
     serve(u, "abbonamento")
     dove, v = ("WHERE s.id=?", [u["struttura"]]) if u["struttura"] else ("", [])
     da = (dt.date.fromisoformat(ar.oggi()) - dt.timedelta(days=29)).isoformat()
-    return {"strutture": [dict(r) for r in db.execute(f"""SELECT s.*,
+    nasconde = {k: None for k, m in (("attivi", "attivi"), ("azioni", "azioni"), ("ultimo", "azioni")) if m not in u["permessi"]}
+    return {"strutture": [{**dict(r), **nasconde} for r in db.execute(f"""SELECT s.*,
         (SELECT COUNT(*) FROM utenti WHERE struttura=s.id AND ruolo='utente' AND stato!='sospeso') AS usati,
         (SELECT COUNT(DISTINCT utente) FROM eventi WHERE struttura=s.id AND giorno>=?) AS attivi,
         (SELECT COUNT(*) FROM eventi WHERE struttura=s.id AND giorno>=?) AS azioni,
@@ -170,7 +237,7 @@ def reparti(db, u: dict, q: dict) -> dict:
         FROM reparti r JOIN strutture s ON s.id=r.struttura {dove} ORDER BY s.nome, r.nome""", [da, *v])]
     for r in righe:
         r["piccolo"] = r["id"] in nascosti
-        if r["piccolo"]: r["attivi"] = None
+        if r["piccolo"] or "attivi" not in u["permessi"]: r["attivi"] = None
     return {"reparti": righe}
 
 
@@ -183,8 +250,8 @@ def utenti(db, u: dict, q: dict) -> dict:
     uso = {r[0]: (r[1], r[2]) for r in db.execute("SELECT utente, COUNT(*), COUNT(DISTINCT giorno) FROM eventi WHERE giorno>=? AND utente IS NOT NULL GROUP BY utente",
                                                    ((dt.date.fromisoformat(ar.oggi()) - dt.timedelta(days=29)).isoformat(),))} if persone else {}
     for r in righe:
-        r["permessi"] = json.loads(r["permessi"])
-        if persone: r["azioni"], r["giorni"] = uso.get(r["id"], (0, 0))
+        r["permessi"] = ar.concessi(json.loads(r["permessi"]))
+        if persone: r["azioni"], r["giorni"] = uso.get(r["id"], (0, 0)) if "azioni" in u["permessi"] else (None, None)
         elif r["visto"]: r["visto"] = None      # l'ultimo accesso di una persona e' gia' un controllo sulla persona
     return {"utenti": righe, "persone": persone}
 
@@ -206,7 +273,8 @@ def salute(db, u: dict, q: dict) -> dict:
             "sessioni": db.execute("SELECT COUNT(*) FROM sessioni WHERE scade>?", (ar.adesso(),)).fetchone()[0],
             "ultimo_conteggio": db.execute("SELECT MAX(quando) FROM eventi").fetchone()[0],
             "versioni": [dict(r) for r in db.execute("SELECT versione, COUNT(DISTINCT utente) AS account FROM eventi WHERE giorno>=date('now','-30 days') GROUP BY versione ORDER BY versione DESC LIMIT 12")],
-            "prezzi": json.loads(ar.impostazione(db, "prezzi", "{}")), "giorni_persona": int(ar.impostazione(db, "giorni_persona", "395"))}
+            "prezzi": json.loads(ar.impostazione(db, "prezzi", "{}")), "giorni_persona": int(ar.impostazione(db, "giorni_persona", "395")),
+            "avviso": ar.impostazione(db, "avviso"), "posta": posta.attiva()}
 
 
 def esporta(db, u: dict, q: dict) -> str:
@@ -284,13 +352,37 @@ def salva_utente(db, u: dict, c: dict) -> dict:
     if c.get("id"):
         x = _bersaglio(db, u, c["id"])
         ar.controlla_reparto(db, x["struttura"], r)
-        permessi = [p for p in c.get("permessi") or [] if p in ar.PERMESSI] if x["ruolo"] == "gestore" else []
+        permessi = ar.concessi(c.get("permessi")) if x["ruolo"] == "gestore" else []
         db.execute("UPDATE utenti SET nome=?, reparto=?, permessi=? WHERE id=?", (str(c.get("nome") or x["nome"]).strip()[:120], r, json.dumps(permessi), x["id"]))
         ar.scrivi_registro(db, u, "account modificato", x["email"] + (f" (permessi: {', '.join(permessi)})" if x["ruolo"] == "gestore" else ""), x["struttura"])
         return {}
     i = ar.crea_utente(db, str(c.get("email", "")), str(c.get("nome", "")), str(c.get("ruolo", "")), s, r, c.get("permessi"))
     ar.scrivi_registro(db, u, "account creato", f"{c['email']} ({c['ruolo']})", s)
     return {"invito": f"{INDIRIZZO()}/#invito={ar.invita(db, i)}"}
+
+
+def abilita(db, u: dict, c: dict) -> dict:
+    """Elenco di email istituzionali: crea gli account e prepara gli inviti («posta» li spedisce, «file» li restituisce)."""
+    serve(u, "utenti", "gestione")
+    modo, s = c.get("modo"), u["struttura"] or (c.get("struttura") if type(c.get("struttura")) is int else -1)
+    if modo not in ("posta", "file") or (modo == "posta" and not posta.attiva()):
+        raise Errore("Scegliere come mandare gli inviti.")
+    r = ar.abilita(db, s, c.get("righe"), "reparti" in u["permessi"], u["ruolo"] == "admin")
+    nome = db.execute("SELECT nome FROM strutture WHERE id=?", (s,)).fetchone()[0]
+    inviti = [{**p, "link": f"{INDIRIZZO()}/#invito={ar.invita(db, p['id'], ORE_ELENCO)}"} for p in r["creati"]]
+    ar.scrivi_registro(db, u, "elenco abilitato", f"{len(inviti)} account nuovi, {r['gia']} già presenti, {r['spostati']} passati da Clin gratuito", s)
+    lettere = ([posta.invito(p["email"], p["nome"], nome, p["link"], ORE_ELENCO) for p in inviti], u, s) if modo == "posta" and inviti else None
+    return {"_lettere": lettere, "creati": len(inviti), "gia": r["gia"], "spostati": r["spostati"], "errate": r["errate"][:50], "spediti": modo == "posta",
+            "inviti": [{k: p[k] for k in ("nome", "email", "link")} for p in inviti] if modo == "file" else []}
+
+
+def licenza_server(db, u: dict, c: dict) -> dict:
+    solo_admin(u)
+    s = db.execute("SELECT * FROM strutture WHERE id=? AND stato!='sospesa'", (c.get("struttura") if type(c.get("struttura")) is int else -1,)).fetchone()
+    if not s:
+        raise Errore("Struttura non trovata o sospesa.", 404)
+    ar.scrivi_registro(db, u, "licenza per server creata", f"{s['nome']}, fino al {s['scadenza']}", s["id"])
+    return {"licenza": licenze.server(db, dict(s)), "fino": s["scadenza"]}
 
 
 def azione_utente(db, u: dict, c: dict) -> dict:
@@ -337,11 +429,23 @@ def salva_impostazioni(db, u: dict, c: dict) -> dict:
     return {}
 
 
+def salva_avviso(db, u: dict, c: dict) -> dict:
+    """Un avviso a tutti gli account: compare in Clin al rinnovo della licenza (entro un giorno) e, se si vuole, parte per email."""
+    solo_admin(u)
+    testo = " ".join(str(c.get("testo", "")).split())[:400]
+    if c.get("email") and (not testo or not posta.attiva()):
+        raise Errore("Per mandarlo per email servono un testo e la posta attiva.")
+    db.execute("INSERT INTO impostazioni VALUES('avviso',?) ON CONFLICT(chiave) DO UPDATE SET valore=excluded.valore", (testo,))
+    chi = [r[0] for r in db.execute("SELECT email FROM utenti WHERE stato='attivo'")] if c.get("email") else []
+    ar.scrivi_registro(db, u, "avviso a tutti" if testo else "avviso tolto", testo)
+    return {"_lettere": ([posta.avviso(e, testo) for e in chi], u, None) if chi else None, "email": len(chi)}
+
+
 LETTURE = {"/api/dati": dati, "/api/strutture": strutture, "/api/profili": profili, "/api/reparti": reparti, "/api/utenti": utenti, "/api/registro": registro, "/api/salute": salute,
            "/api/avvisi": lambda db, u, q: {"avvisi": ar.avvisi(db, u)},
-           "/api/coorti": lambda db, u, q: (serve(u, "utilizzo"), {"coorti": ar.coorti(db, u)})[1],
+           "/api/coorti": lambda db, u, q: (serve(u, "attivi"), {"coorti": ar.coorti(db, u)})[1],
            "/api/io": lambda db, u, q: profilo(db, u)}
-MODIFICHE = {"/api/strutture": salva_struttura, "/api/profili": collega_profilo, "/api/reparti": salva_reparto, "/api/utenti": salva_utente, "/api/utenti/azione": azione_utente, "/api/impostazioni": salva_impostazioni}
+MODIFICHE = {"/api/strutture": salva_struttura, "/api/profili": collega_profilo, "/api/reparti": salva_reparto, "/api/utenti": salva_utente, "/api/utenti/azione": azione_utente, "/api/utenti/elenco": abilita, "/api/licenza-server": licenza_server, "/api/impostazioni": salva_impostazioni, "/api/avviso": salva_avviso}
 
 
 class Piattaforma(BaseHTTPRequestHandler):
@@ -360,7 +464,9 @@ class Piattaforma(BaseHTTPRequestHandler):
         self.send_response(stato)
         for k, v in {"Content-Type": tipo + ("" if tipo.startswith(("font", "image")) else "; charset=utf-8"), "Content-Length": str(len(dati_)), "Cache-Control": "no-store",
                      "Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
-                     "Strict-Transport-Security": "max-age=31536000", **{k.replace("_", "-"): v for k, v in altre.items()}}.items():
+                     "Strict-Transport-Security": "max-age=31536000",
+                     # /v1 si usa con un gettone, mai con il biscotto: puo' rispondere all'estensione e all'app web
+                     **({"Access-Control-Allow-Origin": "*"} if self.path.startswith("/v1/") else {}), **{k.replace("_", "-"): v for k, v in altre.items()}}.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(dati_)
@@ -407,6 +513,9 @@ class Piattaforma(BaseHTTPRequestHandler):
             self._manda(500, {"error": {"message": "Errore interno."}})
 
     def do_GET(self) -> None: self._prova(self._get)
+    def do_OPTIONS(self) -> None:
+        self._manda(200, b"", **({"Access_Control_Allow_Headers": "authorization, content-type", "Access_Control_Allow_Methods": "GET, POST", "Access_Control_Max_Age": "86400"}
+                                 if self.path.startswith("/v1/") else {}))
     def do_POST(self) -> None: self._prova(self._post)
 
     def _get(self) -> None:
@@ -414,6 +523,10 @@ class Piattaforma(BaseHTTPRequestHandler):
         if u.path in STATICI:
             nome, tipo = STATICI[u.path]
             return self._manda(200, (WEB / nome).read_bytes(), tipo)
+        if u.path == "/v1/chiave":
+            with archivio() as db:
+                esito = {"chiave": licenze.pubblica(db)}
+            return self._manda(200, esito)
         if u.path == "/v1/models":
             with archivio() as db:
                 ar.licenza(db, self._clin(db))
@@ -439,13 +552,15 @@ class Piattaforma(BaseHTTPRequestHandler):
         if p == "/v1/accesso":
             segreto, io_ = entra(c, self._ip(), "clin", 90 * 24)
             return self._manda(200, {"gettone": segreto, **io_} if segreto else io_)
+        if p == "/v1/registrati":
+            return self._manda(200, registrati(c, self._ip()))
         if p in ("/api/invito", "/api/invito/accetta"):
             frena("ip:" + self._ip())
             with archivio() as db:
                 try:
                     if p == "/api/invito":
-                        r = ar.leggi_invito(db, str(c.get("invito", "")))
-                        esito = {"nome": r["nome"], "email": r["email"], "ruolo": r["ruolo"], "totp": r["nuovo_totp"] if r["ruolo"] != "utente" else None}
+                        r = ar.apri_invito(db, str(c.get("invito", "")))
+                        esito = {"nome": r["nome"], "email": r["email"], "ruolo": r["ruolo"], "totp": r["nuovo_totp"], "qr": r["qr"]}
                     else:
                         esito = {"ruolo": ar.accetta_invito(db, str(c.get("invito", "")), str(c.get("password", ""))[:200], str(c.get("codice", "")))["ruolo"]}
                 except Errore:
@@ -454,9 +569,12 @@ class Piattaforma(BaseHTTPRequestHandler):
             return self._manda(200, esito)
         if p == "/v1/chat/completions":
             return self._scrivi(c)
-        altre, esito = {}, {}
+        altre, esito, lettere = {}, {}, None
         with archivio() as db:
-            if p == "/v1/uso":
+            if p == "/v1/licenza":
+                u = self._clin(db)
+                esito = {"licenza": licenze.persona(db, u)}
+            elif p == "/v1/uso":
                 esito = {"salvati": ar.salva_uso(db, self._clin(db), c.get("eventi"))}
             elif p == "/v1/profilo":
                 ar.salva_profilo(db, self.headers.get("Authorization", "").removeprefix("Bearer ").strip(), c)
@@ -467,8 +585,11 @@ class Piattaforma(BaseHTTPRequestHandler):
                 altre = {"Set_Cookie": self._biscotto("", 0)}
             elif p in MODIFICHE:
                 esito = MODIFICHE[p](db, self._gestore(db), c)
+                lettere = esito.pop("_lettere", None)
             else:
                 raise Errore("Pagina non trovata.", 404)
+        if lettere:      # solo dopo che gli account sono salvati
+            spedisci(*lettere)
         self._manda(200, esito, **altre)
 
     def _scrivi(self, c: dict) -> None:
@@ -503,23 +624,48 @@ def _ogni_giorno() -> None:
         time.sleep(86400)
 
 
+def primo_avvio() -> None:
+    """Registrazione libera e primo amministratore, dalle variabili: cosi' non serve un terminale sul servizio."""
+    email = os.environ.get("CLIN_ADMIN", "").strip().lower()
+    with archivio() as db:
+        if os.environ.get("CLIN_LIBERA"):
+            ar.apri_a_tutti(db)
+        if not email or db.execute("SELECT 1 FROM utenti WHERE ruolo='admin' AND stato!='invitato'").fetchone():
+            return
+        r = db.execute("SELECT id, ruolo FROM utenti WHERE email=?", (email,)).fetchone()
+        if r and (r["ruolo"] != "admin" or db.execute("SELECT 1 FROM inviti WHERE utente=? AND scade>?", (r["id"], ar.adesso())).fetchone()):
+            return      # invito gia' mandato e ancora buono: un riavvio non lo annulla
+        i = r["id"] if r else ar.crea_utente(db, email, "Amministratore", "admin", None)
+        link = f"{INDIRIZZO()}/#invito={ar.invita(db, i)}"
+    if posta.attiva():
+        spedisci([posta.invito(email, "", "Il servizio", link, 72)], None, None)
+    else:
+        print(f"Primo amministratore, aprire entro 72 ore: {link}", flush=True)
+
+
 def avvia(porta: int, indirizzo: str = "0.0.0.0") -> None:
     gemini.modello()
-    ar.prepara(ARCHIVIO())
+    prepara()
+    primo_avvio()
     threading.Thread(target=_ogni_giorno, daemon=True).start()
     ThreadingHTTPServer((indirizzo, porta), Piattaforma).serve_forever()
 
 
 def main(a: list) -> int:
     if a[:1] == ["admin"] and len(a) == 3:
-        ar.prepara(ARCHIVIO())
+        prepara()
         with archivio() as db:
             r = db.execute("SELECT id FROM utenti WHERE email=? AND ruolo='admin'", (a[1].strip().lower(),)).fetchone()
             i = r["id"] if r else ar.crea_utente(db, a[1], a[2], "admin", None)
             ar.scrivi_registro(db, None, "invito amministratore", a[1])
             print(f"Aprire entro 72 ore, una volta sola:\n{INDIRIZZO()}/#invito={ar.invita(db, i)}")
         return 0
+    if a == ["chiave"]:
+        prepara()
+        with archivio() as db: print(licenze.pubblica(db))
+        return 0
     if a[:1] == ["copia"] and len(a) == 2:
+        prepara()
         Path(a[1]).touch(mode=0o600)
         with archivio() as db, sqlite3.connect(a[1]) as out: db.backup(out)
         print(f"Copia scritta in {a[1]}")

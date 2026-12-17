@@ -52,12 +52,41 @@ function refreshMapInfo() {
     : `${n} segnaposto, solo in questa scheda: chiudendola vengono cancellati.`;
 }
 
+// ------------------------------------------------------------------ account
+// Questa pagina non puo' collegarsi a nulla: legge la licenza salvata, e il rinnovo lo fa accedi.html in una cornice nascosta.
+const senzaLicenza = async () => (await clinAccesso.serve()) && !(await clinAccesso.licenza(false));
+async function rinnovaLicenza() {
+  if (!(await clinAccesso.serve())) return;
+  const f = document.createElement("iframe");
+  f.hidden = true; f.src = "accedi.html#rinnova";
+  document.body.append(f);
+  setTimeout(() => { f.remove(); annuncio(); }, 20000);
+}
+// un utilizzo per il cruscotto, uno per lavoro: solo numeri, li spedisce accedi.html
+async function conta(esito, lavoro = last) {
+  if (!lavoro || lavoro.contato) return;
+  lavoro.contato = true;
+  const tipi = new Set(lavoro.tipi), tipo = tipi.size > 1 ? "misto" : [...tipi][0] || "testo";
+  await clinAccesso.conta({ formato: tipo === "email" ? "testo" : tipo, esito, lingua: clinLingua.lang, documenti: Math.min(lavoro.tipi.length, 1000),
+    coperti: lavoro.coperti || 0, aggiunti: added.length, scoperti: keep.size, allarmi: 0, durata: Math.min(Math.round(lavoro.ms || 0), 3600000) });
+  rinnovaLicenza();
+}
+// avviso dell'amministratore a tutti gli account: arriva con la licenza, si vede finche' non si tocca «Ho letto»
+async function annuncio() {
+  const testo = (await clinAccesso.licenza(false))?.avviso || "", a = $("annuncio");
+  a.firstElementChild.textContent = testo; a.hidden = !testo || localStorage.getItem("clin.letto") === testo;
+  a.lastElementChild.onclick = () => { localStorage.setItem("clin.letto", testo); a.hidden = true; };
+}
+
 // ------------------------------------------------------------------ motore
 async function boot() {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
   refreshMapInfo();
+  // senza licenza si entra; chi ha una tabella in memoria resta qui, perche' rimettere i nomi funziona sempre
+  if (await senzaLicenza() && !Object.keys(loadMap()).length) { location.replace("accedi.html" + location.search); return; }
+  rinnovaLicenza(); annuncio();
   try {
     const { loadPyodide } = await import("./vendor/pyodide/pyodide.mjs");
     const pyodide = await loadPyodide({ indexURL: new URL("vendor/pyodide/", location.href).href });
@@ -339,7 +368,10 @@ async function runAll() {
   if (!py) return;
   const text = $("input").value;
   if (!queue.length && !text.trim()) { status("Trascinare un documento o incollare un testo.", true); return; }
+  if (await senzaLicenza()) { rinnovaLicenza(); status("Per usare Clin bisogna fare l’accesso con il proprio account: ricaricare la pagina.", true); return; }
   $("run").disabled = true;
+  conta("annullato");      // il lavoro di prima, se non e' mai stato approvato
+  const inizio = performance.now(), tipi = [...queue.map((q) => q.kind), ...(text.trim() ? ["testo"] : [])];
   try {
     const items = [], tables = [], notes = [];
     let n = 0;
@@ -368,10 +400,11 @@ async function runAll() {
     const ner = await modelEntities(texts);
     if (!ner) notes.push(hasExtension ? "Modello dell'estensione Clin non ancora pronto: i nomi senza etichetta possono sfuggire. Riprovare tra poco."
       : "Solo regole: un nome senza etichetta può sfuggire. Su computer, con l'estensione Clin installata, questa pagina usa anche il suo modello locale.");
-    last = { items, tables, notes, ner };
+    last = { items, tables, notes, ner, tipi, ms: performance.now() - inizio };
     keep.clear(); added.length = past.length = future.length = 0;   // i nomi scelti valgono anche per i documenti dopo
   } catch (err) {
     console.error(err);
+    conta("errore", { tipi, ms: performance.now() - inizio });
     status("Errore durante la lettura: " + err.message, true);
     $("run").disabled = false;
     return;
@@ -382,7 +415,7 @@ async function runAll() {
 // anonimizza l'ultimo lavoro con le scelte correnti (prima volta e dopo ogni tocco o selezione)
 async function process() {
   if (!py || !last) return;
-  const { items, tables, notes } = last;
+  const { items, tables, notes } = last, inizio = performance.now();
   $("run").disabled = true;
   status("Pseudonimizzazione…");
   py.review(JSON.stringify([...keep]), JSON.stringify(added), JSON.stringify(labels));
@@ -399,10 +432,12 @@ async function process() {
     const docs = items.length + tables.length, n = new Set((out.text.match(/\[[A-Z_]+_\d+\]/g) || [])).size;
     out.summary = `${docs === 1 ? "1 documento" : docs + " documenti"} · ${n} dati personali sostituiti con segnaposto.`;
     out.notes = notes.concat(out.notes || []);
+    last.coperti = new Set(out.found.map((f) => f[0])).size; last.ms += performance.now() - inizio;
     show(out);
     status("Fatto. Leggere il risultato e, se va bene, dare l’ok.");
   } catch (err) {
     console.error(err);
+    conta("errore");
     status("Errore durante l'elaborazione: " + err.message, true);
   } finally {
     py.review_end();
@@ -561,7 +596,7 @@ document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("clic
 
 $("file").addEventListener("change", (e) => { addFiles([...e.target.files]); e.target.value = ""; });
 $("run").addEventListener("click", runAll);
-$("clear").addEventListener("click", () => { queue.length = 0; renderQueue(); $("input").value = ""; $("out").hidden = true; last = null; status("Pronto."); });
+$("clear").addEventListener("click", () => { conta("annullato"); queue.length = 0; renderQueue(); $("input").value = ""; $("out").hidden = true; last = null; status("Pronto."); });
 // trascinamento su tutta la pagina (computer)
 ["dragenter", "dragover"].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); document.body.classList.add("dragging"); }));
 ["dragleave", "drop"].forEach((t) => document.addEventListener(t, (e) => {
@@ -600,7 +635,7 @@ document.addEventListener("pointerdown", (e) => { if (open && !$("ph-edit").cont
   pick.addEventListener("change", () => { try { localStorage.setItem(LANG_KEY, pick.value); } catch (_) {} use(pick.value); });
 }
 const forChat = () => $("result").textContent;
-$("approva").addEventListener("click", () => { approva(true); status("Approvato: ora si può copiare."); $("copy").focus(); });
+$("approva").addEventListener("click", () => { conta("ok"); approva(true); status("Approvato: ora si può copiare."); $("copy").focus(); });
 $("result").addEventListener("copy", (e) => { if ($("copy").disabled) { e.preventDefault(); status("Prima leggere il testo e dare l’ok.", true); } });
 $("copy").addEventListener("click", () => copy(forChat(), "Copiato: incollarlo nella chat dell'IA."));
 $("share").addEventListener("click", async () => {

@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 import clin_adatta
+import clin_impara
 import clin_ospedale as osp
 from clin_lingua import t
 from ui_kit import (
@@ -497,6 +498,20 @@ class HospitalPage(QWidget):
         self.b_installa = self.p4.pulsante("Installa un profilo", None, self.installa)
         self.b_salva = self.p4.pulsante("Salva il profilo", "download", self.salva)
 
+        self.p5 = Passo(5, "Migliora con l’uso", "Quando una persona copre a mano un dato sfuggito, Clin impara la voce del modulo che lo precede e propone i nomi che tornano spesso. "
+                        "Da solo può coprire di più, mai di meno.")
+        self.b_impara = self.p5.pulsante("Controlla e adatta", None, self.prepara)
+        self.sw_impara = ToggleRow("Impara dalle correzioni", False, "I documenti corretti restano su questo computer al massimo 90 giorni. Spegnendo si cancellano.")
+        self.sw_impara.toggled.connect(self.impara)
+        self.proposte = QVBoxLayout()
+        self.proposte.setContentsMargins(48, 0, 0, 0)
+        self.proposte.setSpacing(6)
+        dentro_p5 = QHBoxLayout()
+        dentro_p5.setContentsMargins(48, 0, 0, 0)
+        dentro_p5.addWidget(self.sw_impara)
+        self.p5.body.addLayout(dentro_p5)
+        self.p5.body.addLayout(self.proposte)
+
         # avanzamento di lettura, scaricamento e adattamento: sotto la scheda a cui appartiene
         self.avanza = QWidget()
         self.avanza.setObjectName("transparent")
@@ -516,7 +531,7 @@ class HospitalPage(QWidget):
         r.addWidget(ferma)
         self.avanza.setVisible(False)
 
-        for p in (self.p1, self.p2, self.p3, self.p4):
+        for p in (self.p1, self.p2, self.p3, self.p4, self.p5):
             col.addWidget(p)
         self.b_svuota = make_button("Cancella tutto da questo computer", "trash", "ghost")
         self.b_svuota.clicked.connect(self.svuota)
@@ -570,6 +585,60 @@ class HospitalPage(QWidget):
         self.b_svuota.setVisible(osp.attivo() or bool(es) or bool(modello))
         for b in (self.b_elenco, self.b_incolla, self.b_vedi, self.b_altre, self.b_cartelle, self.b_installa, self.b_svuota):
             b.setEnabled(not occupato)
+        self.mostra_correzioni(occupato)
+
+    def mostra_correzioni(self, occupato: bool):
+        s, n = clin_impara.stato(), len(clin_impara.corretti())
+        self.sw_impara.set_checked(s["attivo"], emit=False)
+        righe = []
+        if s["imparati"]:
+            righe.append(t("1 campo imparato da solo") if s["imparati"] == 1 else t(f"{s['imparati']} campi imparati da soli"))
+        if s["attivo"]:
+            righe.append(t(f"{n} documenti corretti da parte, ne servono {osp.MIN_VERIFICATI} per adattare di nuovo CLINER"))
+        self.p5.mostra(s["attivo"], False, " · ".join(righe), self.b_impara)
+        self.b_impara.setVisible(clin_impara.pronto())
+        self.b_impara.setEnabled(not occupato)
+        while self.proposte.count():
+            w = self.proposte.takeAt(0).widget()
+            w.hide()
+            w.deleteLater()
+        for parola in s["proposte"]:
+            w = QWidget()
+            w.setObjectName("transparent")
+            r = QHBoxLayout(w)
+            r.setContentsMargins(0, 0, 0, 0)
+            r.setSpacing(8)
+            nome = QLabel(parola)
+            nome.setStyleSheet(f"color: {INK}; font-size: 13px; font-weight: 600;")
+            r.addWidget(nome)
+            r.addWidget(caption(f"coperto a mano in {clin_impara.PAROLE} documenti: chi è?", MUTED, 12.5), 1)
+            for testo, come in (("Personale", "personale"), ("Sede", "sede"), ("Ignora", None)):
+                b = make_button(testo, None, "ghost" if come is None else "secondary")
+                b.clicked.connect(lambda _=False, p=parola, c=come: self.rispondi(p, c))
+                r.addWidget(b)
+            self.proposte.addWidget(w)
+
+    def showEvent(self, e):      # le correzioni si fanno nelle altre sezioni
+        super().showEvent(e)
+        if self.lavoro is None:
+            self.aggiorna()
+
+    def impara(self, si: bool):
+        clin_impara.accendi(si)
+        self.cambiato()
+
+    def rispondi(self, parola: str, come: Optional[str]):
+        try:
+            clin_impara.rispondi(parola, come)
+        except ValueError as exc:
+            self.male(str(exc))
+        self.cambiato()
+
+    def prepara(self):
+        def dopo(n):
+            self.cambiato(f"{n} documenti corretti pronti da controllare.")
+            self.cartelle()
+        self.avvia(self.p5, clin_impara.prepara, dopo)
 
     def cambiato(self, messaggio: str = ""):
         if messaggio:

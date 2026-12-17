@@ -1,6 +1,7 @@
 """Niente arriva all'IA prima dell'ok di una persona (clin_approva.py), e gli indizi indiretti (clin_indizi.py)."""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,7 @@ import persona  # noqa: E402
 
 import clin  # noqa: E402
 import clin_approva as ca  # noqa: E402
+import clin_guard  # noqa: E402
 import clin_indizi  # noqa: E402
 import clin_mcp  # noqa: E402
 import clin_settings  # noqa: E402
@@ -49,6 +51,24 @@ class TestApprovazione(unittest.TestCase):
 
     def copie(self):
         return sorted(f for f in (self.cartella / "Clin_anonimizzati").rglob("*") if f.is_file() and not f.name.startswith("."))
+
+    def test_mcp_e_hook_stesso_testo_stessi_codici(self):
+        """Lo strumento MCP e l'hook danno lo stesso testo con un solo ok, e in un secondo documento i codici proseguono."""
+        uno, due = self.cartella / "uno.txt", self.cartella / "due.txt"
+        uno.write_text("Paziente: ROSSI MARIO, ricoverato per urosepsi.", encoding="utf-8")
+        due.write_text("Paziente: VERDI ANNA, ricoverata per polmonite.", encoding="utf-8")
+        leggi = lambda f: clin_mcp.tool_anonimizza_documento({"percorso": str(f)}, 0)
+        for f in (uno, due):
+            with self.assertRaises(ca.Attesa):
+                leggi(f)
+        persona.approva_tutto()
+        a, b = leggi(uno), leggi(due)
+        with mock.patch.object(clin_guard, "READS_DIR", Path(clin.MAP_DIR) / "letture"):
+            self.assertEqual(clin_guard.anonymized_copy(uno).read_text(encoding="utf-8"), a)
+        codici = [set(re.findall(r"PAZ-\d+|\[PAZIENTE_\d+\]", t)) for t in (a, b)]
+        self.assertTrue(all(codici))
+        self.assertFalse(codici[0] & codici[1], codici)
+        self.assertLessEqual(codici[0] | codici[1], set(clin.load_mapping()))
 
     def crea(self):
         return clin_mcp.tool_crea_copie_anonime({"percorso": str(self.cartella)})

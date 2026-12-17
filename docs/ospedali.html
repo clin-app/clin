@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clin per gli ospedali: che cosa fa, che cosa serve, come si comincia</title>
+  <meta name="description" content="Guida per direzione, DPO, IT e referenti clinici: che cosa fa Clin, che cosa non fa, dove restano i dati, chi deve fare che cosa e in quale ordine.">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/AlbertSans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css?v=20261217h">
+  <link rel="stylesheet" href="clin.css?v=20261217i">
+  <link rel="stylesheet" href="guida.css?v=20261217i">
+</head>
+<body>
+
+<header class="guide-top">
+  <a class="brand" href="./"><span class="brand-mark"><img src="logo.svg" alt="" width="30" height="30"></span><span class="clin">Clin</span></a>
+  <span class="crumb">Guida per gli ospedali</span>
+  <span class="grow"></span>
+  <a class="top-link" href="guida.html">Guida tecnica</a>
+</header>
+
+<div class="guide">
+  <nav class="toc" aria-label="Indice della guida"></nav>
+
+  <article class="doc-body">
+    <div class="doc-head">
+      <span class="eyebrow">Per direzione, DPO, IT e referenti clinici</span>
+      <h1><span class="clin">Clin</span> in ospedale</h1>
+      <p class="lede">Che cosa fa, che cosa non fa, dove restano i dati e chi deve fare che cosa, dal primo incontro all’uso in reparto.</p>
+      <div class="doc-meta"><span>Versione 3.0</span><span>I documenti restano in ospedale</span></div>
+    </div>
+
+    <section id="in-breve">
+      <h2>In breve</h2>
+      <p class="intro">I medici usano già ChatGPT, Claude o Gemini per riassumere, scrivere e tradurre. Il rischio è che dentro finiscano nomi, codici fiscali e numeri di cartella.</p>
+      <p><span class="clin">Clin</span> sta in mezzo: prende il documento, copre i dati del paziente <b>sul computer del medico</b>, mostra il risultato e lo lascia andare solo dopo l’ok di una persona. Quando l’IA risponde, rimette i nomi al loro posto, sempre sul computer.</p>
+      <div class="schema" role="img" aria-label="Il documento viene coperto sul computer, una persona dà l’ok, l’IA riceve solo il testo coperto, i nomi tornano sul computer">
+        <div><b>1. Documento</b><span>Rossi Maria, nata il 4 marzo 1961</span></div>
+        <div><b>2. Coperto</b><span>[PAZIENTE_1], nata il [DATA_NASCITA_1]</span></div>
+        <div class="qui"><b>3. Ok di una persona</b><span>senza ok non parte nulla</span></div>
+        <div><b>4. IA</b><span>vede solo il testo coperto</span></div>
+        <div><b>5. Risposta</b><span>con i nomi rimessi sul computer</span></div>
+      </div>
+    </section>
+
+    <section id="fa-non-fa">
+      <h2>Che cosa fa e che cosa non fa</h2>
+      <table class="testo due">
+        <thead><tr><th>Fa</th><th>Non fa</th></tr></thead>
+        <tbody>
+          <tr><td>Copre nomi, date di nascita, codici fiscali, recapiti, indirizzi, numeri di cartella, medici e strutture</td><td>Non garantisce di trovarli tutti: per questo una persona guarda ogni copia prima che parta</td></tr>
+          <tr><td>Lavora su PDF, Word, PowerPoint, Excel, email, foto e scansioni</td><td>Non legge radiografie, TAC o audio. La registrazione va prima trascritta</td></tr>
+          <tr><td>Lascia intatti diagnosi, farmaci, dosaggi, esami</td><td>Non dà pareri clinici e non controlla se l’IA ha ragione</td></tr>
+          <tr><td>Legge la cartella aperta nel browser, anche su molte pagine, e fa scrivere la lettera all’IA scelta</td><td>Non salva, non firma e non modifica nulla nella cartella: la lettera la copia il medico, dopo averla corretta</td></tr>
+          <tr><td>Produce documenti <b>pseudonimizzati</b>: i nomi si possono rimettere</td><td>Non produce, di norma, dati <b>anonimi</b>: il GDPR continua a valere</td></tr>
+          <tr><td>Impara personale, moduli e sigle di quell’ospedale</td><td>Non manda cartelle o elenchi a Clin per imparare: lo fa sul posto</td></tr>
+          <tr><td>Mostra all’ospedale quanto viene usato, per reparto</td><td>Non mostra che cosa scrivono i medici, e non chi lavora di più</td></tr>
+          <tr><td>Aiuta a usare l’IA con meno rischi</td><td>Non sostituisce DPIA, informative e contratto con il fornitore dell’IA</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="dove-dati">
+      <h2>Dove stanno i dati</h2>
+      <table class="testo">
+        <thead><tr><th>Che cosa</th><th>Dove sta</th><th>Chi lo vede</th></tr></thead>
+        <tbody>
+          <tr><td>Documenti originali</td><td>Sul computer dell’ospedale, dov’erano</td><td>Chi li vedeva già</td></tr>
+          <tr><td>Tabella che collega segnaposto e nomi</td><td>Sul computer di chi ha lavorato il documento</td><td>Solo quella persona</td></tr>
+          <tr><td>Testo coperto, dopo l’ok</td><td>Presso l’IA scelta dall’ospedale</td><td>Il fornitore dell’IA, secondo il suo contratto</td></tr>
+          <tr><td>Elenco del personale e modello adattato</td><td>Sui computer dell’ospedale</td><td>L’ospedale</td></tr>
+          <tr><td>Account: nome, email, reparto, password protetta</td><td>Servizio Clin, nell’Unione europea</td><td>Il gestore dell’ospedale e chi amministra Clin; la password nessuno</td></tr>
+          <tr><td>Conteggi d’uso, per esempio «3 lettere, reparto di chirurgia»</td><td>Servizio Clin, nell’Unione europea</td><td>Il gestore per reparto, con le sole misure concordate; chi amministra Clin per assistenza e fatturazione</td></tr>
+        </tbody>
+      </table>
+      <div class="callout lime"><b>La frase da ricordare.</b> Al servizio Clin arrivano solo account e numeri: mai un documento, mai il nome di un paziente. L’unica eccezione è facoltativa: se l’ospedale sceglie di scrivere con Gemini in UE, il testo <b>già coperto e approvato</b> attraversa il servizio senza essere salvato.</div>
+    </section>
+
+    <section id="chi-fa-cosa">
+      <h2>Chi fa che cosa</h2>
+      <table class="testo">
+        <thead><tr><th>Chi</th><th>Che cosa deve fare</th></tr></thead>
+        <tbody>
+          <tr><td>Direzione</td><td>Decide i reparti, quante persone abilitare, quale IA usare; nomina un referente</td></tr>
+          <tr><td>DPO</td><td>Valuta il trattamento e completa i documenti: <a href="#carte">quali servono</a></td></tr>
+          <tr><td>IT</td><td>Installa l’estensione o l’app, imposta i criteri, apre la rete verso il servizio Clin</td></tr>
+          <tr><td>Ufficio personale</td><td>Esporta due elenchi: email di chi userà Clin; cognome e nome di tutto il personale</td></tr>
+          <tr><td>Referente (gestore)</td><td>Abilita le persone, controlla le cartelle di esempio, guarda il cruscotto, toglie chi va via</td></tr>
+          <tr><td>Medici e operatori</td><td>Scelgono la password, usano Clin, <b>guardano la copia e danno l’ok</b></td></tr>
+          <tr><td>Clin</td><td>Apre la struttura con i posti concordati, forma il referente, dà assistenza, aggiorna il programma</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="passi">
+      <h2>Dal primo incontro all’uso</h2>
+      <p>Nell’ordine. I passi 2 e 3 possono procedere insieme.</p>
+      <ol class="percorso">
+        <li><b>Prova con documenti inventati</b><span class="chi">Direzione, referente</span><p>Si guarda Clin al lavoro su una lettera di dimissione di esempio. Nessun dato vero, nessuna installazione sui computer dell’ospedale.</p></li>
+        <li><b>Valutazione e contratto</b><span class="chi">DPO, direzione</span><p>Accordo sul trattamento dei dati con Clin e con il fornitore dell’IA, valutazione d’impatto, informative. Ci sono <a href='#carte'>tre modelli Word già pronti</a> da completare.</p></li>
+        <li><b>Installazione</b><span class="chi">IT</span><p>Estensione per Chrome o Edge, distribuita a tutti con i criteri del dominio; app desktop dove servono PDF e cartelle intere. I requisiti sono <a href='#requisiti'>qui sotto</a>.</p></li>
+        <li><b>Apertura degli account</b><span class="chi">Referente</span><p>Si carica l’elenco con email, nome e reparto: anche mille persone in una volta. Ognuno riceve un messaggio e sceglie la propria password.</p></li>
+        <li><b>Clin su misura</b><span class="chi">Referente, IT</span><p>Su un solo computer: si carica l’elenco del personale, si controllano almeno 10 documenti tipici (meglio 30), Clin si adatta e mostra quanti dati copriva prima e quanti adesso. Poi un file protetto da password porta il risultato sugli altri computer.</p></li>
+        <li><b>Un reparto pilota</b><span class="chi">Referente, medici</span><p>Si parte da un solo reparto. Si guarda che cosa sfugge e lo si aggiunge: è il momento in cui Clin impara di più.</p></li>
+        <li><b>Tutti gli altri</b><span class="chi">Direzione, IT</span><p>Si abilitano gli altri reparti. Il cruscotto mostra dove si usa e dove serve una spiegazione in più.</p></li>
+      </ol>
+    </section>
+
+    <section id="account">
+      <h2>Account e licenza</h2>
+      <p class="intro">Clin si usa con l’account della propria struttura, in ogni versione: browser, estensione, app desktop, agenti e server.</p>
+      <h3 id="account-abilitare">Abilitare le persone</h3>
+      <ol class="percorso">
+        <li><b>Preparare l’elenco</b><span class="chi">Ufficio personale</span><p>Da Excel, salvato come CSV o copiato e incollato: email, cognome e nome, reparto. Le colonne si riconoscono da sole.</p></li>
+        <li><b>Caricarlo nel cruscotto</b><span class="chi">Referente</span><p>Voce «Account», pulsante «Abilita un elenco». Prima di confermare si vede quante persone sono nuove e quanti posti restano. Se i posti non bastano non viene aggiunto nessuno.</p></li>
+        <li><b>Scegliere la password</b><span class="chi">Ogni persona</span><p>Arriva un messaggio all’email istituzionale con un collegamento che si usa una volta sola. Se l’ospedale preferisce, il referente scarica i collegamenti e li consegna lui.</p></li>
+        <li><b>Fare l’accesso</b><span class="chi">Ogni persona</span><p>Una volta per computer. Da lì in poi Clin si ricorda.</p></li>
+      </ol>
+      <h3 id="account-regole">Le regole</h3>
+      <ul>
+        <li><b>Posti</b>: la licenza vale per un numero di persone. Sospendere chi va via libera il posto.</li>
+        <li><b>Solo chi è in elenco</b> entra nella struttura dell’ospedale. Chi si è iscritto da solo ha un account personale, separato: se poi l’ospedale lo mette in elenco, passa all’ospedale.</li>
+        <li><b>Senza rete</b>: la licenza si rinnova da sola ogni giorno. Se il servizio non risponde, Clin continua a funzionare per 14 giorni.</li>
+        <li><b>Persona sospesa o licenza scaduta</b>: al rinnovo successivo, di solito entro un giorno, Clin smette di lavorare documenti nuovi.</li>
+        <li><b>Niente resta in ostaggio</b>: anche senza licenza si possono sempre rimettere i nomi nei documenti già lavorati, e le cartelle protette restano protette.</li>
+        <li><b>Server e agenti</b>, dove nessuno può fare l’accesso, usano una licenza per server rilasciata dall’amministratore di Clin.</li>
+        <li><b>Gestori</b>: oltre alla password usano un codice a 6 cifre.</li>
+      </ul>
+    </section>
+
+    <section id="impara">
+      <h2>Clin impara, dentro l’ospedale</h2>
+      <p class="intro">Con il tempo Clin sbaglia meno proprio sui documenti di quell’ospedale. Quello che impara resta lì.</p>
+      <table class="testo">
+        <thead><tr><th>Quando</th><th>Che cosa succede</th></tr></thead>
+        <tbody>
+          <tr><td>Una persona copre a mano un dato sfuggito</td><td>Clin guarda la voce del modulo che lo precede, per esempio «Rif. int.». Alla seconda volta, in un altro documento, la copre da solo</td></tr>
+          <tr><td>La stessa parola viene coperta in tre documenti</td><td>Clin chiede: è qualcuno del personale, una sede, o va ignorata?</td></tr>
+          <tr><td>Ci sono almeno 10 documenti corretti</td><td>Il referente li controlla e fa partire un nuovo adattamento. Si tiene solo se la misura non peggiora</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li><b>Da solo può coprire di più, mai di meno.</b> A lasciare qualcosa in chiaro decide sempre una persona.</li>
+        <li><b>È spento all’inizio.</b> Si accende nell’app desktop, sezione «Ospedale», dopo averne parlato con il DPO: i documenti corretti restano su quel computer al massimo 90 giorni.</li>
+        <li><b>Vale per quel computer</b>, finché non si salva il profilo e lo si installa sugli altri.</li>
+        <li><b>Non vale ancora nel browser</b>: estensione e app web non usano il profilo dell’ospedale. Lo usano app desktop, agenti e servizio.</li>
+      </ul>
+    </section>
+
+    <section id="carte">
+      <h2>Le carte che servono</h2>
+      <p>Clin riduce il rischio ma non toglie gli obblighi: i dati pseudonimizzati restano dati personali.</p>
+      <ul>
+        <li><b>Accordo con Clin</b> come responsabile del trattamento (art. 28 GDPR), per account e conteggi.</li>
+        <li><b>Accordo con il fornitore dell’IA</b>: elaborazione in UE, nessun uso dei testi per addestrare, tempi di conservazione.</li>
+        <li><b>Valutazione d’impatto</b>: <a href="modelli/clin-valutazione-impatto.docx" download>modello Word</a> da completare.</li>
+        <li><b>Informativa ai pazienti</b>: <a href="modelli/clin-informativa-pazienti.docx" download>modello Word</a>.</li>
+        <li><b>Registro dei trattamenti</b> dell’ospedale: si aggiunge la voce di Clin.</li>
+        <li><b>Comunicazione al Garante</b>, solo per certe ricerche che realizzano sistemi di IA: <a href="modelli/clin-comunicazione-garante.docx" download>modello Word</a>.</li>
+        <li><b>Informativa al personale</b>: gli account e l’elenco dei dipendenti sono dati loro.</li>
+        <li><b>Accordo sindacale</b>, solo se l’ospedale vuole vedere l’uso delle singole persone. Senza, il cruscotto mostra solo i reparti.</li>
+      </ul>
+      <p>I modelli sono un punto di partenza: li completa e li approva il DPO.</p>
+    </section>
+
+    <section id="requisiti">
+      <h2>Che cosa serve all’IT</h2>
+      <table class="testo">
+        <thead><tr><th>Voce</th><th>Requisito</th></tr></thead>
+        <tbody>
+          <tr><td>Estensione</td><td>Chrome o Edge aggiornati; distribuzione e impostazioni con i <a href="guida.html#criteri-chrome">criteri del dominio</a></td></tr>
+          <tr><td>App desktop</td><td>macOS o Windows; si installa con un comando, senza permessi di amministratore</td></tr>
+          <tr><td>Servizio per i server</td><td>Docker o Python su una macchina della rete ospedaliera</td></tr>
+          <tr><td>Rete</td><td>HTTPS verso il servizio Clin, per account e licenza; nessun documento passa da lì</td></tr>
+          <tr><td>Computer per l’adattamento</td><td>Uno solo, anche normale; circa 1 GB da scaricare la prima volta</td></tr>
+          <tr><td>Integrazioni</td><td>HL7 v2, FHIR e API per i sistemi dell’ospedale</td></tr>
+        </tbody>
+      </table>
+      <p>I dettagli sono nella <a href="guida.html">guida tecnica</a>.</p>
+    </section>
+
+    <section id="domande">
+      <h2>Le domande più frequenti</h2>
+      <h3>Vedete i nostri documenti?</h3>
+      <p>No. La copertura avviene sul computer del medico. Il codice si può leggere per verificarlo.</p>
+      <h3>Se Clin si sbaglia?</h3>
+      <p>Può capitare: nessun programma trova tutto. Per questo ogni copia viene mostrata, con le frasi dubbie in evidenza, e parte solo con l’ok di una persona. In una prova su un ospedale inventato, dopo l’adattamento 35 cartelle su 40 non avevano nemmeno un dato sfuggito; le altre 5 ne avevano ancora qualcuno. Sui documenti veri il risultato cambia, e l’app lo misura.</p>
+      <h3>Possiamo usare la nostra IA?</h3>
+      <p>Sì: quella già acquistata dall’ospedale, una che gira sui vostri server, oppure Gemini con elaborazione nell’Unione europea.</p>
+      <h3>È un dispositivo medico?</h3>
+      <p>Clin copre dati personali e non dà indicazioni cliniche. L’uso che si fa dell’IA può invece rientrare nelle regole sui dispositivi medici o nell’AI Act: la valutazione spetta all’ospedale.</p>
+      <h3>Il direttore può vedere quanto lavora un medico?</h3>
+      <p>No, salvo accordo sindacale o autorizzazione dell’Ispettorato. I reparti con meno di 5 account vengono uniti ad altri.</p>
+      <h3>Che cosa vede il nostro referente?</h3>
+      <p>L’uso nella vostra struttura, mai quello di altri ospedali. Le singole misure si scelgono insieme all’inizio, una per una, e si possono cambiare in ogni momento.</p>
+      <h3>Se smettiamo?</h3>
+      <p>I documenti sono già vostri e sui vostri computer. Si possono ancora rimettere i nomi in quelli lavorati. Gli account e il loro legame con i conteggi si cancellano dal servizio.</p>
+    </section>
+
+    <section id="lista">
+      <h2>Lista di controllo</h2>
+      <ul class="spunte">
+        <li><label><input type="checkbox"> Referente nominato</label></li>
+        <li><label><input type="checkbox"> Reparto pilota scelto</label></li>
+        <li><label><input type="checkbox"> IA scelta, con contratto e elaborazione in UE</label></li>
+        <li><label><input type="checkbox"> Accordo sul trattamento con Clin firmato</label></li>
+        <li><label><input type="checkbox"> Valutazione d’impatto approvata dal DPO</label></li>
+        <li><label><input type="checkbox"> Informative a pazienti e personale aggiornate</label></li>
+        <li><label><input type="checkbox"> Elenco delle email da abilitare</label></li>
+        <li><label><input type="checkbox"> Elenco del personale da riconoscere</label></li>
+        <li><label><input type="checkbox"> 30 documenti tipici per l’adattamento</label></li>
+        <li><label><input type="checkbox"> Estensione o app installata nel reparto pilota</label></li>
+        <li><label><input type="checkbox"> Medici informati: guardare sempre la copia prima dell’ok</label></li>
+      </ul>
+    </section>
+
+    <p class="doc-foot"><span class="clin">Clin</span> · Guida per gli ospedali · <a href="guida.html">Guida tecnica</a> · <a href="./">Pagina principale</a></p>
+  </article>
+</div>
+
+<script src="guida.js?v=20261217c"></script>
+</body>
+</html>

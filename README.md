@@ -281,17 +281,22 @@ Siti: chatgpt.com, claude.ai, gemini.google.com, copilot.microsoft.com, chat.mis
 
 ### Barra laterale: scrivere un documento
 
-Fuori dalle chat, il clic sull'icona apre una barra a destra (`extension/lato.html`). Legge la pagina aperta, altre
-schede dello stesso sito e i file aggiunti; copre i dati sul computer; mostra il testo che partirà; dopo
+Fuori dalle chat, il clic sull'icona apre una barra a destra (`extension/lato.html`). Legge la pagina aperta fino in
+fondo (`extension/pagina.js`), le altre parti della cartella scelte dal medico, altre schede dello stesso sito e i file aggiunti; copre i dati sul computer; mostra il testo che partirà; dopo
 l'approvazione lo manda all'IA scelta e rimette i nomi nella bozza, segnalando numeri e codici che non tornano.
-L'IA può essere Claude, una compatibile con OpenAI (Azure, Mistral, quella dell'ospedale), Ollama sul computer o il
+Con «Completa con» scrive in una chat aperta nel browser (ChatGPT, Gemini, Claude, Copilot, Mistral), con la barra sempre a
+fianco. In alternativa l'IA collegata può essere Claude, una compatibile con OpenAI (Azure, Mistral, quella dell'ospedale), Ollama sul computer o il
 servizio Clin con Gemini in UE. L'IT può imporre la scelta con i criteri di Chrome (`extension/criteri.json`).
 
 ### Account della struttura e cruscotto
 
-`piattaforma/` è il servizio facoltativo per le strutture: account con inviti e secondo fattore, abbonamenti, permessi
-voce per voce, cruscotto dei conteggi d'uso (mai testi, nomi di file o conversazioni) e tramite verso Gemini in UE.
-Senza account l'estensione non invia nulla. Per provarlo con dati inventati: `python3 piattaforma/demo.py`. Messa in
+Le copie distribuite di Clin chiedono un account, della propria struttura o personale, in ogni versione (`accesso.json`, `clin_accesso.py`,
+`web/accesso.js`): una licenza firmata, verificata sul computer, valida 14 giorni anche senza rete. Con `accesso.json` vuoto,
+com'è in questo repository, l'account non è richiesto.
+
+`piattaforma/` è il servizio delle strutture: elenchi di persone abilitate, inviti e secondo fattore, licenze, abbonamenti,
+permessi voce per voce e misura per misura, avviso a tutti gli account, cruscotto dei conteggi d'uso (mai testi, nomi di file o conversazioni) e tramite verso Gemini in UE.
+Per spiegarlo a un ospedale: [Clin in ospedale](https://clin-app.github.io/clin/ospedali.html). Per provarlo con dati inventati: `python3 piattaforma/demo.py`. Messa in
 servizio: [deploy/README.md](deploy/README.md#piattaforma-account-cruscotto-gemini-in-ue).
 
 ### Installazione in modalità sviluppatore
@@ -708,7 +713,7 @@ durate, codici ICD, eponimi e schemi terapeutici restano leggibili.
 
 | Misura | Dettaglio |
 |---|---|
-| Elaborazione locale | Nessuna connessione verso l'esterno per pseudonimizzare; testo approvato all'IA scelta solo dalla barra laterale, conteggi d'uso solo con l'account della struttura; il modello facoltativo gira in Ollama su `127.0.0.1` (un indirizzo remoto viene rifiutato) |
+| Elaborazione locale | Nessuna connessione verso l'esterno per pseudonimizzare; testo approvato all'IA scelta solo dalla barra laterale, account, licenza e conteggi d'uso verso il servizio della struttura; il modello facoltativo gira in Ollama su `127.0.0.1` (un indirizzo remoto viene rifiutato) |
 | Guardia per agenti | Hook locali: le letture degli originali vengono deviate sulla copia pseudonimizzata o negate; se Clin non riesce a pseudonimizzare, la lettura è negata |
 | Oscuramento irreversibile | Nei PDF il testo viene rimosso dal file, non solo coperto |
 | Testo nascosto | Rimossi strati invisibili (OCR), testo fuori dall'area visibile della pagina, campi modulo |
@@ -813,7 +818,9 @@ trovare le parole e i loro riquadri, non ricostruire il documento.
 | `build_app.py` | Creazione di Clin.app per macOS |
 | `web/` | App web per browser e telefono (Pyodide, Tesseract.js, pdf.js) e script di build |
 | `extension/` | Estensione per Chrome ed Edge (Pyodide, pdf.js, Tesseract.js, CLINER ONNX) |
-| `piattaforma/` | Account, cruscotto d'uso (`server.py`, `archivio.py`, `web/`), Gemini in UE (`gemini.py`), dati inventati (`demo.py`) |
+| `clin_accesso.py`, `accesso.json` | Account e licenza in ogni versione |
+| `clin_impara.py` | Impara dalle correzioni fatte a mano, sul computer dell'ospedale |
+| `piattaforma/` | Account, licenze (`licenze.py`), MongoDB (`deposito.py`), email (`posta.py`), cruscotto d'uso (`server.py`, `archivio.py`, `web/`), Gemini in UE (`gemini.py`), dati inventati (`demo.py`) |
 | `docs/` | Sito (GitHub Pages), informativa privacy, script di installazione rapida (`install.sh`, `install.ps1`) |
 | `docs/app/` | App web compilata, pubblicata su https://clin-app.github.io/clin/app/ |
 | `tools/` | Pubblicazione (`pubblica.py`), esportazione GLiNER e CLINER in ONNX, benchmark e prove dell'estensione |
@@ -823,7 +830,7 @@ trovare le parole e i loro riquadri, non ricostruire il documento.
 ## Test
 
 ```bash
-python3 -m unittest discover -s tests -v
+python3 tools/prove.py
 ```
 
 I test (quelli dell'OCR vengono saltati se il modello OCR non è installato) usano
@@ -847,5 +854,5 @@ Clin è fornito senza alcuna garanzia. Riduce il rischio di esporre dati
 personali ma non sostituisce la verifica dell'operatore né le valutazioni
 previste dal GDPR per il trattamento di dati sanitari.
 
-Clin è gratuito. Chi lo trova utile può sostenerne lo sviluppo con un
+Chi trova utile Clin può sostenerne lo sviluppo con un
 contributo volontario dalla sezione «Sostieni» del sito.

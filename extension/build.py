@@ -61,6 +61,8 @@ shutil.copytree(WEB / "vendor", DIST / "vendor")
 shutil.copytree(WEB / "py", DIST / "py")
 shutil.copy2(WEB / "ocr-orient.js", DIST / "ocr-orient.js")
 shutil.copy2(WEB / "lingua.js", DIST / "lingua.js")  # interfaccia in quattro lingue
+for f in ("accesso.json", "accesso.js", "accedi.html", "accedi.css", "accedi.js", "logo.svg"):  # account, come nell'app web
+    shutil.copy2(WEB / f, DIST / f)
 shutil.copy2(WEB / "firme.js", DIST / "firme.js")  # firme a mano e timbri, lo stesso motore dell'app web
 ner = DIST / "vendor" / "gliner"
 ner.mkdir(parents=True)

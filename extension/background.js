@@ -4,7 +4,13 @@
 // dove gira il motore (Pyodide + GLiNER). Mantiene vivo il service worker durante le
 // elaborazioni lunghe (PDF/OCR) e inoltra lo stato di avanzamento alla scheda.
 
+importScripts("accesso.js");
 const MAP_KEY = "map";
+
+// account: senza licenza il motore non parte. Rimettere i nomi (restore) funziona sempre.
+const apriAccesso = () => chrome.tabs.create({ url: chrome.runtime.getURL("accedi.html") });
+const CON_ACCESSO = new Set(["anonymize", "redact", "ner"]);
+chrome.runtime.onInstalled.addListener(async () => { if (await clinAccesso.manca()) apriAccesso(); });
 
 async function ensureEngine() {
   if (await chrome.offscreen.hasDocument()) return;
@@ -42,7 +48,7 @@ async function engine(op, payload) {
   }
 }
 
-// ---------------------------------------------------------------- account Clin (facoltativo)
+// ---------------------------------------------------------------- conteggi per la struttura
 // Con l'account partono verso la piattaforma della struttura soltanto conteggi: quante volte, dove, quale tipo di
 // documento, quanti dati coperti. Mai testi, nomi di file, indirizzi. Senza account non parte nulla.
 // shortcut: il gettone sta in storage.local, leggibile anche da content.js; da' accesso solo a conteggi e scrittura.
@@ -98,6 +104,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const tabId = sender.tab?.id || null;
   (async () => {
     try {
+      if (CON_ACCESSO.has(msg.op) && await clinAccesso.manca()) throw new Error("serve-accesso");
       if (msg.op === "anonymize") {
         const res = await serialized(async () => {
           const map = await getMap();
@@ -151,6 +158,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       } else if (msg.op === "uso") {
         conta(msg.evento, sender.tab && sender.url && !sender.url.startsWith(location.origin) ? new URL(sender.url).hostname : "");
         reply({ ok: true });
+      } else if (msg.op === "accedi") {
+        await apriAccesso();
+        reply({ ok: true });
+      } else if (msg.op === "entra" && await clinAccesso.serve()) {
+        reply({ ok: true, serve_codice: !(await clinAccesso.entra(msg.email, msg.password, msg.codice)) });
       } else if (msg.op === "entra") {
         const r = await piattaforma({ url: msg.url }, "/v1/accesso", { email: msg.email, password: msg.password, codice: msg.codice });
         if (r.gettone) await chrome.storage.local.set({ conto: { url: msg.url, gettone: r.gettone, nome: r.nome, struttura: r.struttura?.nome || "" } });

@@ -7,14 +7,14 @@
   <meta name="description" content="Clin rimuove in locale nomi, codici fiscali, recapiti, indirizzi, date e codici di documento da referti, cartelle cliniche, Excel e immagini, prima che arrivino a Claude Code, Codex o Antigravity. Si installa con un comando e si richiama con /clin.">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/AlbertSans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=20261217g">
-  <link rel="stylesheet" href="clin.css?v=20261125b">
+  <link rel="stylesheet" href="style.css?v=20261217h">
+  <link rel="stylesheet" href="clin.css?v=20261217i">
   <link rel="stylesheet" href="pulito.css?v=20261217f">
 </head>
 <body>
 
 <nav class="topnav" aria-label="Principale">
-  <a class="brand" href="#"><span class="brand-mark"><img src="logo.svg" alt="" width="34" height="34"></span><span class="clin">/Clin</span></a>
+  <a class="brand" href="#"><span class="brand-mark"><img src="logo.svg" alt="" width="34" height="34"></span><span class="clin">Clin</span></a>
   <div class="nav-gruppi" id="menu">
     <details class="nav-g" name="menu"><summary>Prodotto</summary>
       <div class="nav-p">
@@ -37,7 +37,7 @@
     <details class="nav-g" name="menu"><summary>Risorse</summary>
       <div class="nav-p">
         <div class="nav-col"><p>Imparare</p>
-          <a href="guida.html">Guida tecnica</a><a href="#installazione">Installazione</a><a href="#domande">Domande frequenti</a><a href="guida.html#limiti">Limiti e responsabilità</a><a href="guida.html#modelli">Modelli per il DPO</a></div>
+          <a href="ospedali.html">Clin in ospedale</a><a href="guida.html">Guida tecnica</a><a href="#installazione">Installazione</a><a href="#domande">Domande frequenti</a><a href="guida.html#limiti">Limiti e responsabilità</a><a href="guida.html#modelli">Modelli per il DPO</a></div>
         <div class="nav-col"><p>Progetto</p>
           <a href="https://github.com/clin-app/clin">Codice sorgente ↗</a><a href="https://github.com/clin-app/clin/releases/latest">Note di versione ↗</a><a href="privacy.html">Privacy</a><a href="#sostieni">Sostieni</a></div>
         <a class="nav-carta" href="guida.html#sicurezza"><span class="nav-quadro"><canvas class="ascii-fig" data-shape="lucchetto" data-tone="dark" aria-hidden="true"></canvas></span><b>Come Clin protegge i dati</b><small>Che cosa resta sul computer e che cosa riceve l’IA, per IT e DPO.</small></a>
@@ -54,12 +54,12 @@
 
 <header class="apertura">
   <h1>Usa l’IA sui documenti dei pazienti, senza far uscire i loro dati</h1>
-  <p class="hero-copy"><span class="clin">/Clin</span> toglie nomi, codici fiscali, date di nascita e recapiti <b>prima</b> che arrivino a ChatGPT, Claude o Gemini. Nella risposta i nomi veri tornano al loro posto.</p>
+  <p class="hero-copy"><span class="clin">Clin</span> toglie nomi, codici fiscali, date di nascita e recapiti <b>prima</b> che arrivino a ChatGPT, Claude o Gemini. Nella risposta i nomi veri tornano al loro posto.</p>
   <div class="actions">
-    <a class="btn btn-dark" href="#installazione">Installa gratis</a>
+    <a class="btn btn-dark" href="#installazione">Installa</a>
     <a class="btn btn-soft" href="app/">Provalo nel browser</a>
   </div>
-  <p class="hero-agents">Tutto sul tuo computer · gratuito · codice aperto</p>
+  <p class="hero-agents">Tutto sul tuo computer · codice aperto</p>
   <div class="confronto ia">
     <p class="sr">Esempio: una lettera di dimissione. Nell’originale compaiono nome, data di nascita, codice fiscale e recapiti; nella copia che riceve l’IA al loro posto ci sono segnaposto, mentre diagnosi e terapia restano uguali.</p>
     <div class="lato">
@@ -88,8 +88,8 @@
           <h2>I nomi restano sul computer, <span>all’IA arriva solo il contenuto clinico.</span></h2>
         </div>
         <div>
-          <p class="lede">Tra i documenti e l’IA c’è sempre <span class="clin">/Clin</span>, che lavora sul tuo computer.</p>
-          <p class="sub">Trova nomi, codici, date e recapiti e li sostituisce con etichette come [PAZIENTE_1]. Ti mostra il risultato e aspetta: <b>niente arriva all’IA finché una persona non dice «Ok, può andare»</b>. L’IA ragiona sul caso senza sapere di chi si tratta; quando risponde, <span class="clin">/Clin</span> rimette i nomi veri al loro posto. L’elenco che collega etichette e nomi non lascia mai il computer.</p>
+          <p class="lede">Tra i documenti e l’IA c’è sempre <span class="clin">Clin</span>, che lavora sul tuo computer.</p>
+          <p class="sub">Trova nomi, codici, date e recapiti e li sostituisce con etichette come [PAZIENTE_1]. Ti mostra il risultato e aspetta: <b>niente arriva all’IA finché una persona non dice «Ok, può andare»</b>. L’IA ragiona sul caso senza sapere di chi si tratta; quando risponde, <span class="clin">Clin</span> rimette i nomi veri al loro posto. L’elenco che collega etichette e nomi non lascia mai il computer.</p>
         </div>
       </div>
       <div class="dataflow" role="img" aria-label="Schema: i documenti originali restano sul computer; Clin riconosce e copre i dati personali; dopo l’ok di una persona all’IA arrivano solo segnaposto; la risposta torna a Clin, che con la tabella dei segnaposto conservata in locale rimette i nomi veri nei risultati.">
@@ -209,18 +209,18 @@
       <div class="testa">
         <div>
           <span class="eyebrow">In reparto, sul PC dell’ospedale</span>
-          <h2>Nessuna installazione: <span><span class="clin">/Clin</span> funziona anche nel browser.</span></h2>
+          <h2>Nessuna installazione: <span><span class="clin">Clin</span> funziona anche nel browser.</span></h2>
         </div>
         <div>
           <p class="lede">Per scrivere una lettera di dimissione con Claude, ChatGPT o Gemini su un computer dell’ospedale basta aprire una pagina.</p>
-          <p class="sub">Si trascinano i PDF della cartella clinica e si incollano diari ed esami: <span class="clin">/Clin</span> li pseudonimizza nel browser, tutti insieme e con gli stessi segnaposto, e la risposta dell’IA torna con i nomi veri. Il browser blocca ogni connessione verso altri siti; la tabella dei segnaposto resta solo nella scheda e si cancella chiudendola.</p>
+          <p class="sub">Si trascinano i PDF della cartella clinica e si incollano diari ed esami: <span class="clin">Clin</span> li pseudonimizza nel browser, tutti insieme e con gli stessi segnaposto, e la risposta dell’IA torna con i nomi veri. Il browser blocca ogni connessione verso altri siti; la tabella dei segnaposto resta solo nella scheda e si cancella chiudendola.</p>
           <div class="actions"><a class="btn btn-dark" href="app/">Apri Clin nel browser</a></div>
         </div>
       </div>
       <div class="features four">
         <div class="feature"><span class="n">01</span><h3>Trascinare</h3><p>PDF, Word, email, foto dei referti e testi copiati dalla cartella informatizzata, anche tutti insieme.</p></div>
         <div class="feature"><span class="n">02</span><h3>Approvare e copiare</h3><p>Leggere il testo coperto, premere «Ok, può andare all’IA», poi copiarlo in Claude, ChatGPT o Gemini con la richiesta.</p></div>
-        <div class="feature"><span class="n">03</span><h3>Ripristinare</h3><p>Incollare la risposta in <span class="clin">/Clin</span>: segnaposto e codici tornano ai nomi e ai dati reali.</p></div>
+        <div class="feature"><span class="n">03</span><h3>Ripristinare</h3><p>Incollare la risposta in <span class="clin">Clin</span>: segnaposto e codici tornano ai nomi e ai dati reali.</p></div>
         <div class="feature"><span class="n">04</span><h3>Riportare</h3><p>«Copia con i dati reali» e incollare la lettera nella cartella clinica. Nessun dato è uscito dal computer.</p></div>
       </div>
       <p class="note">Senza estensione, non trascinare i documenti direttamente nella chat dell’IA: un file caricato lì raggiunge subito i server del fornitore, prima di qualsiasi pseudonimizzazione. Sul telefono la stessa pagina si aggiunge alla schermata Home e legge anche le foto dei fogli cartacei.</p>
@@ -234,10 +234,10 @@
       <div class="testa">
         <div>
           <span class="eyebrow">Estensione per Chrome ed Edge</span>
-          <h2>Dentro la chat che usi già: <span><span class="clin">/Clin</span> controlla prima che il sito riceva.</span></h2>
+          <h2>Dentro la chat che usi già: <span><span class="clin">Clin</span> controlla prima che il sito riceva.</span></h2>
         </div>
         <div>
-          <p class="lede">Si incolla o si trascina nella pagina di ChatGPT, Claude, Gemini, Copilot o Mistral come sempre: <span class="clin">/Clin</span> ferma il contenuto sul computer e sostituisce i dati personali con segnaposto prima dell’invio.</p>
+          <p class="lede">Si incolla o si trascina nella pagina di ChatGPT, Claude, Gemini, Copilot o Mistral come sempre: <span class="clin">Clin</span> ferma il contenuto sul computer e sostituisce i dati personali con segnaposto prima dell’invio.</p>
           <p class="sub">Una finestra di controllo mostra il documento già coperto e l’elenco dei dati trovati: un clic su un riquadro lascia il dato in chiaro, selezionare una parola la copre. All’IA arriva lo stesso file, con i segnaposto al posto dei dati personali. Motore, lettura dei PDF e riconoscimento dei nomi sono dentro l’estensione: i documenti si elaborano sul computer.</p>
           <div class="actions ext-actions">
             <a class="btn btn-dark" href="https://github.com/clin-app/clin/releases/latest/download/clin-estensione.zip" data-dona>Scarica l’estensione</a>
@@ -248,8 +248,8 @@
       <div class="features four">
         <div class="feature"><span class="n">01</span><h3>Incollare o trascinare</h3><p>PDF, Word, PowerPoint, email, foto, Excel e testi, direttamente nella chat.</p></div>
         <div class="feature"><span class="n">02</span><h3>Controllare</h3><p>Anteprima reale del documento coperto: clic su un riquadro per lasciare il dato in chiaro, selezione di una parola sfuggita per coprirla. Ogni scelta si può annullare.</p></div>
-        <div class="feature"><span class="n">03</span><h3>Dare l’ok</h3><p>Il sito riceve il file pseudonimizzato solo dopo «Ok, può andare all’IA». <span class="clin">/Clin</span> segnala anche le frasi che potrebbero far riconoscere la persona senza il nome.</p></div>
-        <div class="feature"><span class="n">04</span><h3>Rileggere</h3><p>Il pannello di <span class="clin">/Clin</span> mostra la risposta dell’IA con i nomi veri, in un’area che la pagina della chat non può leggere.</p></div>
+        <div class="feature"><span class="n">03</span><h3>Dare l’ok</h3><p>Il sito riceve il file pseudonimizzato solo dopo «Ok, può andare all’IA». <span class="clin">Clin</span> segnala anche le frasi che potrebbero far riconoscere la persona senza il nome.</p></div>
+        <div class="feature"><span class="n">04</span><h3>Rileggere</h3><p>Il pannello di <span class="clin">Clin</span> mostra la risposta dell’IA con i nomi veri, in un’area che la pagina della chat non può leggere.</p></div>
       </div>
       <p class="note">Installazione in tre passi: <a class="link-in" href="#via-estensione">vedi Installazione</a>. Per aggiornarla: sostituire il contenuto della cartella con il nuovo zip e premere ⟳ sulla scheda Clin. In arrivo anche sul Chrome Web Store.</p>
       <p class="deep"><a class="btn-deep" href="guida.html#estensione" target="_blank" rel="noopener">Approfondisci<span aria-hidden="true"> ↗</span><span class="sr"> (guida tecnica, nuova scheda)</span></a></p>
@@ -262,10 +262,10 @@
       <div class="testa">
         <div>
           <span class="eyebrow">Accanto alla cartella del paziente</span>
-          <h2>«Scrivimi la lettera di dimissione»: <span><span class="clin">/Clin</span> copre, il medico controlla, l’IA scrive.</span></h2>
+          <h2>«Scrivimi la lettera di dimissione»: <span><span class="clin">Clin</span> copre, il medico controlla, l’IA scrive.</span></h2>
         </div>
         <div>
-          <p class="lede">Con la stessa estensione, un clic sull’icona apre una barra a destra della pagina. <span class="clin">/Clin</span> legge la cartella aperta, anche su più schede, e prepara il documento richiesto.</p>
+          <p class="lede">Con la stessa estensione, un clic sull’icona apre una barra a destra della pagina. <span class="clin">Clin</span> legge la cartella fino in fondo, anche quando esami, note e terapia sono su pagine diverse, e prepara il documento richiesto.</p>
           <p class="sub">Prima di scrivere mostra il testo con i dati coperti: parte solo quello che il medico approva. La bozza torna con i nomi veri, pronta da correggere e copiare. Si può dare una lettera già scritta come esempio di stile.</p>
         </div>
       </div>
@@ -274,7 +274,7 @@
         <figure><img src="barra-2.webp" width="400" height="860" loading="lazy" alt="Barra laterale: testo con i dati personali coperti da codici, da controllare"><figcaption><b>Controllare</b>Ciò che riceve l’IA, parola per parola.</figcaption></figure>
         <figure><img src="barra-3.webp" width="400" height="860" loading="lazy" alt="Barra laterale: bozza della lettera con i nomi veri e i punti da verificare"><figcaption><b>Correggere e copiare</b>Nomi veri al loro posto; i numeri dubbi sono segnalati.</figcaption></figure>
       </div>
-      <p class="note">L’IA che scrive la sceglie il medico o l’ospedale: una già in uso con il proprio contratto, una installata sul computer, oppure il servizio di <span class="clin">/Clin</span> con Gemini su server nell’Unione europea. Pazienti ed esempi nelle immagini sono inventati.</p>
+      <p class="note">L’IA che scrive la sceglie il medico o l’ospedale: ChatGPT, Gemini, Claude, Copilot o Mistral aperti nel browser con <span class="clin">Clin</span> sempre a fianco, una già in uso con il proprio contratto, una installata sul computer, oppure il servizio di <span class="clin">Clin</span> con Gemini su server nell’Unione europea. Pazienti ed esempi nelle immagini sono inventati.</p>
       <p class="deep"><a class="btn-deep" href="guida.html#barra" target="_blank" rel="noopener">Approfondisci<span aria-hidden="true"> ↗</span><span class="sr"> (guida tecnica, nuova scheda)</span></a></p>
     </div>
   </section>
@@ -288,8 +288,8 @@
           <h2>Claude Code, Codex e Antigravity <span>sui documenti clinici, con una parola: /clin.</span></h2>
         </div>
         <div>
-          <p class="lede">Gli agenti di coding leggono intere cartelle, scrivono codice e producono analisi. Con la Skill <span class="clin">/Clin</span> possono farlo anche su referti, lettere e registri di pazienti.</p>
-          <p class="sub">I documenti si mettono nella cartella del progetto come qualsiasi file. Nella sessione si scrive <span class="clin">/Clin</span>: da quel momento gli originali restano chiusi e l’agente lavora solo sulle copie pseudonimizzate.</p>
+          <p class="lede">Gli agenti di coding leggono intere cartelle, scrivono codice e producono analisi. Con la Skill <span class="clin cmd">/clin</span> possono farlo anche su referti, lettere e registri di pazienti.</p>
+          <p class="sub">I documenti si mettono nella cartella del progetto come qualsiasi file. Nella sessione si scrive <span class="clin cmd">/clin</span>: da quel momento gli originali restano chiusi e l’agente lavora solo sulle copie pseudonimizzate.</p>
         </div>
       </div>
 
@@ -310,8 +310,8 @@
           <p class="demo-meta"></p>
         </div>
         <ul class="checks value-list">
-          <li><span><b>Nessun copia e incolla</b>I file si trascinano nella cartella del progetto. L’agente li apre direttamente; <span class="clin">/Clin</span> gli passa soltanto la copia pseudonimizzata.</span></li>
-          <li><span><b>Una Skill, tre agenti</b>La Skill <span class="clin">/Clin</span> nella barra dei comandi di Claude Code, Codex o Antigravity. Nessuna configurazione per progetto.</span></li>
+          <li><span><b>Nessun copia e incolla</b>I file si trascinano nella cartella del progetto. L’agente li apre direttamente; <span class="clin">Clin</span> gli passa soltanto la copia pseudonimizzata.</span></li>
+          <li><span><b>Una Skill, tre agenti</b>La Skill <span class="clin cmd">/clin</span> nella barra dei comandi di Claude Code, Codex o Antigravity. Nessuna configurazione per progetto.</span></li>
           <li><span><b>Analisi vere, non solo chat</b>L’agente scrive ed esegue codice su cartelle intere: join tra fogli, statistiche, grafici, relazioni.</span></li>
           <li><span><b>Risultati con i nomi reali</b>Tabelle e relazioni tornano con i dati originali in una cartella locale che l’agente non vede.</span></li>
         </ul>
@@ -409,7 +409,7 @@
           <h2>Dai documenti del reparto al dataset dello studio, <span>senza che un nome lasci l’ospedale.</span></h2>
         </div>
         <div>
-          <p class="lede">Uno studio vive di cartelle piene di referti, lettere, registri e file di follow-up. Con <span class="clin">/Clin</span> l’IA può leggerli, collegarli e analizzarli, mentre nomi, codici e recapiti restano sul computer.</p>
+          <p class="lede">Uno studio vive di cartelle piene di referti, lettere, registri e file di follow-up. Con <span class="clin">Clin</span> l’IA può leggerli, collegarli e analizzarli, mentre nomi, codici e recapiti restano sul computer.</p>
           <p class="sub">È il principio di minimizzazione messo in pratica: all’IA arriva solo ciò che serve all’analisi. Ogni paziente ha un codice stabile, le date conservano il loro significato statistico e i risultati tornano con i dati reali in una cartella che l’IA non vede.</p>
         </div>
       </div>
@@ -421,7 +421,7 @@
         <div class="feature"><span class="n">05</span><h3>Verificabile</h3><p>Il codice è aperto e include una prova ripetibile: le stesse analisi eseguite sui dati reali e sulle copie, con il confronto dei risultati file per file.</p></div>
         <div class="feature"><span class="n">06</span><h3>Letteratura accanto ai dati</h3><p>Articoli e linee guida nella stessa cartella si possono escludere: restano leggibili così come sono, con autori e riferimenti intatti.</p></div>
       </div>
-      <p class="note"><span class="clin">/Clin</span> pseudonimizza: riduce i dati che raggiungono il fornitore dell’IA, ma non sostituisce le autorizzazioni dello studio (comitato etico, titolare del trattamento, informative). Per i dataset da condividere, verifica i tre criteri delle linee guida europee sull’anonimizzazione (EDPB 02/2026) e dice con chiarezza se un file può dirsi anonimo o resta un dato personale: <a class="link-in" href="guida.html#anonimato">come funziona</a>.</p>
+      <p class="note"><span class="clin">Clin</span> pseudonimizza: riduce i dati che raggiungono il fornitore dell’IA, ma non sostituisce le autorizzazioni dello studio (comitato etico, titolare del trattamento, informative). Per i dataset da condividere, verifica i tre criteri delle linee guida europee sull’anonimizzazione (EDPB 02/2026) e dice con chiarezza se un file può dirsi anonimo o resta un dato personale: <a class="link-in" href="guida.html#anonimato">come funziona</a>.</p>
       <p class="deep"><a class="btn-deep" href="guida.html#codici" target="_blank" rel="noopener">Approfondisci<span aria-hidden="true"> ↗</span><span class="sr"> (guida tecnica, nuova scheda)</span></a></p>
     </div>
   </section>
@@ -435,7 +435,7 @@
           <h2>Registri di ricerca pseudonimizzati, <span>senza perdere i collegamenti tra i file.</span></h2>
         </div>
         <div>
-          <p class="lede"><span class="clin">/Clin</span> restituisce una copia del foglio con la stessa struttura: stessi fogli, stesse colonne, stesse formule. Cambiano solo i dati che identificano.</p>
+          <p class="lede"><span class="clin">Clin</span> restituisce una copia del foglio con la stessa struttura: stessi fogli, stesse colonne, stesse formule. Cambiano solo i dati che identificano.</p>
           <p class="sub">Ogni paziente riceve un codice, sempre lo stesso in tutti i file: registro, follow-up ed esami restano collegati. Le variabili cliniche non vengono toccate, e anche le note scritte a mano nelle celle vengono ripulite.</p>
         </div>
       </div>
@@ -462,7 +462,7 @@
               <tr><td>TAVI-003</td><td><b>PAZ-0003</b></td><td><b>PAZ-0003</b></td><td><b>ID-0003</b></td><td>01/01/2332</td><td>90+</td><td>[CONTATTO_2]</td><td>IV</td><td>8,9</td><td>tel. [CONTATTO_3]</td></tr>
             </tbody>
           </table>
-          <p class="table-foot">Dati di esempio, elaborati con <span class="clin">/Clin</span>. Nel foglio «Follow-up» dello stesso file e in follow_up_12m.csv, «ROSSI MARIO» e «Anna Bianchi» diventano PAZ-0001 e PAZ-0003.</p>
+          <p class="table-foot">Dati di esempio, elaborati con <span class="clin">Clin</span>. Nel foglio «Follow-up» dello stesso file e in follow_up_12m.csv, «ROSSI MARIO» e «Anna Bianchi» diventano PAZ-0001 e PAZ-0003.</p>
         </div>
       </div>
 
@@ -472,7 +472,7 @@
           <h3>Un’analisi completa con l’agente</h3>
           <ol class="steps-list">
             <li><span class="n">01</span><p>Cartella <code>studio_TAVI/</code> con <code>registro_TAVI.xlsx</code>, <code>follow_up_12m.csv</code> ed <code>esami_lab.csv</code>. Nella sessione dell’agente si invoca <code>/clin</code>.</p></li>
-            <li><span class="n">02</span><p><span class="clin">/Clin</span> crea le tre copie in <code>Clin_anonimizzati/</code>, con gli stessi pseudonimi in tutti i file.</p></li>
+            <li><span class="n">02</span><p><span class="clin">Clin</span> crea le tre copie in <code>Clin_anonimizzati/</code>, con gli stessi pseudonimi in tutti i file.</p></li>
             <li><span class="n">03</span><p>Quesito: «Unire registro e follow-up per paziente e calcolare la mortalità a 12 mesi per classe NYHA.»</p></li>
             <li><span class="n">04</span><p>L’agente scrive ed esegue il codice sulle copie; gli originali non vengono aperti. Comandi che tentano di leggerli vengono negati.</p></li>
           </ol>
@@ -503,7 +503,7 @@
           <h2>L’agente lavora sugli pseudonimi, <span>i risultati tornano con i nomi reali.</span></h2>
         </div>
         <div>
-          <p class="lede">Al termine di ogni risposta dell’agente, <span class="clin">/Clin</span> riconduce ai dati reali i file prodotti con segnaposto e pseudonimi.</p>
+          <p class="lede">Al termine di ogni risposta dell’agente, <span class="clin">Clin</span> riconduce ai dati reali i file prodotti con segnaposto e pseudonimi.</p>
           <p class="sub">Tabelle, fogli Excel, lettere e relazioni vengono copiati con i nomi originali in una cartella a parte. L’agente non può aprirla né vederne il contenuto.</p>
         </div>
       </div>
@@ -527,8 +527,8 @@
           <h2>Un filtro di privacy <span>per gli agenti AI che lavorano in clinica.</span></h2>
         </div>
         <div>
-          <p class="lede">Un agente può rileggere ogni mattina terapie, esami e referti dei ricoverati (per esempio per controllare che la terapia antibiotica sia appropriata) e segnalare i casi al team. <span class="clin">/Clin</span> fa da filtro: l’agente vede i casi, non le persone.</p>
-          <p class="sub"><span class="clin">/Clin</span> lavora dentro la rete dell’ospedale, accanto all’agente. L’elenco che collega i codici ai pazienti resta lì, protetto; le segnalazioni arrivano al team con nomi e letti veri.</p>
+          <p class="lede">Un agente può rileggere ogni mattina terapie, esami e referti dei ricoverati (per esempio per controllare che la terapia antibiotica sia appropriata) e segnalare i casi al team. <span class="clin">Clin</span> fa da filtro: l’agente vede i casi, non le persone.</p>
+          <p class="sub"><span class="clin">Clin</span> lavora dentro la rete dell’ospedale, accanto all’agente. L’elenco che collega i codici ai pazienti resta lì, protetto; le segnalazioni arrivano al team con nomi e letti veri.</p>
         </div>
       </div>
       <div class="features three">
@@ -539,7 +539,7 @@
         <div class="feature"><span class="n">05</span><h3>Calcoli clinici esatti</h3><p>Giorni di terapia, tempi dal prelievo, età e dosi si calcolano come sui dati veri.</p></div>
         <div class="feature"><span class="n">06</span><h3>Tracciabile</h3><p>Ogni operazione è registrata, senza dati personali. Il codice è aperto e verificabile.</p></div>
       </div>
-      <p class="note">Uno strumento che segnala problemi sul singolo paziente può essere considerato un dispositivo medico: <span class="clin">/Clin</span> protegge i dati, ma non sostituisce le valutazioni regolatorie, la DPIA e il comitato etico. Dettagli per l’IT nella <a class="link-in" href="guida.html#server">guida tecnica</a>.</p>
+      <p class="note">Uno strumento che segnala problemi sul singolo paziente può essere considerato un dispositivo medico: <span class="clin">Clin</span> protegge i dati, ma non sostituisce le valutazioni regolatorie, la DPIA e il comitato etico. Dettagli per l’IT nella <a class="link-in" href="guida.html#server">guida tecnica</a>.</p>
       <p class="deep"><a class="btn-deep" href="guida.html#server" target="_blank" rel="noopener">Approfondisci<span aria-hidden="true"> ↗</span><span class="sr"> (guida tecnica, nuova scheda)</span></a></p>
     </div>
   </section>
@@ -550,17 +550,17 @@
       <div class="testa">
         <div>
           <span class="eyebrow">Su misura</span>
-          <h2><span class="clin">/Clin</span> impara il tuo ospedale: <span>i nomi di chi ci lavora, i moduli di ogni reparto.</span></h2>
+          <h2><span class="clin">Clin</span> impara il tuo ospedale: <span>i nomi di chi ci lavora, i moduli di ogni reparto.</span></h2>
         </div>
         <div>
-          <p class="lede">Ogni ospedale scrive le cartelle a modo suo: sigle, codici interni, firme col solo cognome. <span class="clin">/Clin</span> si allena su quelle cartelle e riconosce ciò che uno strumento uguale per tutti non vede.</p>
+          <p class="lede">Ogni ospedale scrive le cartelle a modo suo: sigle, codici interni, firme col solo cognome. <span class="clin">Clin</span> si allena su quelle cartelle e riconosce ciò che uno strumento uguale per tutti non vede.</p>
           <p class="sub">Tutto avviene su un computer dell’ospedale. Elenco del personale, cartelle e modello allenato non escono mai.</p>
         </div>
       </div>
       <div class="features three">
         <div class="feature"><span class="n">01</span><h3>Tutto il personale</h3><p>Si carica l’elenco dei dipendenti in Excel. Medici, infermieri e tecnici vengono riconosciuti anche con l’iniziale o col solo cognome.</p></div>
         <div class="feature"><span class="n">02</span><h3>Le cartelle vere</h3><p>Si sceglie una cartella di documenti tipici e se ne controllano una trentina: clic su ciò che non va, conferma, avanti.</p></div>
-        <div class="feature"><span class="n">03</span><h3>Il risultato, misurato</h3><p><span class="clin">/Clin</span> mostra quanti dati copriva prima e quanti ne copre adesso, su cartelle che non aveva mai visto. Poi un solo file lo porta su tutti i computer.</p></div>
+        <div class="feature"><span class="n">03</span><h3>Il risultato, misurato</h3><p><span class="clin">Clin</span> mostra quanti dati copriva prima e quanti ne copre adesso, su cartelle che non aveva mai visto. Poi un solo file lo porta su tutti i computer. E continua a imparare dalle correzioni di chi lo usa.</p></div>
       </div>
       <p class="note">In una prova su un ospedale inventato i dati coperti sono passati dall’88% al 99%, e le parole coperte per sbaglio da 55 a 7. In un ospedale vero il risultato dipende dai documenti: l’app lo misura e lo mostra.</p>
       <p class="deep"><a class="btn-deep" href="guida.html#ospedale" target="_blank" rel="noopener">Approfondisci<span aria-hidden="true"> ↗</span><span class="sr"> (guida tecnica, nuova scheda)</span></a></p>
@@ -576,7 +576,7 @@
           <h2>L’ospedale vede quanto si usa, <span>mai che cosa si scrive.</span></h2>
         </div>
         <div>
-          <p class="lede">Con il servizio per le strutture ogni ospedale ha i propri account e un cruscotto: quanto si usa <span class="clin">/Clin</span>, in quali reparti di più e di meno, con quali documenti e quali IA.</p>
+          <p class="lede">Con il servizio per le strutture ogni ospedale ha i propri account e un cruscotto con le misure concordate: quanto si usa <span class="clin">Clin</span>, in quali reparti di più e di meno, con quali documenti e quali IA.</p>
           <p class="sub">Arrivano solo conteggi. Testi, nomi dei file e conversazioni non vengono mai inviati né registrati, e senza un accordo sindacale l’ospedale non vede l’uso del singolo medico.</p>
         </div>
       </div>
@@ -584,9 +584,9 @@
       <div class="features three">
         <div class="feature"><span class="n">01</span><h3>Ognuno vede il suo</h3><p>Il gestore vede solo il proprio ospedale, e solo le informazioni che gli sono state concesse.</p></div>
         <div class="feature"><span class="n">02</span><h3>Reparti, non persone</h3><p>I reparti con pochi medici vengono uniti, perché i numeri non descrivano qualcuno in particolare.</p></div>
-        <div class="feature"><span class="n">03</span><h3>Facoltativo</h3><p>Senza account <span class="clin">/Clin</span> funziona come sempre, gratis, e non invia nulla.</p></div>
+        <div class="feature"><span class="n">03</span><h3>Un account per ognuno</h3><p>Si carica l’elenco delle email, anche mille in una volta. Ognuno sceglie la propria password e usa <span class="clin">Clin</span> in ogni versione.</p></div>
       </div>
-      <p class="note">Il servizio per le strutture è a pagamento. I dati nell’immagine sono inventati.</p>
+      <p class="note"><span class="clin">Clin</span> si usa con la licenza della propria struttura. Che cosa deve fare un ospedale, passo per passo: <a class="link-in" href="ospedali.html">Clin in ospedale</a>. I dati nell’immagine sono inventati.</p>
       <p class="deep"><a class="btn-deep" href="guida.html#piattaforma" target="_blank" rel="noopener">Approfondisci<span aria-hidden="true"> ↗</span><span class="sr"> (guida tecnica, nuova scheda)</span></a></p>
     </div>
   </section>
@@ -598,10 +598,10 @@
         <div>
           <span class="eyebrow">Sicurezza</span>
           <h2>Tutto sul tuo computer, <span>e controlli che non dipendono dall’IA.</span></h2>
-          <p class="sub">La protezione non si affida alla buona volontà del modello: con gli agenti, <span class="clin">/Clin</span> blocca le letture degli originali prima che avvengano.</p>
+          <p class="sub">La protezione non si affida alla buona volontà del modello: con gli agenti, <span class="clin">Clin</span> blocca le letture degli originali prima che avvengano.</p>
         </div>
         <ul class="checks">
-          <li><span><b>Decide una persona</b>Ogni testo e ogni file aspetta un ok esplicito. Se dopo l’ok cambia qualcosa, <span class="clin">/Clin</span> lo chiede di nuovo.</span></li>
+          <li><span><b>Decide una persona</b>Ogni testo e ogni file aspetta un ok esplicito. Se dopo l’ok cambia qualcosa, <span class="clin">Clin</span> lo chiede di nuovo.</span></li>
           <li><span><b>Nessun invio</b>I documenti vengono elaborati sul computer. Internet serve solo per installarlo.</span></li>
           <li><span><b>Cancellazione vera</b>Nei PDF i dati vengono tolti dal file, non solo coperti da un rettangolo nero, e il risultato viene ricontrollato.</span></li>
           <li><span><b>L’elenco dei nomi resta a te</b>Il collegamento tra etichette e nomi veri è leggibile solo da te e non viene mai mandato all’IA.</span></li>
@@ -613,10 +613,10 @@
         <h3>Limiti</h3>
         <ul class="plainlist">
           <li>Un nome scritto a mano o poco leggibile in una scansione può sfuggire: le pagine scansionate vanno ricontrollate.</li>
-          <li>Una persona può essere riconoscibile anche senza nome, per un ruolo, un evento o un caso raro: <span class="clin">/Clin</span> segnala queste frasi, ma l’elenco può essere incompleto.</li>
-          <li>Ciò che si scrive a mano nella chat dell’IA non passa da <span class="clin">/Clin</span>.</li>
+          <li>Una persona può essere riconoscibile anche senza nome, per un ruolo, un evento o un caso raro: <span class="clin">Clin</span> segnala queste frasi, ma l’elenco può essere incompleto.</li>
+          <li>Ciò che si scrive a mano nella chat dell’IA non passa da <span class="clin">Clin</span>.</li>
           <li>Un nome nel nome di un file originale resta visibile nell’elenco della cartella; le copie hanno nomi già ripuliti.</li>
-          <li><span class="clin">/Clin</span> riduce il rischio, ma non sostituisce il controllo di chi lo usa né le valutazioni richieste dal GDPR.</li>
+          <li><span class="clin">Clin</span> riduce il rischio, ma non sostituisce il controllo di chi lo usa né le valutazioni richieste dal GDPR.</li>
         </ul>
       </div>
       <p class="note"><b>Per il DPO.</b> Tre modelli Word da completare: <a class="link-in" href="modelli/clin-valutazione-impatto.docx" download>valutazione d’impatto</a>, <a class="link-in" href="modelli/clin-informativa-pazienti.docx" download>informativa ai pazienti</a>, <a class="link-in" href="modelli/clin-comunicazione-garante.docx" download>comunicazione al Garante</a>. <a class="link-in" href="guida.html#modelli">Quando servono</a>.</p>
@@ -639,7 +639,7 @@
           <ol class="way-steps">
             <li>Estrarre lo zip scaricato in una cartella che non si sposterà (per esempio Documenti).</li>
             <li>Aprire <code>chrome://extensions</code> (in Edge: <code>edge://extensions</code>) e attivare <b>Modalità sviluppatore</b>, in alto a destra.</li>
-            <li>Premere <b>Carica estensione non pacchettizzata</b> e scegliere la cartella estratta. Fatto: nella chat compare il pulsante <span class="clin">/Clin</span>.</li>
+            <li>Premere <b>Carica estensione non pacchettizzata</b> e scegliere la cartella estratta. Fatto: nella chat compare il pulsante <span class="clin">Clin</span>.</li>
           </ol>
         </div>
 
@@ -671,13 +671,13 @@
           <h3>Codex, Antigravity e altri agenti</h3>
           <p class="way-for">macOS o Linux (su Windows con WSL)</p>
           <ol class="way-steps">
-            <li>Nel Terminale incollare il comando e premere Invio: collega <span class="clin">/Clin</span> agli agenti trovati e installa il modello CLINER.
+            <li>Nel Terminale incollare il comando e premere Invio: collega <span class="clin">Clin</span> agli agenti trovati e installa il modello CLINER.
               <div class="cmd"><code id="cmd">curl -fsSL https://clin-app.github.io/clin/install.sh | bash</code><button class="copy" type="button" data-copy="cmd" data-dona="dopo">Copia</button></div></li>
             <li>Aprire l’agente nella cartella dei dati e scrivere <code>/clin</code> (in Codex: «usa clin su questa cartella»).</li>
           </ol>
         </div>
       </div>
-      <p class="note">Sul telefono non serve installare nulla: <a class="link-in" href="app/">app web</a>, da aggiungere alla schermata Home. Che cosa fa <span class="clin">/Clin</span> in ogni agente:</p>
+      <p class="note">Sul telefono non serve installare nulla: <a class="link-in" href="app/">app web</a>, da aggiungere alla schermata Home. Che cosa fa <span class="clin">Clin</span> in ogni agente:</p>
 
       <div class="tabs" role="tablist" aria-label="Agente">
         <button role="tab" aria-selected="true" aria-controls="t-claude" id="b-claude">Claude Code</button>
@@ -693,12 +693,12 @@
           <li><span><b>Letture</b>Quando Claude apre un documento della cartella, legge la copia con segnaposto. Se la pseudonimizzazione non riesce, la lettura viene negata.</span></li>
           <li><span><b>Comandi e messaggi</b><code>cat</code>, <code>head</code> o pandas sugli originali vengono negati; l’output dei comandi viene ripulito; un messaggio con codice fiscale o telefono viene fermato prima dell’invio.</span></li>
         </ul>
-        <p class="note">Verificato con Claude Code 2.1.326. Nella chat di Claude Desktop (fuori dalla scheda Code) <code>/clin</code> non è disponibile: <span class="clin">/Clin</span> si usa come server MCP, collegato con <code>clin.py collega claude-desktop</code>.</p>
+        <p class="note">Verificato con Claude Code 2.1.326. Nella chat di Claude Desktop (fuori dalla scheda Code) <code>/clin</code> non è disponibile: <span class="clin">Clin</span> si usa come server MCP, collegato con <code>clin.py collega claude-desktop</code>.</p>
       </div>
       <div class="tabpanel" role="tabpanel" id="t-codex" aria-labelledby="b-codex" hidden>
         <ul class="checks">
           <li><span><b>Richiamo</b>Nella sessione aperta sulla cartella, chiedere «usa clin su questa cartella»: Codex attiva la Skill <code>clin</code> installata in <code>~/.agents/skills</code>.</span></li>
-          <li><span><b>Approvazione</b>Al primo avvio dopo l’installazione, aprire <code>/hooks</code> e approvare l’hook di <span class="clin">/Clin</span>: Codex non esegue hook non approvati.</span></li>
+          <li><span><b>Approvazione</b>Al primo avvio dopo l’installazione, aprire <code>/hooks</code> e approvare l’hook di <span class="clin">Clin</span>: Codex non esegue hook non approvati.</span></li>
           <li><span><b>Comandi e messaggi</b>I comandi che aprono gli originali vengono negati; i messaggi con dati personali vengono fermati. Gli hook di Codex non permettono di riscrivere l’output dei comandi.</span></li>
         </ul>
         <p class="note">Configurazione secondo la documentazione ufficiale degli hook di Codex (novembre 2026), verificata con dati simulati.</p>
@@ -755,11 +755,11 @@
         </div>
         <div class="faq">
           <details><summary>Che cosa riceve l’agente?</summary><p>Testo con segnaposto stabili ([PAZIENTE_1], [ID_1], [DATA_1]…) oppure fogli di calcolo con pseudonimi (PAZ-0001). A ogni persona corrisponde sempre lo stesso segnaposto, quindi l’analisi resta coerente.</p></details>
-          <details><summary>L’IA può ricevere qualcosa senza il mio ok?</summary><p>No, per tutto ciò che passa da <span class="clin">/Clin</span>: browser, estensione, app, agenti e servizi dell’ospedale aspettano l’approvazione di una persona. Fa eccezione ciò che si scrive a mano nella chat o che si incolla dopo aver messo in pausa la protezione.</p></details>
+          <details><summary>L’IA può ricevere qualcosa senza il mio ok?</summary><p>No, per tutto ciò che passa da <span class="clin">Clin</span>: browser, estensione, app, agenti e servizi dell’ospedale aspettano l’approvazione di una persona. Fa eccezione ciò che si scrive a mano nella chat o che si incolla dopo aver messo in pausa la protezione.</p></details>
           <details><summary>Come si ripristinano i dati originali nella risposta?</summary><p>Con <code>clin.py ripristina</code> la risposta copiata viene ricondotta ai dati originali, in locale. Un segnaposto inesistente resta visibile invece di essere attribuito a un’altra persona.</p></details>
           <details><summary>È possibile collegare più fogli dello stesso studio?</summary><p>Sì. Gli pseudonimi sono assegnati per tipo di dato e restano invariati in tutti i file e in tutte le sessioni: lo stesso codice fiscale corrisponde sempre allo stesso ID, lo stesso paziente allo stesso PAZ.</p></details>
-          <details><summary>È necessaria una connessione di rete?</summary><p>Soltanto per l’installazione. Pseudonimizzazione, OCR e modello linguistico funzionano in locale, anche senza rete. Serve la rete se si chiede di scrivere a un’IA che non è sul computer.</p></details>
-          <details><summary>Chi vede come uso <span class="clin">/Clin</span>?</summary><p>Nessuno, se non si entra con un account. Con l’account dell’ospedale partono solo conteggi (quante volte, in quale reparto, con quale tipo di documento): mai testi, nomi di file o conversazioni. L’ospedale vede i reparti, non le singole persone, salvo un accordo sindacale. Chi fornisce il servizio vede i conteggi per account, per assistenza e fatturazione.</p></details>
+          <details><summary>È necessaria una connessione di rete?</summary><p>Per l’installazione e per l’accesso, che poi vale due settimane anche senza rete. Pseudonimizzazione, OCR e modello linguistico funzionano in locale, anche senza rete. Serve la rete se si chiede di scrivere a un’IA che non è sul computer.</p></details>
+          <details><summary>Chi vede come uso <span class="clin">Clin</span>?</summary><p>Con l’account partono solo conteggi (quante volte, in quale reparto, con quale tipo di documento): mai testi, nomi di file o conversazioni. L’ospedale vede i reparti, non le singole persone, salvo un accordo sindacale. Chi fornisce il servizio vede i conteggi per account, per assistenza e fatturazione.</p></details>
           <details><summary>Funziona con le immagini DICOM?</summary><p>Non ancora. Le radiografie vanno esportate in JPG o PNG: il testo stampato sull’immagine viene letto con l’OCR e coperto. I metadati DICOM non vengono trattati.</p></details>
           <details><summary>In quali lingue si usa?</summary><p>L’app nel browser, l’estensione e l’app sul computer sono in italiano, inglese, francese e tedesco. I documenti possono essere in 40 lingue europee.</p></details>
           <details><summary>È disponibile per Windows?</summary><p>Sì. L’app desktop si installa con un comando in PowerShell, l’estensione funziona in Chrome ed Edge. Per gli agenti si usa WSL (Windows Subsystem for Linux).</p></details>
@@ -776,7 +776,7 @@
       <div class="card card-lime donate">
         <div>
           <span class="eyebrow">Sostieni il progetto</span>
-          <h2><span class="clin">/Clin</span> è gratuito. <span>Un contributo volontario ne sostiene lo sviluppo.</span></h2>
+          <h2>Il codice è aperto. <span>Un contributo volontario ne sostiene lo sviluppo.</span></h2>
           <p class="sub">Si installa e si usa liberamente, senza abbonamento. A pagamento è solo il servizio facoltativo per le strutture. Chi lo trova utile può fare una donazione libera, una tantum, con PayPal o con carta.</p>
         </div>
         <div class="donate-act">
@@ -792,22 +792,22 @@
 <footer class="foot">
   <div class="wrap">
     <div class="foot-top">
-      <h2><span class="clin">/Clin</span> si installa con un comando <span>e si usa come Skill dell’agente.</span></h2>
-      <div class="actions"><a class="btn btn-dark" href="#installazione">Installa gratis</a></div>
+      <h2><span class="clin">Clin</span> si installa con un comando <span>e si usa come Skill dell’agente.</span></h2>
+      <div class="actions"><a class="btn btn-dark" href="#installazione">Installa</a></div>
     </div>
     <div class="foot-cols">
-      <div><p>Progetto</p><a href="https://github.com/clin-app/clin">Codice sorgente</a><a href="app/">App per telefono</a><a href="guida.html">Guida tecnica</a><a href="#domande">Domande frequenti</a></div>
+      <div><p>Progetto</p><a href="https://github.com/clin-app/clin">Codice sorgente</a><a href="app/">App per telefono</a><a href="ospedali.html">Clin in ospedale</a><a href="guida.html">Guida tecnica</a><a href="#domande">Domande frequenti</a></div>
       <div><p>Agenti</p><a href="#installazione">Claude Code</a><a href="#installazione">Codex</a><a href="#installazione">Google Antigravity</a></div>
-      <div><p>Note</p><span>Le copie prodotte vanno sempre verificate. <span class="clin">/Clin</span> riduce il rischio di esposizione dei dati e non sostituisce le valutazioni previste dal GDPR.</span><span class="credits">Carattere: Albert Sans (SIL Open Font License).</span></div>
+      <div><p>Note</p><span>Le copie prodotte vanno sempre verificate. <span class="clin">Clin</span> riduce il rischio di esposizione dei dati e non sostituisce le valutazioni previste dal GDPR.</span><span class="credits">Carattere: Albert Sans (SIL Open Font License).</span></div>
     </div>
   </div>
-  <span class="wordmark" aria-hidden="true">/Clin</span>
+  <span class="wordmark" aria-hidden="true">Clin</span>
 </footer>
 
 <script src="hero-stage.js?v=20261217e" defer></script>
 <!-- Ko-fi e richiesta di donazione a ogni download: configurati in web/dona.js -->
 <script type="module" src="app/dona.js"></script>
-<script src="demo.js?v=20261123a" defer></script>
+<script src="demo.js?v=20261217h" defer></script>
 <script>
   // indirizzo dell'installer: lo stesso sito che serve questa pagina (solo HTTPS, mai HTTP in chiaro)
   (function () {
@@ -839,7 +839,7 @@
     });
   })();
 </script>
-<script src="nav.js" defer></script>
+<script src="nav.js?v=20261217i" defer></script>
 <script src="ascii-fig.js?v=20261124l" defer></script>
 </body>
 </html>

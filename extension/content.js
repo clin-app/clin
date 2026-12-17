@@ -162,7 +162,7 @@
       .sc-t { width: 40px; height: 50px; border-radius: 6px; object-fit: cover; background: var(--bg3); display: grid; place-items: center; color: var(--ink3); border: 1px solid var(--line); }
       .sc-n { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .sc-m { font-size: 12px; color: var(--ink3); }
-      .pop-f { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink3); }
+      .pop-f { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; font-size: 12.5px; color: var(--ink3); }
       .eng { display: flex; align-items: center; gap: 7px; min-width: 0; }
       .eng i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e0a53a; }
       .eng.ok i { background: #3c9a55; }
@@ -174,7 +174,7 @@
              background: var(--bg); border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; animation: rise .22s cubic-bezier(.2,.8,.2,1); }
       .dlg.text { width: min(900px, 100%); height: min(640px, 100%); }
       .dlg:focus { outline: none; }
-      .dlg-h { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 12px 14px 16px; border-bottom: 1px solid var(--line); }
+      .dlg-h { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 12px 14px 16px; }
       .local { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: 13px; background: var(--green-bg); color: var(--green); font-size: 12px; font-weight: 600; }
       .local .i { width: 14px; height: 14px; }
       .upd { flex: none; height: 2px; margin-bottom: -2px; position: relative; z-index: 3; overflow: hidden; visibility: hidden; }
@@ -201,7 +201,7 @@
 
       .dlg-b { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
       .pv { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg2); }
-      .pv-bar { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--bg); min-height: 49px; }
+      .pv-bar { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px 10px; min-height: 49px; }
       .pv-k { margin: 0 6px; font-size: 12px; font-weight: 600; color: var(--ink3); text-transform: uppercase; letter-spacing: .05em; }
       .ft { display: flex; gap: 2px; min-width: 0; overflow: auto; }
       .ft button { height: 30px; max-width: 180px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
@@ -224,7 +224,7 @@
       .txt { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 20px 22px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.65; user-select: text; background: var(--bg); }
       mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 5px; padding: 1px 5px; font: 600 .86em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
 
-      .side { min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); }
+      .side { min-height: 0; display: flex; flex-direction: column; }
       .cnt { flex: none; display: flex; align-items: baseline; gap: 8px; padding: 16px 16px 4px; }
       .cnt b { font-size: 30px; font-weight: 650; letter-spacing: -.03em; line-height: 1; }
       .cnt span { font-size: 13.5px; color: var(--ink2); }
@@ -241,17 +241,17 @@
       .it .sw:checked::after { transform: translateX(14px); }
       .it.off { background: var(--warn-bg); box-shadow: inset 0 0 0 1px var(--warn-line); }
       .it.off .it-p { background: transparent; color: var(--warn); }
-      .ind { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; padding: 7px 8px; border-radius: 9px; background: var(--warn-bg); box-shadow: inset 0 0 0 1px var(--warn-line); font-size: 13.5px; font-weight: 550; overflow-wrap: anywhere; }
+      .ind { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; padding: 7px 8px; border-radius: 9px; background: var(--warn-bg); font-size: 13.5px; font-weight: 550; overflow-wrap: anywhere; }
       .ind small { display: block; font-size: 11.5px; font-weight: 500; color: var(--warn); }
       .ind .b { flex: none; height: 28px; padding: 0 10px; font-size: 12.5px; }
       .none { margin: 8px 6px; font-size: 13px; color: var(--ink3); }
-      .add { flex: none; display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); }
-      .add input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 13.5px; }
+      .add { flex: none; display: flex; gap: 6px; padding: 10px 12px; }
+      .add input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--bg2); color: var(--ink); font-size: 13.5px; }
       .add input::placeholder { color: var(--ink3); }
       .notes { flex: none; margin: 0; padding: 0 14px 10px; font-size: 12px; color: var(--ink3); }
       .selb { position: fixed; z-index: 2; height: 32px; padding: 0 12px; border-radius: 9px; background: var(--ink); color: var(--bg); font-size: 12.5px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.28); }
 
-      .dlg-f { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 14px 12px 16px; border-top: 1px solid var(--line); }
+      .dlg-f { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 14px 12px 16px; }
       .st { flex: 1; min-width: 0; margin: 0; font-size: 12.5px; color: var(--ink3); }
       .st.err { color: var(--err); font-weight: 600; }
       .go { min-width: 190px; height: 40px; }
@@ -269,19 +269,19 @@
 
       @media (max-width: 820px) {
         .dlg-b { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
-        .side { border-left: 0; border-top: 1px solid var(--line); }
+        .pv { margin: 0 12px; }
         .local { display: none; }
         .go { min-width: 0; flex: 1; }
         .go kbd { display: none; }
         .pipe figure { width: 88px; }
       }
 
-      /* ---------------- rifinitura: superfici bianche, filetti sottili, pulsanti a pillola */
+      /* ---------------- rifinitura: niente linee fra le zone, le separano lo spazio e superfici morbide */
       .mk { display: block; width: 32px; height: 32px; }
       .brand { flex: none; display: block; width: 34px; height: 34px; }
       .brand .mk { width: 34px; height: 34px; }
-      .b { height: 38px; padding: 0 14px; border-radius: 9px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
-      .b:hover { background: var(--bg2); } .b .i { width: 17px; height: 17px; }
+      .b { height: 38px; padding: 0 14px; border-radius: 10px; background: var(--bg2); font-weight: 500; }
+      .b:hover { background: var(--bg3); } .b .i { width: 17px; height: 17px; }
       .b.pri, .b.pri:hover { background: var(--acc); color: var(--on-acc); box-shadow: none; opacity: 1; } .b.pri:hover { background: var(--acc2); } .b.pri:disabled { opacity: .45; }
       .b kbd { border-radius: 6px; font-weight: 500; background: rgba(127,127,127,.32); }
       .ib { border-radius: 9px; }
@@ -313,30 +313,31 @@
       .pop-h { padding: 16px 14px 14px 16px; gap: 12px; }
       .ttl b { font-size: 15px; font-weight: 600; letter-spacing: -.015em; }
       .ttl span { font-size: 12.5px; }
-      .pop-b { margin: 0 8px 8px; padding: 14px; gap: 14px; border-radius: 16px; background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
-      .dz { padding: 14px; border-radius: 13px; border: 1px dashed var(--line); background: var(--bg); gap: 14px; }
-      .dz:hover { border-color: var(--acc-l); background: var(--acc-bg); }
-      .dz .i { width: 38px; height: 38px; padding: 10px; border-radius: 50%; background: var(--bg2); color: var(--ink); }
+      .pop-b { margin: 0 8px 8px; padding: 14px; gap: 14px; border-radius: 16px; background: var(--bg); }
+      .dz { padding: 14px; border-radius: 13px; border: 0; background: var(--bg2); gap: 14px; }
+      .dz:hover { background: var(--acc-bg); }
+      .dz .i { width: 38px; height: 38px; padding: 10px; border-radius: 50%; background: var(--bg); color: var(--ink); }
       .dz:hover .i { background: var(--acc); color: var(--on-acc); }
       .dz b { font-weight: 500; }
-      .seg { gap: 20px; margin: 0 -14px; padding: 0 14px; border-radius: 0; background: none; border-bottom: 1px solid var(--line); }
-      .seg button { flex: none; height: auto; padding: 8px 0 9px; border-radius: 0; border-bottom: 2px solid transparent; font-size: 13px; font-weight: 500; color: var(--ink2); }
-      .seg button.on { background: none; box-shadow: none; border-color: var(--ink); color: var(--ink); }
+      .seg { gap: 4px; margin: 0; padding: 4px; border-radius: 12px; background: var(--bg2); }
+      .seg button { flex: 1; height: 32px; padding: 0 10px; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--ink2); }
+      .seg button.on { background: var(--bg); box-shadow: 0 1px 3px rgba(15,18,16,.1); color: var(--ink); }
       .out { border-radius: 12px; background: var(--bg2); padding: 12px 14px; }
-      .sc { border-radius: 14px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); padding: 8px 10px; }
-      .sc:hover { background: var(--bg2); }
+      .sc { border-radius: 14px; background: var(--bg2); padding: 8px 10px; }
+      .sc:hover { background: var(--bg3); }
       .sw { background: var(--bg3); }
       .sw:checked { background: var(--verde); }
       .ov { background: rgba(15,18,16,.42); }
       .dlg { border: 0; border-radius: 24px; }
       .dlg-h { padding: 16px 14px 16px 20px; gap: 12px; }
-      .local { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink2); font-weight: 500; height: 32px; border-radius: 9px; padding: 0 12px 0 9px; }
+      .local { background: none; color: var(--ink3); font-weight: 500; height: 32px; padding: 0 6px; }
       .local .i { color: var(--green); }
-      .pipe figure { border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); font-weight: 550; }
+      .pipe figure { border-radius: 16px; background: var(--bg2); font-weight: 550; }
       .pipe figure.on { box-shadow: none; }
       .load-t b { font-weight: 600; letter-spacing: -.015em; }
       .bar { height: 3px; }
-      .pv-bar { padding: 8px 12px 8px 14px; }
+      .dlg-b { gap: 8px; } .pv { margin-left: 20px; border-radius: 18px; overflow: hidden; } .txt { background: none; }
+      .pv-bar { padding: 8px 12px 0 18px; }
       .pv-k { font-size: 11.5px; font-weight: 500; letter-spacing: .05em; }
       .ft button { border-radius: 8px; font-weight: 500; }
       .stage { padding: 20px; }
@@ -350,18 +351,18 @@
       .gk { padding: 12px 8px 4px; font-size: 11.5px; font-weight: 500; letter-spacing: .05em; }
       .it { padding: 8px; border-radius: 10px; gap: 10px; }
       .it-v { font-weight: 500; }
-      .it-p { background: var(--bg2); color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; padding: 3px 7px; border-radius: 7px; }
+      .it-p { background: none; color: var(--ink3); font-weight: 500; padding: 3px 7px; border-radius: 7px; }
       button.it-p { cursor: text; }
-      button.it-p:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink3); }
+      button.it-p:hover { color: var(--ink); background: var(--bg3); }
       .it-e { width: 130px; height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); font-size: 12.5px; }
       .it.off { background: transparent; box-shadow: none; }
       .it.off .it-v { color: var(--ink3); }
-      .it.off .it-p { background: var(--warn-bg); color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn-line); }
+      .it.off .it-p { background: var(--warn-bg); color: var(--warn); }
       .add { padding: 12px 14px; gap: 8px; }
       .add input { height: 38px; border-radius: 9px; padding: 0 13px; }
       .dlg-f { padding: 14px 16px 14px 20px; }
       .lang { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--ink2); }
-      .lang select { height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink); font-size: 12.5px; }
+      .lang select { height: 30px; padding: 0 8px; border: 0; border-radius: 9px; background: var(--bg2); color: var(--ink); font-size: 12.5px; }
       .go { height: 40px; padding: 0 12px 0 18px; }
       .selb { border-radius: 9px; padding: 0 14px; font-weight: 500; }
       .lb-b img { border-radius: 8px; }
@@ -672,6 +673,9 @@
     return text.replace(rx, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   }
   function answerText(el) {
+    // la risposta per la barra sta in un blocco di codice: li' a capo, trattini e codici sono quelli scritti dall'IA
+    const blocco = [...el.querySelectorAll("pre, code, .cm-content")].find((b) => b.textContent.includes("=== DOCUMENTO ==="));
+    if (blocco) return blocco.innerText.trim();
     const blocks = [...el.querySelectorAll(MARKDOWN)].filter((b) => !b.parentElement.closest(MARKDOWN));
     if (blocks.length) return withoutSources(blocks.map((b) => b.innerText.trim()).join("\n\n"));
     return withoutSources(el.innerText.replace(/^\s*\S+ (ha detto|ha risposto|said|says):?\s*\n/i, ""));
@@ -703,8 +707,75 @@
     watchTimer = setTimeout(() => { const t = lastAnswer(); if (t !== lastShown) { lastShown = t; restore(t); } }, 900);
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
+  // ---------------------------------------------------------------- «Completa con»: la barra laterale scrive in questa chat
+  // Arriva solo testo gia' coperto e approvato dal medico (lato.js). Si invia solo se nel campo c'e' quel testo e
+  // nient'altro; poi si aspetta la risposta e la si restituisce alla barra, che rimette i nomi.
+  const INVIA = "button[data-testid='send-button'], #composer-submit-button, button.send-button, button[aria-label^='Invia' i], button[aria-label^='Send' i], button[aria-label^='Envoyer' i], button[aria-label$='senden' i]";
+  const STOP = "button[data-testid='stop-button'], button.stop, button[aria-label*='nterrompi' i], button[aria-label*='top gener' i], button[aria-label*='top respon' i], button[aria-label*='top stream' i], button[aria-label*='nterromp' i]";
+  const LUNGO = 12000;       // oltre, il materiale va come allegato di testo: i campi delle chat lo taglierebbero
+  let smetti = false;
+  const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const aspetta = async (cosa, ms, passo = 200) => {
+    for (const fine = Date.now() + ms; Date.now() < fine; await pausa(passo)) { if (smetti) throw new Error("annullato"); const x = cosa(); if (x) return x; }
+    return null;
+  };
+  const inVista = (n) => n && n.getClientRects().length > 0;
+  const campo = () => { for (const s of COMPOSER) for (const n of document.querySelectorAll(s)) if (inVista(n)) return n; return null; };
+  // textContent e non innerText: Claude non disegna le parti fuori vista di un testo lungo e innerText le salta
+  const scritto = (n) => (n.value ?? n.textContent ?? "").replace(/[\s\u200b\ufeff]+/g, "");
+  const risposte = () => { for (const s of ANSWERS) { const l = [...document.querySelectorAll(s)].filter((e) => !isUser(e)); if (l.length) return l; } return []; };
+  // quello piu' vicino al campo: altrove un «Invia» puo' essere un feedback o altro
+  const tastoInvio = () => {
+    for (let n = campo()?.parentElement; n && n !== document.body; n = n.parentElement) {
+      const tasti = [...n.querySelectorAll(INVIA)].filter(inVista);
+      if (tasti.length) return tasti.find((x) => !x.disabled && x.getAttribute("aria-disabled") !== "true");
+    }
+    // chat in una lingua non prevista: il tasto che invia il modulo del campo
+    return [...(campo()?.closest("form")?.querySelectorAll("button[type='submit']") || [])].find((x) => inVista(x) && !x.disabled) || null;
+  };
+  async function scriviQui({ istruzioni, testo, chiusura }) {
+    smetti = false;
+    const el = await aspetta(campo, 25000);
+    if (!el) throw new Error("serve-accesso-chat");
+    const allega = testo.length > LUNGO;
+    const messaggio = [istruzioni, allega ? "Il materiale è nel file allegato «materiale.txt»." : testo, chiusura].filter(Boolean).join("\n\n").replace(/\n{3,}/g, "\n\n");
+    // ChatGPT rimette nel campo l'ultimo testo, anche se gia' inviato: se l'ha scritto Clin si toglie, se l'ha scritto il medico no
+    const unito = (t) => t.replace(/\s+/g, ""), resto = scritto(el);
+    if (resto && ((istruzioni && resto.startsWith(unito(istruzioni).slice(0, 60))) || resto.endsWith(unito(chiusura)))) {
+      el.focus();
+      if (el.isContentEditable) { document.execCommand("selectAll"); document.execCommand("delete"); } else { el.select(); insert(el, ""); }
+      await pausa(300);
+    }
+    if (scritto(campo() || el)) throw new Error("campo-occupato");
+    if (allega && !(await deliver([new File([testo], "materiale.txt", { type: "text/plain" })], { kind: "paste" }))) throw new Error("allegato-rifiutato");
+    if (allega) await pausa(1500);
+    insert(campo() || el, el.isContentEditable ? messaggio.replace(/\n\n/g, "\n") : messaggio);
+    await pausa(400);
+    if (scritto(campo() || el) !== messaggio.replace(/\s+/g, "")) throw new Error("testo-diverso");
+    const prima = risposte(), ultimaPrima = prima.at(-1), quante = prima.length;
+    const tasto = await aspetta(tastoInvio, allega ? 90000 : 8000);
+    if (!tasto) throw new Error("invio-non-trovato");
+    tasto.click();
+    const nuova = () => { const l = risposte(), u = l.at(-1); return u && (l.length > quante || u !== ultimaPrima) ? answerText(u) : ""; };
+    let testoR = "", fermo = Date.now();
+    const finita = await aspetta(() => {
+      const ora = nuova();
+      if (ora !== testoR) { testoR = ora; fermo = Date.now(); }
+      return ora && Date.now() - fermo > (ora.includes("=== FINE ===") ? 600 : 3000) && ![...document.querySelectorAll(STOP)].some(inVista);
+    }, 360000, 400);
+    if (!testoR) throw new Error("nessuna-risposta");
+    remember({ title: "Testo dalla barra di Clin", pages: [], text: testo, file: null, count: new Set(testo.match(/\[[A-Z_]+_\d+\]/g)).size, time: nowTime() });
+    return { testo: testoR, finita: Boolean(finita) };
+  }
+
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (!msg || msg.target !== "content") return;
+    if (msg.op === "ci-sei") { reply({ ok: true }); return; }
+    if (msg.op === "smetti") { smetti = true; return; }
+    if (msg.op === "scrivi") {
+      scriviQui(msg).then((x) => reply({ ok: true, ...x }), (e) => reply({ ok: false, error: String(e.message || e) }));
+      return true;
+    }
     if (msg.op === "panel") { openPanel(); reply({ ok: true }); }
     else if (msg.op === "progress" && rv) setProgress(msg.step, msg.pct);
   });
@@ -961,7 +1032,7 @@
       return;
     }
     rv = { op, items, label, finish, job: crypto.randomUUID(), delivered: false,
-           ms: 0, nuovi: 0, keep: new Set(), kept: new Map(), result: null, fileIdx: 0, pageIdx: 0, zoom: 100, past: [], future: [] };
+           ms: 0, nuovi: new Set(), keep: new Set(), kept: new Map(), result: null, fileIdx: 0, pageIdx: 0, zoom: 100, past: [], future: [] };
     openDialog();      // sempre: niente entra nella chat senza l'ok di chi guarda
     await rerun();
   }
@@ -995,7 +1066,7 @@
       if (rv !== mine) return;
       if (!r?.ok) throw new Error(r?.error || "motore non disponibile");
       if (!mine.result) mine.ms = Date.now() - inizio;
-      mine.result = r;
+      mine.result = r; mine.contato = false;
       $(".load").hidden = true;
       $(".dlg-b").hidden = false;
       dlg.classList.remove("updating");
@@ -1004,18 +1075,22 @@
       $(".dl").hidden = mine.op !== "redact" || !r.files?.length;
     } catch (err) {
       if (rv !== mine) return;
-      conta("errore");
       dlg.classList.remove("updating");
       const msg = String(err?.message || err);
+      const accesso = msg === "serve-accesso";      // dopo l'accesso la revisione riparte da sola
+      if (!accesso) conta("errore");
+      mine.contato = true;      // chiudere dopo un errore non e' un secondo utilizzo
       const reload = /Extension context invalidated|message port closed/i.test(msg);
       const text = reload ? "Clin è stato aggiornato: ricaricare questa pagina e riprovare."
-        : `Pseudonimizzazione non riuscita (${msg}).`;
+        : accesso ? "Per usare Clin bisogna fare l’accesso con il proprio account." : `Pseudonimizzazione non riuscita (${msg}).`;
       if (mine.result) status(`${text} Nulla è stato inviato.`, true);
       else {
         $(".load").classList.add("fail");
         $(".load-step").textContent = text;
         $(".load-sub").textContent = "Nulla è stato inviato alla chat.";
       }
+      mine.accesso = accesso;
+      $(".retry").textContent = accesso ? "Accedi" : "Riprova";
       $(".retry").hidden = reload;
     } finally {
       busy = false; render();
@@ -1221,7 +1296,7 @@
     $(".word").value = "";
     $(".selb").hidden = true;
     change(() => {
-      if (!addList.some((a) => a.toLowerCase() === word.toLowerCase())) { addList.push(word); rv.nuovi++; }
+      if (!addList.some((a) => a.toLowerCase() === word.toLowerCase())) { addList.push(word); rv.nuovi.add(word); }
       for (const o of [...rv.keep]) if (o.toLowerCase() === word.toLowerCase()) rv.keep.delete(o);
     });
   }
@@ -1231,7 +1306,7 @@
     const tipi = new Set(rv.items.map((i) => { const n = (i.name || "").toLowerCase(); return /\.pdf$/.test(n) ? "PDF" : /\.(docx|pptx)$/.test(n) ? "Word" : /\.(xlsx?|ods)$/.test(n) ? "Excel" : /\.(csv|tsv)$/.test(n) ? "tabella"
       : /\.(jpe?g|png|heic|webp)$/.test(n) ? "foto" : /\.tiff?$/.test(n) ? "TIFF" : "testo"; }));
     send({ op: "uso", evento: { funzione: "copertura", formato: tipi.size === 1 ? [...tipi][0] : "misto", esito, documenti: Math.min(rv.items.length, 1000),
-      coperti: new Set((rv.result?.found || []).map((f) => f[0])).size, aggiunti: rv.nuovi, scoperti: rv.kept.size, allarmi: 0, durata: rv.ms } }).catch(() => {});
+      coperti: new Set((rv.result?.found || []).map((f) => f[0])).size, aggiunti: [...rv.nuovi].filter((w) => addList.includes(w)).length, scoperti: rv.kept.size, allarmi: 0, durata: rv.ms } }).catch(() => {});
   }
   function closeReview() {
     clearTimeout(rerunTimer);
@@ -1248,9 +1323,11 @@
     try { await finish(result); }
     catch (err) { console.error("[Clin]", err); toast(`Inserimento non riuscito (${err.message}). Nulla è stato inviato alla chat.`, true, 10000); }
   }
-  const cancel = () => { if (rv) { conta("annullato"); closeReview(); toast("Annullato: nulla è stato inserito nella chat."); } };
+  const cancel = () => { if (rv) { if (!rv.contato) conta("annullato"); closeReview(); toast("Annullato: nulla è stato inserito nella chat."); } };
 
-  $(".retry").addEventListener("click", () => { if (!rv) return; if (!rv.result) openDialog(); rerun(); });
+  const riparti = () => { if (!rv.result) openDialog(); rv.accesso = false; rerun(); };
+  chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.conto?.newValue && rv?.accesso) riparti(); });
+  $(".retry").addEventListener("click", () => { if (!rv) return; if (rv.accesso) { send({ op: "accedi" }); return; } if (!rv.result) openDialog(); rerun(); });
   $(".add").addEventListener("submit", (e) => { e.preventDefault(); addWord($(".word").value); });
   $(".cancel").addEventListener("click", cancel);
   $(".undo").addEventListener("click", () => rv && travel(rv.past, rv.future));

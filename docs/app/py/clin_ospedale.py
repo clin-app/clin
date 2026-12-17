@@ -506,17 +506,22 @@ def dividi(tutti: List[dict]) -> Tuple[List[dict], List[dict]]:
     return verificati[::2], verificati[1::2]
 
 
+def etichetta_prima(testo: str, inizio: int) -> str:
+    """L'etichetta di modulo che introduce il valore in `inizio` («Rif. int.: …»), o ""."""
+    m = re.search(r"(?:^|\s{2,}|\t|[;|])\s*([^\W\d_][^:;|\t\n]{1,38}?)\s*[:#=]\s*$", testo[testo.rfind("\n", 0, inizio) + 1:inizio])
+    return m.group(1) if m else ""
+
+
 def impara_campi(esempi_verificati: List[dict]) -> List[list]:
     """Etichette dei moduli che precedono sempre un dato personale: viste almeno due volte, e mai davanti ad altro."""
     visti: Dict[str, Dict[str, int]] = {}
     nomi: Dict[str, str] = {}
     for e in esempi_verificati:
         for s, _, tipo in e["dati"]:
-            riga = e["testo"][e["testo"].rfind("\n", 0, s) + 1:s]
-            m = re.search(r"(?:^|\s{2,}|\t|[;|])\s*([^\W\d_][^:;|\t\n]{1,38}?)\s*[:#=]\s*$", riga)
-            if m:
-                k = _piatto(m.group(1))
-                nomi.setdefault(k, m.group(1))
+            nome = etichetta_prima(e["testo"], s)
+            if nome:
+                k = _piatto(nome)
+                nomi.setdefault(k, nome)
                 visti.setdefault(k, {}).setdefault(tipo, 0)
                 visti[k][tipo] += 1
     out = []
@@ -693,8 +698,8 @@ def installa(percorso: Path, password: str) -> Dict[str, Any]:
 
 
 def svuota() -> None:
-    """Toglie da questo computer personale, sedi, campi, esempi e adattamento."""
-    for f in (_file(), _file("ospedale_esempi.json"), file_modello(), file_modello().with_suffix(".spento"), file_modello().with_suffix(".prima")):
+    """Toglie da questo computer personale, sedi, campi, esempi, correzioni e adattamento."""
+    for f in (_file(), _file("ospedale_esempi.json"), _file("impara.json"), _file("corretti.json"), file_modello(), file_modello().with_suffix(".spento"), file_modello().with_suffix(".prima")):
         f.unlink(missing_ok=True)
     _stato["chiave"] = None
     _riavvia_modello()

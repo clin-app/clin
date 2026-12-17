@@ -1,4 +1,5 @@
 """Piattaforma: accesso, ruoli, isolamento fra strutture, conteggi senza testi, scrittura con Gemini. Senza rete esterna."""
+import base64
 import json
 import os
 import sys
@@ -66,7 +67,15 @@ class TestAccesso(Base):
     def test_invito_e_secondo_fattore(self):
         with self.db as db:
             i = ar.crea_utente(db, "Capo@clin.test", "Capo", "admin", None); invito = ar.invita(db, i)
-        _, r = self.chiama("/api/invito", {"invito": invito})
+        _, vecchia = self.chiama("/api/invito", {"invito": invito})
+        _, r = self.chiama("/api/invito", {"invito": invito})                                             # riaperto: chiave nuova
+        self.assertNotEqual(vecchia["totp"], r["totp"])
+        self.assertEqual(self.chiama("/api/invito/accetta", {"invito": invito, "password": PW, "codice": ar.codice_totp(vecchia["totp"], ar.adesso() // 30)})[0], 400)
+        import pymupdf
+        pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.Pixmap(base64.b64decode(r["qr"].split(",")[1])))
+        pix = pymupdf.Pixmap(pix, 0) if pix.alpha else pix
+        letto = pymupdf.mupdf.fz_decode_barcode_from_pixmap2(pix.this, 0)[0]
+        self.assertEqual(letto, f"otpauth://totp/Clin:capo%40clin.test?secret={r['totp']}&issuer=Clin")
         codice = lambda p=0: ar.codice_totp(r["totp"], ar.adesso() // 30 + p)
         self.assertEqual(self.chiama("/api/invito/accetta", {"invito": invito, "password": PW, "codice": "000"})[0], 400)
         self.assertEqual(self.chiama("/api/invito/accetta", {"invito": invito, "password": "corta", "codice": codice()})[0], 400)
@@ -177,6 +186,19 @@ class TestRuoli(Base):
             with self.db as db: db.execute("UPDATE utenti SET permessi='[]' WHERE email='zero@clin.test'")
         for p in ("/api/strutture", "/api/reparti", "/api/utenti", "/api/registro", "/api/coorti", "/api/esporta"): self.assertEqual(self.chiama(p, gettone=g)[0], 403, p)
         self.assertEqual(self.chiama("/api/avvisi", gettone=g)[1]["avvisi"], [])
+
+    def test_una_misura_alla_volta(self):
+        """L'amministratore concede una misura: le altre della stessa voce restano chiuse, anche per le strade di lato."""
+        self.account("capo@clin.test", "admin", None); g = self.account("uno@clin.test", "gestore", 1, None, ["documenti", "reparti", "abbonamento", "inventata"])[1]
+        self.assertEqual(set(self.chiama("/api/io", gettone=g)[1]["permessi"]), {"utilizzo", "documenti", "reparti", "abbonamento"})
+        self.assertEqual(self.dati(g, "documenti")[0], 200)
+        for m in set(ar.MISURE) - {"documenti"}: self.assertEqual(self.dati(g, m)[0], 403, m)
+        self.assertEqual(self.dati(g, "documenti,azioni")[0], 403); self.assertEqual(self.dati(g, "documenti", per="esito")[0], 403); self.assertEqual(self.dati(g, "documenti", esito="errore")[0], 403)
+        self.assertEqual(self.chiama("/api/coorti", gettone=g)[0], 403)
+        s = self.chiama("/api/strutture", gettone=g)[1]["strutture"]
+        self.assertEqual([(x["id"], x["attivi"], x["azioni"], x["ultimo"]) for x in s], [(1, None, None, None)])
+        self.assertTrue(all(r["attivi"] is None for r in self.chiama("/api/reparti", gettone=g)[1]["reparti"]))
+        self.assertIn(self.chiama("/api/utenti", {"id": 1, "nome": "x", "permessi": list(ar.MISURE)}, g)[0], (403, 404))
 
     def test_persone_e_reparti_piccoli(self):
         r = self.dati(self.g, per="reparto")[1]["righe"]

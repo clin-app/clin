@@ -179,9 +179,14 @@ che ha già PyTorch, al posto di quello creato da `prepara`. Il cruscotto riceve
 codice creato alla voce «Personalizzazione». Dettagli e punti per il DPO:
 [guida tecnica](https://clin-app.github.io/clin/guida.html#ospedale).
 
+## Licenza per il filtro
+
+Se la copia di Clin richiede l'account, il filtro usa una licenza per server, creata dall'amministratore nella scheda della
+struttura: variabile `CLIN_LICENZA` oppure `python clin.py accedi --licenza CODICE`. Senza, le richieste ricevono 402.
+
 ## Piattaforma: account, cruscotto, Gemini in UE
 
-Un solo programma (`piattaforma/server.py`, libreria standard di Python) con un archivio SQLite. Riceve conteggi d'uso
+Un solo programma (`piattaforma/server.py`) con un archivio SQLite su disco oppure in MongoDB. Rilascia le licenze, riceve conteggi d'uso
 e, se attivata la scrittura, testo già pseudonimizzato: mai i documenti originali. Per vederla con dati inventati:
 
 ```bash
@@ -190,9 +195,9 @@ python3 piattaforma/demo.py
 
 ### Che cosa preparare
 
-1. Un progetto Google Cloud con Vertex AI attiva e fatturazione, un accordo sul trattamento dei dati con Google e uno
-   con ogni struttura cliente (art. 28 GDPR), la DPIA.
-2. Una macchina **in UE** con disco persistente, un dominio e un proxy che gestisca HTTPS (Caddy, nginx, bilanciatore).
+1. Un accordo sul trattamento dei dati con ogni struttura cliente (art. 28 GDPR) e la DPIA. Solo per la scrittura con
+   Gemini: un progetto Google Cloud con Vertex AI attiva e fatturazione, e l'accordo con Google.
+2. Una macchina **in UE** con disco persistente, oppure senza disco ma con MongoDB in UE, un dominio e un proxy che gestisca HTTPS (Caddy, nginx, bilanciatore).
    Su Google Cloud la macchina usa un account di servizio con il solo ruolo `roles/aiplatform.user`, senza chiavi su file.
 3. I registri di Google Cloud in un contenitore in UE.
 
@@ -206,16 +211,55 @@ docker exec clin python piattaforma/server.py admin nome@esempio.it "Nome Cognom
 ```
 
 L'ultimo comando stampa un collegamento valido 72 ore e una volta sola: da lì l'amministratore sceglie la password e
-collega l'app di verifica. Strutture, gestori e medici si creano poi dal cruscotto, sempre con un invito da consegnare
-alla persona (la piattaforma non manda email e non incassa pagamenti).
+collega l'app di verifica inquadrando il codice QR. Strutture e gestori si creano poi dal cruscotto; le persone si abilitano una per una o con un
+elenco («Account», «Abilita un elenco»). Gli inviti partono per email se c'è `CLIN_SMTP`, altrimenti si scaricano e si
+consegnano. La piattaforma non incassa pagamenti.
+
+### Su Cloud Run, in UE
+
+Senza macchine da gestire: si spegne quando nessuno lo usa e riparte da solo alla prima richiesta. Serve MongoDB (Atlas, regione UE),
+perché Cloud Run non ha un disco, e un progetto Google Cloud con la fatturazione attiva.
+
+```bash
+deploy/cloud-run.sh PROGETTO EMAIL_AMMINISTRATORE EMAIL_MITTENTE
+```
+
+Lo script chiede nel terminale gli indirizzi di MongoDB e del server di posta, li mette in Secret Manager e mette in servizio
+una sola istanza in Belgio. Cloud Run esce da indirizzi che cambiano: in Atlas, «Network Access» deve accettare `0.0.0.0/0`,
+quindi utente e password di MongoDB sono l'unica porta. Per indirizzi fissi servono Cloud NAT e un connettore VPC, a pagamento.
+L'iscrizione aperta a tutti si accende con `CLIN_LIBERA=1` davanti al comando, quando la posta è collegata.
+Rilanciandolo si aggiorna il servizio; con `CLIN_RISCRIVI=clin-mongo` (o `clin-smtp`) davanti chiede di nuovo quel segreto.
+Il primo amministratore riceve il collegamento per email; senza posta lo si apre dai registri, entro 72 ore e una volta sola:
+
+```bash
+open "$(gcloud logging read 'textPayload:"Primo amministratore"' --project PROGETTO --freshness=3d --limit 1 --format='value(textPayload)' | grep -o 'https://.*')"
+```
+
+### Rendere obbligatorio l'account
+
+Le app chiedono l'account solo se `accesso.json` contiene l'indirizzo del servizio e la sua chiave pubblica
+(`python piattaforma/server.py chiave`). Un comando li legge dal servizio e li scrive; poi si compila e si pubblica:
+
+```bash
+python3 tools/attiva.py https://clin.esempio.it
+```
+
+Con `accesso.json` incompleto o illeggibile l'account resta richiesto: un errore non apre Clin a tutti. La chiave privata
+sta nell'archivio della piattaforma: chi ha l'archivio può firmare licenze, e se l'archivio va perso quelle in uso scadono
+entro 14 giorni e le app vanno ripubblicate con la chiave nuova. Tenerne una copia.
 
 | Variabile | Significato |
 |---|---|
 | `CLIN_INDIRIZZO` | Indirizzo pubblico, usato negli inviti |
 | `CLIN_ARCHIVIO` | File dei dati, predefinito `/dati_clin/piattaforma.db` |
+| `CLIN_MONGO` | Indirizzo di MongoDB (da tenere fra i segreti del servizio). Al posto del disco: i dati si caricano all'avvio e ogni modifica viene scritta lì prima di essere confermata. Serve un replica set (Atlas lo è) e **una sola istanza** del servizio: se ne parte una seconda, la prima smette di scrivere |
+| `CLIN_SMTP` | `smtps://utente:password@server:465` o `smtp://…:587`: manda inviti e password dimenticate |
+| `CLIN_MITTENTE` | Indirizzo da cui partono le email |
 | `CLIN_PROXY` | `1` solo se davanti c'è un proxy fidato che scrive `X-Forwarded-For` |
 | `GOOGLE_CLOUD_PROJECT` | Attiva la scrittura con Gemini; senza, restano account e cruscotto |
 | `CLIN_MODELLO` | `gemini-3.8-flash` (predefinito), `gemini-3.5-flash` o `gemini-3.5-flash-lite` |
+| `CLIN_LIBERA` | `1` apre l'iscrizione a chiunque abbia un'email: crea la struttura «Clin gratuito» e ci mette chi si registra da sé (al massimo 250 al giorno). Serve `CLIN_SMTP` |
+| `CLIN_ADMIN` | Email del primo amministratore: se non ce n'è ancora uno, all'avvio riceve l'invito (per email, altrimenti stampato nei registri) |
 | `PORT` | Porta, predefinita 8080 |
 
 ### Vertex AI senza conservazione
@@ -240,6 +284,9 @@ alla persona (la piattaforma non manda email e non incassa pagamenti).
 - Copia di sicurezza, anche a servizio acceso: `python piattaforma/server.py copia /dati_clin/copia.db`. La copia contiene
   email e conteggi: va cifrata e tenuta in UE.
 - Prezzi di Gemini (per i costi nel cruscotto) e durata del legame fra conteggi e persone: sezione «Servizio».
+- Misure per ogni gestore: scheda dell'account, «Che cosa può vedere e fare». Si concede una voce intera o una misura alla volta.
+- Avviso a tutti gli account, nelle app e a scelta per email: sezione «Servizio». Molte email insieme dipendono dal limite
+  giornaliero di chi le spedisce.
 - L'uso delle singole persone resta nascosto al gestore finché l'amministratore non scrive, nella scheda della struttura,
   il riferimento all'accordo sindacale o all'autorizzazione (art. 4 L. 300/1970).
 - Nei computer dell'ospedale l'indirizzo si può imporre con i criteri di Chrome ed Edge: chiave `piattaforma` dell'estensione.

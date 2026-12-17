@@ -40,8 +40,9 @@ VERA = sys.argv[sys.argv.index("--ia") + 1:][:2] if "--ia" in sys.argv else None
 <h1>Terapia alla dimissione</h1><p>Sig. Rossi: cardioaspirina 100 mg, ticagrelor 90 mg due volte al giorno, atorvastatina 80 mg, bisoprololo 2,5 mg.</p>""", encoding="utf-8")
 
 RICEVUTI = []
-BOZZA = ("Gentile collega,\nsi dimette [PERSONA_1], ricoverato per NSTEMI trattato con angioplastica su IVA. Troponina 1240 ng/L.\n"
-         "Terapia: cardioaspirina 100 mg, ticagrelor 90 mg, bisoprololo 25 mg.\n[DA COMPLETARE: data del controllo]")
+BOZZA = ("```\n=== DOCUMENTO ===\nGentile collega,\nsi dimette [PERSONA_1], ricoverato per NSTEMI trattato con angioplastica su IVA. Troponina 1240 ng/L.\n"
+         "Terapia: cardioaspirina 100 mg, ticagrelor 90 mg, bisoprololo 25 mg.\n[DA COMPLETARE: data del controllo]\n\n=== DA CONTROLLARE ===\n"
+         "- Dose di bisoprololo da confermare per [PERSONA_1]\n- Manca la data del controllo\n=== FINE ===\n```")
 
 
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -103,11 +104,19 @@ async def main():
         foto = lambda n: pg.screenshot(path=str(SP / f"{n}.png"))
 
         await pg.wait_for_selector("#fonti li")                       # la pagina in primo piano arriva da sola
+        # la scheda cambia pagina mentre Clin legge: si legge quella nuova, senza dire che e' vuota
+        await attendi(pg, "document.querySelector('#leggo').hidden")
+        ospite = next(x for x in ctx.pages if "cartella.html" in x.url)
+        await pg.click("#fonti li button[title=Togli]"); await ospite.goto("http://localhost:8798/terapia.html?x=1"); await ospite.goto("http://localhost:8798/cartella.html?x=2")
+        await sw.evaluate(clic, "cartella"); await pg.wait_for_selector("#leggo:visible"); await ospite.goto("http://localhost:8798/cartella.html")
+        await attendi(pg, "document.querySelector('#leggo').hidden && document.querySelectorAll('#fonti li').length === 1")
+        assert not await pg.is_visible("#avviso"), await pg.inner_text("#avviso")
         await pg.click("#piu-schede"); await pg.click("#schede button:has-text('Terapia')")
         await attendi(pg, "document.querySelectorAll('#fonti li').length === 2")
         await pg.fill("#richiesta", "Scrivimi la lettera di dimissione di Mario Rossi")
         await pg.click("summary")
-        await pg.fill("#esempio", "Gentile collega,\nsi dimette la sig.ra Carla Verdi, nata il 04/05/1941, in buon compenso.")
+        (SP / "esempio.txt").write_text("Gentile collega,\nsi dimette la sig.ra Carla Verdi, nata il 04/05/1941, in buon compenso.", encoding="utf-8")
+        await pg.set_input_files("#esempio-file", str(SP / "esempio.txt")); await pg.wait_for_selector("#esempio-via:visible")
         await foto("1_raccogli")
 
         await pg.click("#avanti"); await pg.wait_for_timeout(500); await foto("2_attesa")
@@ -119,6 +128,7 @@ async def main():
         for atteso in ("dolore toracico da tre ore", "angioplastica", "iposodica", "Troponina 1240", "ticagrelor 90 mg"):
             assert atteso in testo, atteso
         assert "testo nascosto" not in testo
+        assert "(esempio di stile)" in testo and "in buon compenso" in testo, "esempio di stile dal file"
 
         fermo = "!document.querySelector('#testo').classList.contains('aggiorna') && !document.querySelector('#scrivi').disabled"
         await pg.fill("#parola", "angioplastica"); await pg.press("#parola", "Enter")
@@ -128,6 +138,8 @@ async def main():
         await attendi(pg, f"{fermo} && document.querySelector('#testo').textContent.includes('angioplastica')", 60000)
         await pg.click("[data-v=testo]")
 
+        assert await pg.locator("#motori label").count() == 6 and "ChatGPT" in await pg.inner_text("#scrivi")      # le chat vere non si aprono da qui
+        await pg.click("#motori label:has([value=collegata])")
         await pg.click("#scrivi")                                     # nessuna IA ancora: si apre la scelta
         await pg.click("#ia-tipo label:has([value=clin])"); await foto("6_ia_clin")
         await pg.click("#ia-tipo label:has([value=locale])")
@@ -143,10 +155,14 @@ async def main():
         print("LETTERA\n" + lettera + "\nALLARMI\n" + allarmi)
         assert "Mario Rossi" in lettera and not re.search(r"\[[A-Z_]+_\d+\]", lettera)
         await pg.click("#copia"); await pg.wait_for_timeout(200)
+        assert "===" not in lettera
         assert (await pg.evaluate("navigator.clipboard.readText()")).strip() == lettera.strip()
         if not VERA:
+            punti = pg.locator("#punti li"); assert await punti.count() == 2 and "Mario Rossi" in await punti.first.text_content()
+            await pg.click("#parti-bozza [data-v=punti]"); await pg.locator("#punti input").first.check(); await foto("9b_punti"); await pg.click("#parti-bozza [data-v=lettera]")
+            assert "un punto" in await pg.inner_text("#resta"), await pg.inner_text("#resta")
             inviato = RICEVUTI[0]["messages"]
-            assert inviato[1]["content"] == approvato and not VERI.search(json.dumps(inviato, ensure_ascii=False))   # parte cio' che si e' visto
+            assert inviato[1]["content"].startswith(approvato + "\n\nOra scrivi.") and not VERI.search(json.dumps(inviato, ensure_ascii=False))   # parte cio' che si e' visto
             assert "25" in allarmi and await pg.locator("#lettera mark.dubbio").count() == 2, allarmi
             # il medico corregge la bozza e chiede una modifica: la correzione torna coperta
             await pg.evaluate("document.querySelector('#lettera').append('\\nSaluti, Giulia Bianchi')")

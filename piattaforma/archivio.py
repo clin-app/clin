@@ -18,6 +18,7 @@ import struct
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 ROMA = ZoneInfo("Europe/Rome")
@@ -53,7 +54,7 @@ CREATE TABLE IF NOT EXISTS profili(
 CREATE TABLE IF NOT EXISTS impostazioni(chiave TEXT PRIMARY KEY, valore TEXT NOT NULL);
 """
 
-# Cosa un account gestore puo' vedere: lo decide l'amministratore, voce per voce
+# Cosa un account gestore puo' vedere: lo decide l'amministratore, voce per voce e, dentro le voci con numeri, misura per misura (MISURE)
 PERMESSI = {
     "utilizzo": "Quanto e quando si usa Clin", "reparti": "Confronto fra reparti", "sistemi": "IA usate, tempi, errori",
     "qualita": "Correzioni dei medici e avvisi", "utenti": "Elenco degli account", "gestione": "Invitare e sospendere account",
@@ -62,6 +63,7 @@ PERMESSI = {
 RUOLI = ("admin", "gestore", "utente")
 TIPI = ("ospedale", "ambulatorio", "singolo")
 STATI = ("prova", "attiva", "sospesa")
+EMAIL = r"[^@\s,;<>\"]{1,64}@[^@\s,;<>\"]+\.[^@\s,;<>\"]{2,}"
 PICCOLO = 5      # reparto con meno account: i suoi numeri descriverebbero singole persone
 
 VOCI = {
@@ -75,14 +77,16 @@ VOCI = {
 NUMERI = {"documenti": 1000, "coperti": 100_000, "aggiunti": 10_000, "scoperti": 10_000, "allarmi": 1000, "durata": 3_600_000}
 
 # misura -> (tabella, espressione SQL, permesso)
+OK = "esito='ok'"      # un lavoro annullato o non riuscito si conta fra gli utilizzi, ma non ha protetto nulla
 MISURE = {
-    "azioni": ("eventi", "COUNT(*)", "utilizzo"), "documenti": ("eventi", "SUM(documenti)", "utilizzo"),
-    "coperti": ("eventi", "SUM(coperti)", "utilizzo"), "attivi": ("eventi", "COUNT(DISTINCT utente)", "utilizzo"),
+    "azioni": ("eventi", "COUNT(*)", "utilizzo"), "documenti": ("eventi", f"SUM(documenti*({OK}))", "utilizzo"),
+    "coperti": ("eventi", f"SUM(coperti*({OK}))", "utilizzo"), "attivi": ("eventi", "COUNT(DISTINCT utente)", "utilizzo"),
     "scritti": ("eventi", "SUM(funzione='scrittura' AND esito='ok')", "utilizzo"),
     "durata": ("eventi", "AVG(durata)/1000.0", "sistemi"), "errori": ("eventi", "100.0*AVG(esito='errore')", "sistemi"),
     "annullati": ("eventi", "100.0*AVG(esito='annullato')", "qualita"),
-    "aggiunti": ("eventi", "SUM(aggiunti)", "qualita"), "scoperti": ("eventi", "SUM(scoperti)", "qualita"), "allarmi": ("eventi", "SUM(allarmi)", "qualita"),
-    "precisione": ("eventi", "100.0*SUM(coperti)/NULLIF(SUM(coperti)+SUM(aggiunti)+SUM(scoperti),0)", "qualita"),
+    "aggiunti": ("eventi", f"SUM(aggiunti*({OK}))", "qualita"), "scoperti": ("eventi", f"SUM(scoperti*({OK}))", "qualita"), "allarmi": ("eventi", f"SUM(allarmi*({OK}))", "qualita"),
+    # dei dati coperti o rimessi in chiaro, quanti Clin aveva gia' deciso bene da sola («coperti» comprende gli aggiunti a mano)
+    "precisione": ("eventi", f"100.0*SUM(MAX(coperti-aggiunti,0)*({OK}))/NULLIF(SUM((MAX(coperti,aggiunti)+scoperti)*({OK})),0)", "qualita"),
     "chiamate": ("chiamate", "COUNT(*)", "sistemi"), "gettoni_in": ("chiamate", "SUM(gettoni_in)", "sistemi"),
     "gettoni_out": ("chiamate", "SUM(gettoni_out)", "sistemi"), "attesa": ("chiamate", "AVG(durata)/1000.0", "sistemi"),
     "attesa95": ("chiamate", "p95(durata)/1000.0", "sistemi"), "chiamate_errore": ("chiamate", "100.0*AVG(esito='errore')", "sistemi"),
@@ -170,18 +174,50 @@ def passo_totp(segreto: str, codice: str, dopo: int = 0) -> int:
 
 
 # --------------------------------------------------------------------------- account
+def concessi(scelti: Any) -> List[str]:
+    """Voci e singole misure concesse a un gestore. Una voce senza misure indicate le vale tutte; una misura porta con se' la
+    sua voce. Con misure indicate, quelle che Clin aggiungera' in futuro restano chiuse finche' non si concedono."""
+    s = {p for p in scelti or [] if isinstance(p, str) and (p in PERMESSI or p in MISURE)}
+    for voce in {v[2] for v in MISURE.values()}:
+        sue = {m for m, v in MISURE.items() if v[2] == voce}
+        if s & sue: s.add(voce)
+        elif voce in s: s |= sue
+    return [p for p in (*PERMESSI, *MISURE) if p in s]
+
+
 def come_utente(riga) -> dict:
     u = dict(riga)
-    u["permessi"] = list(PERMESSI) if u["ruolo"] == "admin" else json.loads(u["permessi"])
+    u["permessi"] = [*PERMESSI, *MISURE] if u["ruolo"] == "admin" else concessi(json.loads(u["permessi"]))
     return u
 
 
-def invita(db, utente: int) -> str:
-    """Collegamento usa e getta (72 ore) con cui la persona sceglie da se' la password. Annulla i precedenti."""
+def invita(db, utente: int, ore: int = 72) -> str:
+    """Collegamento usa e getta con cui la persona sceglie da se' la password. Annulla i precedenti."""
     segreto = secrets.token_urlsafe(32)
     db.execute("DELETE FROM inviti WHERE utente=?", (utente,))
-    db.execute("INSERT INTO inviti VALUES(?,?,?,?)", (impronta(segreto), utente, base64.b32encode(secrets.token_bytes(20)).decode(), adesso() + 72 * 3600))
+    db.execute("INSERT INTO inviti VALUES(?,?,?,?)", (impronta(segreto), utente, base64.b32encode(secrets.token_bytes(20)).decode(), adesso() + ore * 3600))
     return segreto
+
+
+def apri_invito(db, segreto: str) -> dict:
+    """Ogni apertura da' una chiave di verifica nuova: quella mostrata prima, se qualcuno l'ha vista, non vale piu'."""
+    u = leggi_invito(db, segreto)
+    if u["ruolo"] == "utente":
+        return {**u, "nuovo_totp": None, "qr": ""}
+    u["nuovo_totp"] = base64.b32encode(secrets.token_bytes(20)).decode()
+    db.execute("UPDATE inviti SET totp=? WHERE impronta=?", (u["nuovo_totp"], impronta(segreto)))
+    return {**u, "qr": qr(f"otpauth://totp/Clin:{quote(u['email'])}?secret={u['nuovo_totp']}&issuer=Clin")}
+
+
+def qr(testo: str) -> str:
+    """Codice QR come immagine da mettere nella pagina; vuoto se la libreria non sa disegnarlo (resta la chiave scritta)."""
+    try:
+        import pymupdf
+        m = pymupdf.mupdf
+        png = pymupdf.Pixmap(m.fz_new_barcode_pixmap(m.FZ_BARCODE_QRCODE, testo, 400, 4, 1, 0)).tobytes("png")
+    except Exception:
+        return ""
+    return "data:image/png;base64," + base64.b64encode(png).decode()
 
 
 def leggi_invito(db, segreto: str) -> dict:
@@ -207,7 +243,7 @@ def accetta_invito(db, segreto: str, password: str, codice: str) -> dict:
 
 def crea_utente(db, email: str, nome: str, ruolo: str, struttura: Optional[int], reparto: Optional[int] = None, permessi: Optional[list] = None) -> int:
     email = email.strip().lower()
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or not nome.strip() or ruolo not in RUOLI:
+    if not re.fullmatch(EMAIL, email) or not nome.strip() or ruolo not in RUOLI:
         raise Errore("Servono nome, email valida e ruolo.")
     if ruolo == "utente" and not struttura:
         raise Errore("Scegliere la struttura dell’account.")
@@ -218,9 +254,45 @@ def crea_utente(db, email: str, nome: str, ruolo: str, struttura: Optional[int],
             raise Errore("Posti dell’abbonamento esauriti.", 409)
     try:
         return db.execute("INSERT INTO utenti(email,nome,ruolo,struttura,reparto,permessi,stato,creato) VALUES(?,?,?,?,?,?,'invitato',?)",
-                          (email, nome.strip()[:120], ruolo, struttura, reparto, json.dumps([p for p in permessi or [] if p in PERMESSI]), adesso())).lastrowid
+                          (email, nome.strip()[:120], ruolo, struttura, reparto, json.dumps(concessi(permessi)), adesso())).lastrowid
     except sqlite3.IntegrityError:
         raise Errore("Esiste già un account con questa email.", 409)
+
+
+def abilita(db, struttura: int, righe: Any, crea_reparti: bool, admin: bool = False) -> dict:
+    """Elenco di persone (email, nome, reparto) da abilitare in una volta. Tutto o niente sui posti; chi c'e' gia' resta com'e'."""
+    if not isinstance(righe, list) or not 0 < len(righe) <= 5000 or not all(isinstance(r, dict) for r in righe):
+        raise Errore("Elenco non valido: da 1 a 5000 persone.")
+    s = db.execute("SELECT posti, (SELECT COUNT(*) FROM utenti WHERE struttura=s.id AND ruolo='utente' AND stato!='sospeso') AS usati FROM strutture s WHERE id=?", (struttura,)).fetchone()
+    if not s:
+        raise Errore("Scegliere la struttura.", 404)
+    nuove, sposta, errate, gia = {}, {}, [], 0
+    libero = admin and int(impostazione(db, "libera", "0"))      # chi usava Clin gratuito passa alla struttura, ma solo se lo decide l'amministratore
+    for r in righe:
+        email = str(r.get("email", "")).strip().lower()
+        if not re.fullmatch(EMAIL, email):
+            errate.append(email[:80])
+        elif x := db.execute("SELECT id, struttura FROM utenti WHERE email=?", (email,)).fetchone():
+            if libero and x["struttura"] == libero and struttura != libero:
+                sposta[x["id"]] = r
+            else:
+                gia += 1
+        else:
+            nuove.setdefault(email, r)
+    liberi = s["posti"] - s["usati"]
+    if len(nuove) + len(sposta) > liberi:
+        raise Errore(f"Le persone nuove sono {len(nuove) + len(sposta)}, i posti liberi {max(0, liberi)}. Nessuna è stata aggiunta.", 409)
+    reparti = {r["nome"].casefold(): r["id"] for r in db.execute("SELECT id, nome FROM reparti WHERE struttura=?", (struttura,))}
+    creati = []
+    for chi, r in [*nuove.items(), *sposta.items()]:
+        rep, nome = " ".join(str(r.get("reparto") or "").split())[:120], " ".join(str(r.get("nome") or "").split()) or str(chi).split("@")[0]
+        if rep and rep.casefold() not in reparti and crea_reparti:
+            reparti[rep.casefold()] = db.execute("INSERT INTO reparti(struttura,nome) VALUES(?,?)", (struttura, rep)).lastrowid
+        if chi in sposta:
+            db.execute("UPDATE utenti SET struttura=?, reparto=? WHERE id=?", (struttura, reparti.get(rep.casefold()), chi))
+        else:
+            creati.append({"id": crea_utente(db, chi, nome, "utente", struttura, reparti.get(rep.casefold())), "email": chi, "nome": nome})
+    return {"creati": creati, "gia": gia, "spostati": len(sposta), "errate": errate}
 
 
 def controlla_reparto(db, struttura: Optional[int], reparto: Optional[int]) -> None:
@@ -266,6 +338,9 @@ def salva_uso(db, utente: dict, eventi: Any) -> int:
     """Conteggi mandati da Clin. Una voce non prevista fa rifiutare tutto: cosi' un testo non puo' entrare per sbaglio."""
     if not isinstance(eventi, list) or not 0 < len(eventi) <= 200:
         raise Errore("Elenco di conteggi non valido.")
+    struttura = utente["struttura"] or (libera(db) or {}).get("id")
+    if not struttura:      # amministratore o collaboratore senza una struttura: il suo uso non appartiene a nessun cliente
+        return 0
     campi = ["funzione", "canale", "formato", "sistema", "lingua", "versione", "esito", *NUMERI]
     righe = []
     for e in eventi:
@@ -282,7 +357,7 @@ def salva_uso(db, utente: dict, eventi: Any) -> int:
         quando = e.get("quando", adesso())
         if type(quando) is not int or not adesso() - 30 * 86400 <= quando <= adesso() + 300:
             raise Errore("Valore non previsto: quando.")
-        righe.append((*_momento(quando), utente["struttura"], utente["reparto"], utente["id"], *(e.get(k, 0) if k in NUMERI else e[k] for k in campi)))
+        righe.append((*_momento(quando), struttura, utente["reparto"], utente["id"], *(e.get(k, 0) if k in NUMERI else e[k] for k in campi)))
     db.executemany(f"INSERT INTO eventi(quando,giorno,ora,struttura,reparto,utente,{','.join(campi)}) VALUES({','.join('?' * (6 + len(campi)))})", righe)
     return len(righe)
 
@@ -330,6 +405,35 @@ def pulisci(db) -> None:
         db.execute(f"UPDATE {tabella} SET utente=NULL WHERE giorno<? AND utente IS NOT NULL", (limite,))
     db.execute("DELETE FROM registro WHERE quando<?", (adesso() - 730 * 86400,))
     db.execute("DELETE FROM inviti WHERE scade<?", (adesso(),))
+    # registrazioni libere mai completate: magari l'email l'ha scritta qualcun altro
+    db.execute("DELETE FROM utenti WHERE stato='invitato' AND struttura=? AND creato<?", (int(impostazione(db, "libera", "0")), adesso() - 14 * 86400))
+
+
+# --------------------------------------------------------------------------- registrazione aperta a tutti
+LIBERA_AL_GIORNO = 250      # account nuovi al giorno: sotto il limite dei servizi di posta gratuiti
+
+
+def libera(db) -> Optional[dict]:
+    """La struttura «Clin gratuito», dove finisce chi si registra da se'. None se e' spenta, sospesa o scaduta."""
+    r = db.execute("SELECT * FROM strutture WHERE id=? AND stato!='sospesa' AND scadenza>=?", (int(impostazione(db, "libera", "0")), oggi())).fetchone()
+    return dict(r) if r else None
+
+
+def apri_a_tutti(db) -> None:
+    """Crea la struttura una volta sola. Poi la governa l'amministratore: sospenderla o farla scadere chiude l'uso gratuito."""
+    if impostazione(db, "libera"):
+        return
+    i = db.execute("INSERT INTO strutture(nome,tipo,piano,stato,posti,canone,scadenza,limite_giorno,creata) VALUES('Clin gratuito','singolo','Gratuito','attiva',100000,0,'2099-12-31',0,?)", (adesso(),)).lastrowid
+    db.execute("INSERT INTO impostazioni VALUES('libera',?)", (str(i),))
+
+
+def registra_libero(db, email: str) -> Optional[int]:
+    s = libera(db)
+    if not s:
+        return None
+    if db.execute("SELECT COUNT(*) FROM utenti WHERE struttura=? AND creato>?", (s["id"], adesso() - 86400)).fetchone()[0] >= LIBERA_AL_GIORNO:
+        raise Errore("Troppe registrazioni oggi: riprovare domani.", 429)
+    return crea_utente(db, email, email.split("@")[0], "utente", s["id"])
 
 
 # --------------------------------------------------------------------------- domande sui dati
@@ -374,8 +478,9 @@ def interroga(db, chi: dict, misure: List[str], per: List[str], da: str, a: str,
         if dt.date.fromisoformat(a) < dt.date.fromisoformat(da): raise ValueError
     except ValueError:
         raise Errore("Periodo non valido.")
-    servono = {MISURE[m][2] for m in misure}
+    servono = {MISURE[m][2] for m in misure} | set(misure)
     usate = set(per) | set(filtri)
+    if "esito" in usate: servono |= {"chiamate_errore"} if tabella == "chiamate" else {"errori", "annullati"}      # direbbe le stesse cose
     if usate & fuori:
         raise Errore("Questa suddivisione non vale per la misura scelta.")
     if "reparto" in usate: servono.add("reparti")
@@ -450,17 +555,17 @@ def avvisi(db, chi: dict) -> List[dict]:
                 fra = "scaduto" if giorni < 0 else "scade oggi" if not giorni else "scade domani" if giorni == 1 else f"fra {giorni} giorni"
                 aggiungi(giorni <= 7, "abbonamento", s["nome"], "Abbonamento scaduto" if giorni < 0 else "Abbonamento in scadenza", fra,
                          [["Scadenza", data(s["scadenza"]), fra, None], posti, ["Canone", f"{s['canone'] / 100:g} €".replace(".", ","), "al mese", None]],
-                         "Con l’abbonamento scaduto gli account della struttura non entrano e la scrittura con Gemini si ferma. La copertura dei dati sui computer continua a funzionare.", struttura=s["id"])
+                         "Con l’abbonamento scaduto gli account della struttura non entrano e Clin non lavora documenti nuovi. Rimettere i nomi nei documenti già lavorati funziona sempre.", struttura=s["id"])
             if s["usati"] >= s["posti"] > 1:
                 aggiungi(False, "abbonamento", s["nome"], "Tutti i posti sono occupati", f"{s['usati']} su {s['posti']}", [posti, ["Piano", s["piano"], s["tipo"], None], ["Scadenza", data(s["scadenza"]), "", None]],
                          "Per invitare altri medici servono nuovi posti, oppure va sospeso un account che non si usa più.", struttura=s["id"])
-    if "sistemi" in p:
+    if "chiamate_errore" in p:
         e = db.execute(f"SELECT COUNT(*), SUM(esito='errore') FROM chiamate s WHERE quando>?{s1.replace('s.id', 's.struttura')}", [adesso() - 86400, *v]).fetchone()
         if e[0] >= 20 and e[1] / e[0] > 0.05:
             q = f"{100 * e[1] / e[0]:.0f}%"
             aggiungi(True, "servizio", "Gemini in UE", "Troppe richieste non riuscite nelle ultime 24 ore", q, [["Richieste", str(e[0]), "ultime 24 ore", None], ["Non riuscite", str(e[1]), q, e[1] / e[0]], ["Soglia", "5%", "oltre parte l’avviso", None]],
                      "I medici vedono un errore e possono riprovare: i loro dati non vanno persi. Se dura, va controllato lo stato di Vertex AI.")
-    if "reparti" in p:
+    if {"reparti", "azioni"} <= p:
         for r in db.execute(f"""SELECT r.id, r.nome, s.nome AS di, s.id AS sid, (SELECT COUNT(*) FROM utenti u WHERE u.reparto=r.id AND u.stato='attivo') AS attivi,
               (SELECT MAX(giorno) FROM eventi e WHERE e.reparto=r.id) AS ultimo FROM reparti r JOIN strutture s ON s.id=r.struttura WHERE s.stato!='sospesa'{s1}""", v):
             if r["attivi"] >= PICCOLO and (r["ultimo"] or "") < (g - dt.timedelta(days=30)).isoformat():

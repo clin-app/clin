@@ -7,16 +7,17 @@
   <meta name="description" content="Guida tecnica di Clin per IT, DPO, ricercatori e sviluppatori: riconoscimento dei dati, codici e date, protezione negli agenti, servizio per i server, API, HL7 e FHIR, limiti.">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/AlbertSans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=20261217g">
-  <link rel="stylesheet" href="clin.css?v=20261125b">
-  <link rel="stylesheet" href="guida.css?v=20261217b">
+  <link rel="stylesheet" href="style.css?v=20261217h">
+  <link rel="stylesheet" href="clin.css?v=20261217i">
+  <link rel="stylesheet" href="guida.css?v=20261217i">
 </head>
 <body>
 
 <header class="guide-top">
-  <a class="brand" href="./"><span class="brand-mark"><img src="logo.svg" alt="" width="30" height="30"></span><span class="clin">/Clin</span></a>
+  <a class="brand" href="./"><span class="brand-mark"><img src="logo.svg" alt="" width="30" height="30"></span><span class="clin">Clin</span></a>
   <span class="crumb">Per gli addetti ai lavori · Guida tecnica</span>
   <span class="grow"></span>
+  <a class="top-link" href="ospedali.html">Per gli ospedali</a>
   <a class="top-link" href="./#installazione">Installazione</a>
   <a class="top-link" href="https://github.com/clin-app/clin">Codice</a>
 </header>
@@ -27,21 +28,21 @@
   <article class="doc-body">
     <div class="doc-head">
       <span class="eyebrow">Per gli addetti ai lavori</span>
-      <h1>Guida tecnica di <span class="clin">/Clin</span></h1>
-      <p class="lede">Come <span class="clin">/Clin</span> riconosce e sostituisce i dati personali, come si integra negli agenti e nei sistemi dell’ospedale, che cosa garantisce e dove si ferma. Per IT, DPO, ricercatori e sviluppatori.</p>
-      <div class="doc-meta"><span>Versione 2.8</span><span>Licenza AGPL-3.0</span><span>Elaborazione locale</span></div>
+      <h1>Guida tecnica di <span class="clin">Clin</span></h1>
+      <p class="lede">Come <span class="clin">Clin</span> riconosce e sostituisce i dati personali, come si integra negli agenti e nei sistemi dell’ospedale, che cosa garantisce e dove si ferma. Per IT, DPO, ricercatori e sviluppatori.</p>
+      <div class="doc-meta"><span>Versione 3.0</span><span>Licenza AGPL-3.0</span><span>Elaborazione locale</span></div>
     </div>
 
     <!-- ===================================================== 1 -->
     <section id="architettura">
       <h2>Architettura</h2>
-      <p class="intro">Tutto ciò che riguarda i dati gira sul computer, o sul server, di chi usa <span class="clin">/Clin</span>. Al fornitore dell’IA arriva solo il risultato: testo e file in cui i dati personali sono già stati sostituiti.</p>
+      <p class="intro">Tutto ciò che riguarda i dati gira sul computer, o sul server, di chi usa <span class="clin">Clin</span>. Al fornitore dell’IA arriva solo il risultato: testo e file in cui i dati personali sono già stati sostituiti.</p>
       <h3 id="componenti">Componenti</h3>
       <ul>
         <li><b>Motore</b> (Python): regole per i dati strutturati (codici, date, recapiti, etichette come «Paziente:»), riconoscimento dei nomi dal contesto, scrittura delle copie.</li>
         <li><b>Modello locale per i nomi</b>, facoltativo: <a href="https://github.com/urchade/GLiNER">GLiNER</a>, specializzato in dati personali, oppure un modello via <a href="https://ollama.com">Ollama</a>. Trova i nomi citati senza alcuna etichetta. Dalla versione 2.4 l’estensione usa CLINER, lo stesso tipo di modello addestrato su corpora clinici pubblici (strumenti in <code>addestramento/</code>): oltre a nomi e indirizzi trova strutture, numeri di cartella, codici, telefoni ed email. Sul computer sostituisce GLiNER quando la sua cartella è presente tra i dati di Clin.</li>
         <li><b>OCR</b>: Tesseract con il modello italiano, per scansioni e fotografie.</li>
-        <li><b>Tabelle di corrispondenza</b>: collegano ogni etichetta o codice al dato originale. Restano nella cartella dati di <span class="clin">/Clin</span> e servono solo per il ritorno ai dati reali.</li>
+        <li><b>Tabelle di corrispondenza</b>: collegano ogni etichetta o codice al dato originale. Restano nella cartella dati di <span class="clin">Clin</span> e servono solo per il ritorno ai dati reali.</li>
       </ul>
       <h3 id="forme">Le forme di Clin</h3>
       <table>
@@ -53,7 +54,7 @@
           <tr><td>App desktop</td><td>Sul computer</td><td>Anteprima visiva, oscuramento di PDF e fogli</td></tr>
           <tr><td>Skill e guardia per agenti</td><td>Sul computer, negli hook dell’agente</td><td>Claude Code, Codex, Antigravity</td></tr>
           <tr><td>Servizio</td><td>Su un server della rete ospedaliera</td><td>Agenti autonomi, pipeline, integrazioni</td></tr>
-          <tr><td>Piattaforma, facoltativa</td><td>Su un server in UE</td><td>Account, cruscotto dei conteggi d’uso, scrittura con Gemini in UE</td></tr>
+          <tr><td>Piattaforma</td><td>Su un server in UE</td><td>Account, licenze, cruscotto dei conteggi d’uso, scrittura con Gemini in UE</td></tr>
         </tbody>
       </table>
     </section>
@@ -62,7 +63,7 @@
     <section id="browser">
       <h2>App, browser e chat</h2>
       <h3 id="app-browser">App nel browser</h3>
-      <p>Lo stesso motore di <span class="clin">/Clin</span>, compilato per il browser (Python in WebAssembly), con lettura dei PDF e OCR inclusi nella pagina. Si usa senza installazione, anche sul telefono, dove si aggiunge alla schermata Home e funziona senza rete.</p>
+      <p>Lo stesso motore di <span class="clin">Clin</span>, compilato per il browser (Python in WebAssembly), con lettura dei PDF e OCR inclusi nella pagina. Si usa senza installazione, anche sul telefono, dove si aggiunge alla schermata Home e funziona senza rete.</p>
       <ul>
         <li><b>Nessuna connessione verso altri siti</b>: la pagina dichiara una politica di sicurezza che consente richieste solo verso sé stessa; i documenti non lasciano il dispositivo.</li>
         <li><b>Correzione sul testo</b>: toccare un segnaposto lascia quel dato in chiaro, selezionare una parola la copre ovunque compaia; toccando il segnaposto gli si può anche dare un altro nome («caso A» diventa <code>[CASO_A_1]</code>), che vale in tutti i documenti successivi. «Annulla» e «Ripeti» tornano indietro e avanti tra le scelte.</li>
@@ -80,7 +81,7 @@
         <li><b>Copie</b> in <code>PDF_Anonimizzati/</code>, accanto ai documenti scelti o trascinati, salvo un’altra cartella indicata dall’utente; senza documenti la partenza è la cartella Documenti.</li>
         <li><b>Correzioni a mano sull’anteprima</b>: un clic su una parola, oppure un rettangolo tracciato trascinando per prendere più parole insieme (nome e cognome, un indirizzo), anche sulle pagine scansionate; poi «Rimuovi sempre» o «Mantieni invariata». Le scelte si annullano e si ripetono dal menu Modifica (⌘Z, ⇧⌘Z).</li>
         <li><b>Lingua</b>: italiano, inglese, francese o tedesco, secondo il sistema o la scelta in Impostazioni; vale dalla successiva apertura.</li>
-        <li><b>Clin.app</b> su macOS usa i pacchetti dell’ambiente in cui è installato <span class="clin">/Clin</span>; dopo un aggiornamento si ricrea ripetendo l’installazione.</li>
+        <li><b>Clin.app</b> su macOS usa i pacchetti dell’ambiente in cui è installato <span class="clin">Clin</span>; dopo un aggiornamento si ricrea ripetendo l’installazione.</li>
       </ul>
       <h3 id="estensione">Estensione per Chrome ed Edge</h3>
       <p>Si attiva solo sulle pagine di ChatGPT, Claude, Gemini, Copilot e Mistral. Ferma ciò che si incolla o si trascina nella chat (testo, PDF, Word, PowerPoint, Excel, email, foto), lo pseudonimizza sul computer e mostra una finestra di controllo prima dell’invio.</p>
@@ -97,7 +98,7 @@
     <!-- ===================================================== approvazione -->
     <section id="approvazione">
       <h2>L’ok di una persona</h2>
-      <p class="intro">Niente di ciò che passa da <span class="clin">/Clin</span> arriva a un’IA prima che una persona abbia visto il contenuto esatto e detto «Ok, può andare all’IA». Non c’è un’opzione per disattivarlo.</p>
+      <p class="intro">Niente di ciò che passa da <span class="clin">Clin</span> arriva a un’IA prima che una persona abbia visto il contenuto esatto e detto «Ok, può andare all’IA». Non c’è un’opzione per disattivarlo.</p>
       <h3 id="approvazione-dove">Dove si dà l’ok</h3>
       <table>
         <thead><tr><th>Uso</th><th>Che cosa resta fermo fino all’ok</th></tr></thead>
@@ -112,7 +113,7 @@
       </table>
       <h3 id="approvazione-come">Come funziona</h3>
       <ul>
-        <li><b>Sala d’attesa</b>: le copie nascono nella cartella dati di <span class="clin">/Clin</span>, che gli agenti non possono leggere, e passano nella cartella di lavoro solo dopo l’ok.</li>
+        <li><b>Sala d’attesa</b>: le copie nascono nella cartella dati di <span class="clin">Clin</span>, che gli agenti non possono leggere, e passano nella cartella di lavoro solo dopo l’ok.</li>
         <li><b>L’ok vale per ciò che si è visto</b>: è legato all’impronta SHA-256 del contenuto mostrato. Se il documento o la copertura cambiano, la copia torna in attesa.</li>
         <li><b>Tre scelte</b>: «Ok, può andare all’IA», «No, trattieni», oppure coprire altro e ricontrollare. Chiudere la pagina equivale a non decidere.</li>
         <li><b>Un agente non può approvare</b>: la guardia gli nega <code>clin approva</code>, che senza un terminale interattivo si rifiuta di partire; nel servizio l’ok richiede la chiave di ripristino.</li>
@@ -120,8 +121,8 @@
         <li><b>«Approva tutte»</b> serve per le cartelle numerose: chiede conferma, ma chi la usa si assume la responsabilità di non aver letto ogni copia.</li>
       </ul>
       <h3 id="indizi">Frasi da guardare a mano</h3>
-      <p>Una persona può essere riconoscibile anche senza nome. <span class="clin">/Clin</span> segnala, senza toglierle, le frasi di otto tipi: ruolo pubblico o persona nota, lavoro riconoscibile, evento riconoscibile, caso unico o raro, piccola località, età molto avanzata, famiglia riconoscibile, segno particolare. Un clic su «Copri» le toglie. Funziona in italiano, inglese, francese e tedesco, con regole scritte (<code>clin_indizi.py</code>): l’elenco può essere incompleto e non sostituisce la lettura.</p>
-      <div class="callout"><b>Che cosa resta fuori.</b> Il testo scritto a mano nella chat e ciò che si incolla con la protezione in pausa non passano da <span class="clin">/Clin</span>. I modelli locali (CLINER, Ollama) leggono l’originale, ma senza farlo uscire dal computer.</div>
+      <p>Una persona può essere riconoscibile anche senza nome. <span class="clin">Clin</span> segnala, senza toglierle, le frasi di otto tipi: ruolo pubblico o persona nota, lavoro riconoscibile, evento riconoscibile, caso unico o raro, piccola località, età molto avanzata, famiglia riconoscibile, segno particolare. Un clic su «Copri» le toglie. Funziona in italiano, inglese, francese e tedesco, con regole scritte (<code>clin_indizi.py</code>): l’elenco può essere incompleto e non sostituisce la lettura.</p>
+      <div class="callout"><b>Che cosa resta fuori.</b> Il testo scritto a mano nella chat e ciò che si incolla con la protezione in pausa non passano da <span class="clin">Clin</span>. I modelli locali (CLINER, Ollama) leggono l’originale, ma senza farlo uscire dal computer.</div>
     </section>
 
     <!-- ===================================================== barra laterale -->
@@ -130,7 +131,7 @@
       <p class="intro">Fuori dalle chat, il clic sull’icona dell’estensione apre una barra a destra: raccoglie i dati dalla pagina, li copre sul computer, li fa approvare al medico e chiede a un’IA di scrivere il documento.</p>
       <h3 id="barra-passi">Che cosa succede, passo per passo</h3>
       <ol>
-        <li><b>Raccolta</b>: testo visibile della pagina in primo piano, valori dei moduli e riquadri interni; password e parti nascoste restano fuori. Se c’è una selezione, solo quella. Altre schede dello stesso sito dopo il permesso di Chrome per quel sito; PDF, Word, foto, email e CSV come file. Excel non è accettato qui.</li>
+        <li><b>Raccolta</b>: testo della pagina in primo piano, valori dei moduli e riquadri interni; le password restano fuori. Se c’è una selezione, solo quella. Altre schede dello stesso sito dopo il permesso di Chrome per quel sito; PDF, Word, foto, email e CSV come file. Excel non è accettato qui. <a href="#barra-lettura">Come legge una cartella intera</a>.</li>
         <li><b>Copertura</b>: lo stesso motore e lo stesso modello dell’estensione. Richiesta del medico ed esempio di stile vengono coperti anch’essi.</li>
         <li><b>Controllo</b>: si vede il testo esatto che partirà. Selezionare una parola la copre, un clic su un codice lo lascia in chiaro.</li>
         <li><b>Scrittura</b>: parte solo il testo approvato. L’IA non riceve strumenti né accesso a pagine: può solo rispondere con del testo, e le istruzioni contenute nella cartella clinica non valgono.</li>
@@ -138,6 +139,25 @@
         <li><b>Modifiche</b>: una correzione fatta a mano viene di nuovo coperta e controllata prima di tornare all’IA.</li>
       </ol>
       <p>Testi, nomi e bozza stanno solo nella memoria della barra: chiudendola si cancellano.</p>
+      <h3 id="barra-lettura">Leggere una cartella fatta di molte pagine</h3>
+      <ul>
+        <li><b>Fino in fondo</b>: la pagina scorre da sola finché non arrivano più righe, anche negli elenchi che tengono in memoria solo ciò che si vede; si aprono le parti richiudibili e i «Mostra altro», e si seguono le pagine «Successiva» (al massimo 100).</li>
+        <li><b>Le altre parti</b>: esami, diario, terapia, consulenze e simili compaiono in un elenco. Il medico sceglie quali leggere; Clin le apre una dopo l’altra nella stessa scheda, comprese le schede interne e i PDF collegati, poi torna al punto di partenza.</li>
+        <li><b>Che cosa non preme</b>: salva, firma, elimina, invia, esci, paziente successivo e comandi simili, riconosciuti dal nome. Un comando pericoloso con un nome fuorviante non si può escludere: prima dell’uso va fatta una prova sull’ambiente di test della propria cartella clinica.</li>
+        <li><b>Riquadri di altri siti</b> (visori, referti): si leggono solo dopo il permesso per quel sito.</li>
+        <li><b>Nessuna perdita silenziosa</b>: ciò che non è stato letto (parti non aperte, lettura interrotta, immagini) è scritto accanto alla fonte.</li>
+      </ul>
+      <p>Negli elenchi lunghi il modello legge una volta sola le righe uguali salvo date e valori; quelle con codici, telefoni o nomi diversi si leggono tutte.</p>
+      <p>La scheda deve restare in vista durante la lettura; dopo due minuti e mezzo su una stessa pagina Clin si ferma e lo segnala. Immagini e grafici non si leggono dalla pagina: vanno aggiunti come file.</p>
+      <h3 id="completa-con">«Completa con»: una chat del browser</h3>
+      <p>Al momento dell’ok si sceglie dove far scrivere il documento: ChatGPT, Gemini, Claude, Copilot o Mistral, oppure l’IA collegata qui sotto. Con una chat, Clin apre il sito in una nuova scheda con l’account del medico, scrive il testo approvato nel campo, verifica che sia identico e lo invia; la barra resta a destra, legge la risposta, fa gli stessi controlli e rimette i nomi. I nomi veri compaiono solo nella barra, mai nella chat.</p>
+      <ul>
+        <li>Le modifiche proseguono nella stessa conversazione, sempre dopo un nuovo controllo del medico; se la conversazione è cambiata se ne apre un’altra con tutto il materiale approvato.</li>
+        <li>Oltre 12.000 caratteri il materiale parte come allegato di testo, con lo stesso contenuto approvato.</li>
+        <li>Se nel campo c’è già qualcosa, o la chat modifica il testo, Clin non invia nulla e lo dice.</li>
+        <li>Le chat cambiano spesso aspetto: se il pulsante d’invio non si trova, il testo resta pronto e il medico preme Invio.</li>
+      </ul>
+      <div class="callout"><b>Account.</b> La conversazione resta nell’account della chat e segue le sue condizioni. Il testo pseudonimizzato è ancora un dato personale: serve un account della struttura, con un accordo sul trattamento dei dati. Se la struttura impone la propria IA con i criteri di Chrome, la scelta delle chat non compare.</div>
       <h3 id="collegare-ia">Collegare un’IA</h3>
       <table>
         <thead><tr><th>Scelta</th><th>Che cosa serve</th><th>Dove va il testo pseudonimizzato</th></tr></thead>
@@ -177,7 +197,7 @@
       </table>
       <p>Restano invariati termini clinici ed eponimi («morbo di Parkinson»), farmaci, dosi e vie, valori ed esami, microrganismi con genere e specie anche in maiuscolo o abbreviati («Chlamydophila pneumoniae», «K. pneumoniae»; un genere che è anche un nome di persona, come Candida, resta protetto solo con la specie), MIC e S/I/R, punteggi, codici ICD, ATC e LOINC, durate. Documenti in 40 lingue europee, con date, codici, titoli e indirizzi nei formati nazionali.</p>
       <h3 id="scansioni">Scansioni e fotografie</h3>
-      <p>Le pagine senza testo e le immagini passano dall’OCR. Se la prima lettura è poco affidabile, l’immagine viene riletta ruotata di 90°, 180° e 270° e si tiene la versione più leggibile (foto scattate di lato, documenti capovolti). Le parole vengono raggruppate in righe in base alla loro posizione, così etichetta e valore di un modulo restano insieme. Le foto piccole vengono ingrandite prima della lettura. Una firma a mano o un timbro sopra un nome stampato fanno leggere lettere sbagliate («Bonettl» per «Bonetti»): una parola molto simile a un nome già presente nel documento viene coperta anch’essa. Quando la lettura resta incerta, <span class="clin">/Clin</span> lo segnala.</p>
+      <p>Le pagine senza testo e le immagini passano dall’OCR. Se la prima lettura è poco affidabile, l’immagine viene riletta ruotata di 90°, 180° e 270° e si tiene la versione più leggibile (foto scattate di lato, documenti capovolti). Le parole vengono raggruppate in righe in base alla loro posizione, così etichetta e valore di un modulo restano insieme. Le foto piccole vengono ingrandite prima della lettura. Una firma a mano o un timbro sopra un nome stampato fanno leggere lettere sbagliate («Bonettl» per «Bonetti»): una parola molto simile a un nome già presente nel documento viene coperta anch’essa. Quando la lettura resta incerta, <span class="clin">Clin</span> lo segnala.</p>
       <div class="callout"><b>Da sapere.</b> Un nome scritto a mano o molto sfocato può sfuggire all’OCR: le pagine scansionate vanno sempre ricontrollate.</div>
       <h3 id="firme">Firme e timbri</h3>
       <p>Una firma identifica chi l’ha fatta anche quando il nome stampato è già coperto, quindi si toglie come un logo:</p>
@@ -201,7 +221,7 @@
         <li>Lo stesso paziente riceve sempre lo stesso codice, in tutti i file e in tutte le sessioni: «Rossi | Mario», «ROSSI MARIO» e «Mario Rossi» sono la stessa persona.</li>
         <li>Con gli agenti il codice è lo stesso in referti, export CSV ed Excel, messaggi HL7 e risorse FHIR, quindi le fonti si possono incrociare.</li>
         <li>Due omonimi con ruoli diversi (il medico Luca Rossi e il paziente Mario Rossi) restano distinti.</li>
-        <li>Ripassare da <span class="clin">/Clin</span> una copia già trattata non la cambia: codici, etichette e date restano identici.</li>
+        <li>Ripassare da <span class="clin">Clin</span> una copia già trattata non la cambia: codici, etichette e date restano identici.</li>
       </ul>
       <h3 id="date">Date</h3>
       <p>Nei percorsi per gli agenti e per la ricerca le date non diventano etichette: vengono spostate in avanti di un intervallo fisso che conserva giorno, mese e giorno della settimana. Intervalli, giorni di terapia, età, stagioni e analisi di sopravvivenza danno gli stessi risultati dei dati reali; nei risultati le date tornano vere. In alternativa si può usare uno spostamento casuale e segreto (<code>clin impostazioni date_calendario no</code>). Nell’app e nell’estensione le date diventano etichette.</p>
@@ -290,7 +310,7 @@
     <!-- ===================================================== 6 -->
     <section id="server">
       <h2>Server e agenti autonomi</h2>
-      <p class="intro">Per un agente che lavora da solo sui dati dell’ospedale (sorveglianza, audit, registri), con la Messages API o con i Claude Managed Agents, <span class="clin">/Clin</span> gira come servizio nella rete dell’ospedale. Tutto ciò che il modello legge è già passato da <span class="clin">/Clin</span>; ciò che uno strumento restituisce al modello va considerato inviato al fornitore.</p>
+      <p class="intro">Per un agente che lavora da solo sui dati dell’ospedale (sorveglianza, audit, registri), con la Messages API o con i Claude Managed Agents, <span class="clin">Clin</span> gira come servizio nella rete dell’ospedale. Tutto ciò che il modello legge è già passato da <span class="clin">Clin</span>; ciò che uno strumento restituisce al modello va considerato inviato al fornitore.</p>
       <h3 id="flusso-server">Flusso</h3>
 <pre><code>Gestionale --export--> /export_raw       (solo Clin, sola lettura)
                             |
@@ -325,7 +345,7 @@
       <h3 id="managed-agents">Con i Claude Managed Agents</h3>
       <ul>
         <li>In ambiente self-hosted: il worker esegue gli strumenti nella rete dell’ospedale.</li>
-        <li><span class="clin">/Clin</span> non va collegato come server MCP dell’agente: i server MCP dei Managed Agents sono chiamati dall’infrastruttura del fornitore, e le tabelle devono restare in locale.</li>
+        <li><span class="clin">Clin</span> non va collegato come server MCP dell’agente: i server MCP dei Managed Agents sono chiamati dall’infrastruttura del fornitore, e le tabelle devono restare in locale.</li>
         <li>Strumenti pochi e personalizzati (leggere le copie dopo <code>/verifica</code>, registrare una segnalazione, salvare una regola dopo <code>/controlla</code>); niente bash, niente lettura libera di file, niente ricerca web.</li>
         <li>Lo stesso nucleo serve il ciclo sulla Messages API, anche via Bedrock o Vertex in regione UE: cambia solo chi gestisce il ciclo dell’agente.</li>
       </ul>
@@ -334,35 +354,83 @@
 <pre><code>python3 -c 'import secrets; print(secrets.token_urlsafe(32))'   # chiave agente, poi chiave ripristino
 python3 clin.py chiave                                          # chiave di cifratura delle tabelle
 docker compose -f deploy/docker-compose.yml up -d</code></pre>
-      <p>Il container di <span class="clin">/Clin</span> è l’unico a montare gli export grezzi e le tabelle; non ha accesso a internet; gira con un utente non privilegiato e file system in sola lettura. Guida completa: <a href="https://github.com/clin-app/clin/blob/main/deploy/README.md">deploy/README.md</a>.</p>
+      <p>Il container di <span class="clin">Clin</span> è l’unico a montare gli export grezzi e le tabelle; non ha accesso a internet; gira con un utente non privilegiato e file system in sola lettura. Guida completa: <a href="https://github.com/clin-app/clin/blob/main/deploy/README.md">deploy/README.md</a>.</p>
+    </section>
+
+    <!-- ===================================================== piattaforma -->
+    <section id="account">
+      <h2>Account e licenze</h2>
+      <p class="intro">Le copie distribuite di <span class="clin">Clin</span> chiedono un account, in ogni versione: quello della propria struttura, oppure uno personale che per ora non costa nulla. Il controllo è una licenza firmata che si verifica sul computer: nessun documento c’entra, e si lavora anche senza rete.</p>
+      <h3 id="account-flusso">Dall’elenco alla licenza</h3>
+      <ol>
+        <li>Il gestore carica nel cruscotto l’elenco di email, nomi e reparti («Account», «Abilita un elenco»): tutto o niente rispetto ai posti liberi, e chi c’è già resta com’è.</li>
+        <li>Ognuno riceve un collegamento valido una volta sola, per email o consegnato dal gestore, e sceglie la password.</li>
+        <li>All’accesso la piattaforma rilascia un gettone e una licenza: struttura, persona, scadenza. La firma è ECDSA P-256; la chiave pubblica è nel programma (<code>accesso.json</code>), quella privata solo sul servizio.</li>
+        <li>La licenza vale 14 giorni e si rinnova da sola ogni giorno. Se il servizio non risponde vale fino alla scadenza; se risponde che l’account è sospeso o l’abbonamento finito, viene tolta subito: al rinnovo o al primo conteggio inviato.</li>
+      </ol>
+      <h3 id="account-personale">Account personale</h3>
+      <p>Quando l’iscrizione è aperta (<code>CLIN_LIBERA=1</code>) chiunque scrive la propria email nella schermata d’accesso, riceve il collegamento e sceglie la password. L’account finisce nella struttura «Clin gratuito». Se più tardi un ospedale lo abilita, passa a quell’ospedale. Chi non completa l’iscrizione entro 14 giorni viene cancellato.</p>
+      <p>L’amministratore può mandare un avviso a tutti gli account, per esempio quando servirà una licenza: compare una volta in estensione, app nel browser, app desktop e <code>clin stato</code>, e se vuole anche per email.</p>
+      <h3 id="account-dove">Come si fa l’accesso</h3>
+      <table>
+        <thead><tr><th>Versione</th><th>Accesso</th></tr></thead>
+        <tbody>
+          <tr><td>Estensione</td><td>La pagina d’accesso si apre all’installazione; poi dall’icona o dal pulsante «Accedi»</td></tr>
+          <tr><td>App nel browser</td><td>Pagina d’accesso prima dell’app. È l’unica che può collegarsi al servizio: quella che legge i documenti resta senza rete</td></tr>
+          <tr><td>App desktop</td><td>Finestra all’avvio; si esce dal menu Aiuto</td></tr>
+          <tr><td>Terminale e agenti</td><td><code>clin accedi</code> nel proprio terminale, con <code>--registrami EMAIL</code> la prima volta; <code>clin esci</code>. L’agente non può farlo al posto della persona</td></tr>
+          <tr><td>Server, Docker</td><td>Licenza per server creata dall’amministratore nella scheda della struttura: variabile <code>CLIN_LICENZA</code>, oppure <code>clin accedi --licenza CODICE</code></td></tr>
+        </tbody>
+      </table>
+      <h3 id="account-senza">Che cosa resta possibile senza licenza</h3>
+      <p>Rimettere i nomi nei documenti già lavorati, dare o negare l’ok alle copie in attesa, proteggere o liberare le cartelle, cancellare le tabelle. Si ferma solo la lavorazione di documenti nuovi: il servizio risponde 402, la guardia non mostra l’originale.</p>
+      <p>Il controllo serve a far rispettare un contratto, non a proteggere i dati: il codice è leggibile e chi lo modifica può toglierlo.</p>
+      <p>Per spiegarlo a chi decide: <a href="ospedali.html">Clin in ospedale</a>.</p>
     </section>
 
     <!-- ===================================================== piattaforma -->
     <section id="piattaforma">
       <h2>Piattaforma: account, cruscotto, Gemini in UE</h2>
-      <p class="intro">Servizio facoltativo per le strutture (cartella <code>piattaforma/</code>): gestisce account e abbonamenti, mostra i conteggi d’uso e fa da tramite verso Gemini. I documenti originali non vi passano mai. Senza account, <span class="clin">/Clin</span> non vi si collega.</p>
+      <p class="intro">Il servizio delle strutture (cartella <code>piattaforma/</code>): gestisce account, licenze e abbonamenti, mostra i conteggi d’uso e, se attivato, fa da tramite verso Gemini. I documenti originali non vi passano mai.</p>
       <h3 id="ruoli">Chi vede che cosa</h3>
       <table>
         <thead><tr><th>Ruolo</th><th>Vede</th><th>Accesso</th></tr></thead>
         <tbody>
           <tr><td>Amministratore</td><td>Tutte le strutture, gli account, gli abbonamenti, i costi, il registro</td><td>Password e codice a 6 cifre</td></tr>
-          <tr><td>Gestore</td><td>Solo la propria struttura, e solo le voci concesse dall’amministratore. Senza struttura: collaboratore che vede tutte le strutture, sempre nei limiti delle voci concesse</td><td>Password e codice a 6 cifre</td></tr>
-          <tr><td>Medico</td><td>Niente cruscotto: usa <span class="clin">/Clin</span></td><td>Email e password dall’estensione</td></tr>
+          <tr><td>Gestore</td><td>Solo la propria struttura, e solo le voci e le misure concesse dall’amministratore. Senza struttura: collaboratore che vede tutte le strutture, sempre nei limiti delle voci concesse</td><td>Password e codice a 6 cifre</td></tr>
+          <tr><td>Medico</td><td>Niente cruscotto: usa <span class="clin">Clin</span></td><td>Email e password, in ogni versione</td></tr>
         </tbody>
       </table>
-      <p>Voci che si concedono una per una: utilizzo, reparti, sistemi (IA, tempi, errori), qualità, elenco degli account, gestione degli account, abbonamento, costi, scaricamento dei dati, registro. I limiti si applicano sul server a ogni domanda, non nella pagina.</p>
+      <p>Voci che si concedono una per una: utilizzo, reparti, sistemi (IA, tempi, errori), qualità, elenco degli account, gestione degli account, abbonamento, costi, scaricamento dei dati, registro. Dentro utilizzo, sistemi, qualità e costi l’amministratore sceglie anche le singole misure, per ogni gestore: per esempio «Documenti protetti» sì e «Account attivi» no. Una misura non concessa non compare in riquadri, grafici, tabelle, avvisi e CSV. I limiti si applicano sul server a ogni domanda, non nella pagina; una misura aggiunta in futuro resta chiusa a chi ha un elenco di misure scelto.</p>
       <h3 id="cruscotto">Che cosa mostra il cruscotto</h3>
       <ul>
         <li><b>Avvisi</b>: ciò che aspetta una decisione, dal più urgente: abbonamenti in scadenza, posti esauriti, reparti fermi, stato del servizio. Ogni avviso spiega che cosa comporta e porta alla voce da modificare.</li>
-        <li><b>Utilizzo</b>: quanto, quando (giorno e ora), con quale funzione, dove (barra laterale o chat), quale tipo di documento, quale lingua, chi continua a usarlo nei mesi.</li>
+        <li><b>Utilizzo</b>: quanto, quando (giorno e ora), con quale funzione, dove (barra laterale, chat, app sul computer, app web, agenti), quale tipo di documento, quale lingua, chi continua a usarlo nei mesi.</li>
         <li><b>Reparti</b>: dal più al meno attivo, account invitati, entrati e attivi.</li>
         <li><b>IA e tempi</b>: quale IA riceve il testo, attesa media e peggiore, errori, gettoni e costo di Gemini.</li>
-        <li><b>Qualità</b>: dati aggiunti o scoperti a mano, utilizzi annullati, avvisi sulle bozze.</li>
+        <li><b>Qualità</b>: dati aggiunti o rimessi in chiaro a mano, coperture confermate, utilizzi annullati, avvisi sulle bozze.</li>
         <li><b>Esplora</b>: ogni misura divisa per una o due voci a scelta, come grafico, tabella o CSV.</li>
         <li><b>Personalizzazione</b>: a che punto è ogni ospedale con elenco del personale, cartelle controllate e adattamento, con i dati coperti prima e dopo (<a href="#ospedale-cruscotto">come si collega</a>).</li>
-        <li><b>Gestione</b>: strutture, posti, scadenze, canoni, inviti, sospensioni, registro delle azioni.</li>
+        <li><b>Gestione</b>: strutture, posti, scadenze, canoni, elenchi di persone da abilitare, inviti, licenze per server, sospensioni, registro delle azioni.</li>
       </ul>
-      <p>I conteggi arrivano dall’estensione (barra laterale e chat). App desktop, app web e agenti non ne inviano.</p>
+      <h3 id="quando-si-conta">Quando si conta un utilizzo</h3>
+      <table>
+        <thead><tr><th>Versione</th><th>Si conta</th><th>Annullato</th></tr></thead>
+        <tbody>
+          <tr><td>Chat (incolla o allega)</td><td>All’ok</td><td>Finestra chiusa senza inserire</td></tr>
+          <tr><td>Barra laterale</td><td>Alla bozza scritta o consegnata alla chat</td><td>Controllo abbandonato</td></tr>
+          <tr><td>App nel browser</td><td>All’ok</td><td>Nuovo lavoro o «Svuota» prima dell’ok</td></tr>
+          <tr><td>App desktop e agenti</td><td>All’ok, uno per documento</td><td>Copia trattenuta</td></tr>
+          <tr><td>Appunti</td><td>All’ok</td><td>Finestra chiusa</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>Un documento che non si riesce a lavorare è un utilizzo «non riuscito». Utilizzi annullati e non riusciti entrano in «Utilizzi», non in documenti protetti, dati coperti e correzioni.</li>
+        <li><b>Dati coperti</b>: dati diversi, non quante volte compaiono. Comprende quelli aggiunti a mano.</li>
+        <li><b>Coperture confermate</b>: dei dati coperti o rimessi in chiaro, la quota che <span class="clin">Clin</span> aveva già deciso bene da sola.</li>
+        <li>Il servizio per i programmi dell’ospedale con una <b>licenza per server</b> non ha una persona dietro e non invia conteggi.</li>
+        <li>Senza rete i conteggi aspettano sul computer, al massimo 200, e partono all’utilizzo successivo.</li>
+      </ul>
       <h3 id="conteggi">Che cosa contiene un conteggio</h3>
       <p>Ora, struttura, reparto, account, funzione, luogo, tipo di documento, IA, lingua, versione, esito e numeri interi: documenti, dati coperti, aggiunti, scoperti, avvisi, durata. Ogni voce ha un elenco chiuso di valori: un testo, un nome di file o un campo in più fanno rifiutare l’invio intero. Dopo 395 giorni (modificabili) il conteggio si stacca dalla persona; cancellando un account, subito.</p>
       <h3 id="lavoratori">Controllo a distanza dei lavoratori</h3>
@@ -376,11 +444,14 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
         <li>La memoria temporanea di Vertex AI va spenta una volta per progetto; <code>piattaforma/server.py verifica</code> controlla che lo sia. La conservazione dei prompt per la verifica degli abusi dipende dal contratto con Google e va esclusa per iscritto.</li>
       </ul>
       <p>L’elaborazione in UE risponde al GDPR, non esonera dal resto: i dati pseudonimizzati restano dati personali, chi offre il servizio è responsabile del trattamento (art. 28) e la struttura valuta DPIA e AI Act per il proprio uso.</p>
-      <h3 id="api-piattaforma">Percorsi per l’estensione</h3>
+      <h3 id="api-piattaforma">Percorsi per le app</h3>
       <table>
         <thead><tr><th>Percorso</th><th>Funzione</th></tr></thead>
         <tbody>
-          <tr><td><code>POST /v1/accesso</code>, <code>POST /v1/esci</code></td><td>Entra con email e password, riceve un gettone; lo annulla</td></tr>
+          <tr><td><code>POST /v1/accesso</code>, <code>POST /v1/esci</code></td><td>Email e password in cambio di un gettone e della <a href="#account">licenza</a>; lo annulla</td></tr>
+          <tr><td><code>POST /v1/registrati</code></td><td>Prima volta o password dimenticata: manda il collegamento se l’email è abilitata, oppure crea un account personale se l’iscrizione è aperta. La risposta è sempre la stessa, così non rivela chi è in elenco</td></tr>
+          <tr><td><code>POST /v1/licenza</code></td><td>Rinnova la licenza con il gettone; 401, 402 o 403 se non spetta più</td></tr>
+          <tr><td><code>GET /v1/chiave</code></td><td>Chiave pubblica con cui le app verificano le licenze</td></tr>
           <tr><td><code>POST /v1/uso</code></td><td>Conteggi d’uso, al massimo 200 per volta</td></tr>
           <tr><td><code>POST /v1/profilo</code></td><td>Otto numeri sulla <a href="#ospedale">personalizzazione</a>, con il codice di collegamento; 401 se il codice è stato sostituito</td></tr>
           <tr><td><code>GET /v1/models</code></td><td>Modello in uso; 402 se l’abbonamento non è attivo</td></tr>
@@ -388,20 +459,20 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
         </tbody>
       </table>
       <h3 id="protezioni-piattaforma">Protezioni</h3>
-      <p>Password con scrypt, mai note a chi amministra (si scelgono da un invito valido 72 ore, una volta sola); secondo fattore obbligatorio per amministratori e gestori; blocco dopo 5 tentativi; sessioni del cruscotto chiuse dopo un’ora di inattività; registro delle azioni per due anni. Archivio in un file SQLite su un disco in UE, adatto a qualche migliaio di account.</p>
+      <p>Password con scrypt, mai note a chi amministra (si scelgono da un invito valido 72 ore, una volta sola); secondo fattore obbligatorio per amministratori e gestori (si inquadra un codice QR; ogni apertura dell’invito genera una chiave nuova); blocco dopo 5 tentativi; sessioni del cruscotto chiuse dopo un’ora di inattività; registro delle azioni per due anni. Archivio in un file SQLite su un disco in UE oppure in MongoDB (<code>CLIN_MONGO</code>), adatto a qualche migliaio di account.</p>
       <p>Prova con dati inventati: <code>python3 piattaforma/demo.py</code>. Messa in servizio: <a href="https://github.com/clin-app/clin/blob/main/deploy/README.md">deploy/README.md</a>.</p>
     </section>
 
     <!-- ===================================================== su misura -->
     <section id="ospedale">
       <h2>Su misura per un ospedale</h2>
-      <p class="intro"><span class="clin">/Clin</span> può imparare il personale, i moduli e il modo di scrivere di un singolo ospedale. Tutto avviene su un computer dell’ospedale: elenco, cartelle e modello adattato non vengono inviati a nessuno.</p>
-      <h3 id="ospedale-passi">I quattro passi</h3>
+      <p class="intro"><span class="clin">Clin</span> può imparare il personale, i moduli e il modo di scrivere di un singolo ospedale. Tutto avviene su un computer dell’ospedale: elenco, cartelle e modello adattato non vengono inviati a nessuno.</p>
+      <h3 id="ospedale-passi">I passi</h3>
       <p>Nell’app desktop, sezione <b>Ospedale</b>: il pulsante in evidenza è sempre il prossimo passo da fare.</p>
       <ol>
-        <li><b>Elenco del personale</b>: file Excel, CSV o testo, oppure incollato. Le colonne (cognome, nome, nome completo, ruolo) si riconoscono da sole; se l’ordine fra nome e cognome è dubbio <span class="clin">/Clin</span> lo chiede. Si aggiungono anche i nomi delle sedi.</li>
-        <li><b>Cartelle di esempio</b>: <span class="clin">/Clin</span> sceglie a caso 30 documenti dalla cartella indicata. Una persona ne controlla almeno 10, meglio tutti: un clic toglie un’evidenziazione sbagliata, una selezione aggiunge il dato mancante.</li>
-        <li><b>Adattamento</b>: <span class="clin">/Clin</span> ricava le etichette dei moduli seguite sempre da un dato personale e riallena gli ultimi strati di CLINER. Metà delle cartelle controllate non viene mai usata per imparare: serve a misurare prima e dopo.</li>
+        <li><b>Elenco del personale</b>: file Excel, CSV o testo, oppure incollato. Le colonne (cognome, nome, nome completo, ruolo) si riconoscono da sole; se l’ordine fra nome e cognome è dubbio <span class="clin">Clin</span> lo chiede. Si aggiungono anche i nomi delle sedi.</li>
+        <li><b>Cartelle di esempio</b>: <span class="clin">Clin</span> sceglie a caso 30 documenti dalla cartella indicata. Una persona ne controlla almeno 10, meglio tutti: un clic toglie un’evidenziazione sbagliata, una selezione aggiunge il dato mancante.</li>
+        <li><b>Adattamento</b>: <span class="clin">Clin</span> ricava le etichette dei moduli seguite sempre da un dato personale e riallena gli ultimi strati di CLINER. Metà delle cartelle controllate non viene mai usata per imparare: serve a misurare prima e dopo.</li>
         <li><b>Altri computer</b>: un file <code>.clin</code> cifrato con password porta elenco, campi e modello adattato sulle altre postazioni e sul server.</li>
       </ol>
       <h3 id="ospedale-personale">Come viene riconosciuto il personale</h3>
@@ -414,7 +485,7 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
         <li><b>Due controlli automatici</b>: il modello adattato si tiene solo se sulle cartelle mai viste gli errori non aumentano (dati sfuggiti al massimo 1% in più, compensati da meno parole coperte per sbaglio) e se non peggiora su altri documenti. In caso contrario resta quello di prima.</li>
         <li><b>Si può ripetere</b> con cartelle nuove, per esempio di un altro reparto: riparte dall’adattamento già fatto.</li>
         <li><b>Reversibile</b>: un interruttore torna a CLINER originale. Il file adattato contiene solo gli strati cambiati (circa 55 MB).</li>
-        <li><b>Cartelle cancellate</b>: finito l’adattamento, i testi di esempio si cancellano dalla cartella dati di <span class="clin">/Clin</span>. Gli originali scelti non vengono toccati.</li>
+        <li><b>Cartelle cancellate</b>: finito l’adattamento, i testi di esempio si cancellano dalla cartella dati di <span class="clin">Clin</span>. Gli originali scelti non vengono toccati.</li>
       </ul>
       <p>Prova su un ospedale inventato, con moduli e sigle tutti suoi (<code>addestramento/prova_ospedale.py</code>, 40 cartelle mai viste): con 30 cartelle controllate e circa 3 minuti di allenamento su un Mac recente.</p>
       <table>
@@ -428,6 +499,22 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
       </table>
       <p>La colonna che conta di più è quella delle cartelle: con 12 dati per documento, l’88% di dati coperti lascia pulita una cartella su 40. Anche dopo l’adattamento 5 cartelle su 40 hanno ancora un dato in chiaro, ed è il motivo dell’<a href="#approvazione">ok di una persona</a>.</p>
       <p>È un modulo solo, sempre uguale: in un ospedale vero, con documenti più vari, il risultato cambia. Per questo l’app mostra la misura fatta sulle cartelle di quell’ospedale.</p>
+      <h3 id="ospedale-impara">Imparare dalle correzioni</h3>
+      <p>Facoltativo e spento all’inizio («Impara dalle correzioni», nella stessa sezione). Quando una persona copre a mano un dato sfuggito, nella pagina dell’ok o nell’app desktop, <span class="clin">Clin</span> ne ricava:</p>
+      <table>
+        <thead><tr><th>Che cosa</th><th>Quando</th><th>Effetto</th></tr></thead>
+        <tbody>
+          <tr><td>La voce del modulo che precede il dato</td><td>In 2 documenti diversi, con lo stesso tipo di dato</td><td>Diventa da sola un campo: ciò che la segue è coperto. Si toglie da «Vedi e correggi» e non ritorna</td></tr>
+          <tr><td>Una parola coperta più volte</td><td>In 3 documenti diversi</td><td>Proposta come personale o sede: decide una persona</td></tr>
+          <tr><td>Il documento corretto</td><td>Con almeno 10 da parte</td><td>Diventa una cartella di esempio da controllare; poi l’adattamento riparte, con la stessa misura e la stessa regola per tenerlo</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>Da solo può coprire di più, mai di meno. Le date non diventano campi: potrebbero essere quelle di un esame.</li>
+        <li>Voci e parole non ancora confermate sono conservate come impronte con chiave (HMAC), non in chiaro.</li>
+        <li>I documenti corretti, invece, sono in chiaro, come le cartelle di esempio: al massimo 30, per 90 giorni, con permessi 600 e cifrati se c’è <code>CLIN_CHIAVE</code>. Spegnendo si cancellano.</li>
+        <li>Vale per quel computer; gli altri lo ricevono con il profilo <code>.clin</code>. Estensione, app nel browser e plugin non ne fanno uso.</li>
+      </ul>
       <h3 id="ospedale-cruscotto">Seguire l’avanzamento dal cruscotto</h3>
       <p>Chi ha un <a href="#piattaforma">account della struttura</a> vede nella voce «Personalizzazione» a che punto è ogni ospedale. Il computer si collega con un codice creato lì, mostrato una volta sola; un codice nuovo annulla il precedente. Partono otto numeri interi: persone, sedi, campi, cartelle, cartelle controllate, dati coperti prima e dopo, modello adattato sì o no. Qualsiasi altra cosa viene rifiutata.</p>
       <h3 id="ospedale-terminale">Da terminale</h3>
@@ -437,6 +524,7 @@ clin ospedale campo "Nosogr. int."       # --tipo Persona, Telefono, Indirizzo�
 clin ospedale esempi ~/cartelle_tipiche  # poi il controllo si fa nell'app
 clin ospedale prepara                    # una volta: pacchetto per l'adattamento
 clin ospedale adatta
+clin ospedale impara si                  # ricorda le correzioni fatte a mano; no smette e cancella i documenti da parte
 clin ospedale esporta ospedale.clin      # chiede la password; installa la rilegge
 clin ospedale installa ospedale.clin
 clin ospedale collega                    # codice del cruscotto; scollega, stato, svuota --conferma</code></pre>
@@ -453,7 +541,7 @@ clin ospedale collega                    # codice del cruscotto; scollega, stato
       <h2>Sicurezza dei dati locali</h2>
       <ul>
         <li><b>Nessuna connessione verso l’esterno</b> durante l’elaborazione; la rete serve all’installazione (pacchetti in versione fissa, modelli con impronta SHA-256 verificata), alla <a href="#barra">barra laterale</a> per mandare all’IA scelta il testo approvato e, se collegato, all’<a href="#piattaforma">account della struttura</a> per i conteggi.</li>
-        <li><b>Tabelle di corrispondenza</b> nella cartella dati (<code>CLIN_DATI</code>, predefinita <code>~/.clin</code>), permessi 600; sul server cifrate con <code>CLIN_CHIAVE</code>. Senza la chiave <span class="clin">/Clin</span> si ferma: non riparte mai con una tabella vuota che sovrascriverebbe quella esistente.</li>
+        <li><b>Tabelle di corrispondenza</b> nella cartella dati (<code>CLIN_DATI</code>, predefinita <code>~/.clin</code>), permessi 600; sul server cifrate con <code>CLIN_CHIAVE</code>. Senza la chiave <span class="clin">Clin</span> si ferma: non riparte mai con una tabella vuota che sovrascriverebbe quella esistente.</li>
         <li><b>Scritture concorrenti</b>: due processi che assegnano codici insieme non si cancellano a vicenda; le tabelle vengono fuse al salvataggio.</li>
         <li><b>Modello locale</b>: CLINER su un socket accessibile solo all’utente, senza porte di rete; con Ollama è ammesso soltanto 127.0.0.1.</li>
         <li><b>Registro</b> (<code>registro.jsonl</code>): ora, operazione, dimensione e impronta dell’ingresso, esito. Nessun dato personale.</li>
@@ -493,6 +581,7 @@ irm https://clin-app.github.io/clin/install.ps1 | iex                    # app d
           <tr><td><code>proteggi</code> / <code>attiva</code> / <code>disattiva</code></td><td>Protezione della cartella, senza creare le copie</td></tr>
           <tr><td><code>ner installa</code> / <code>ner stato</code></td><td>Modello locale CLINER: scarica o aggiorna (impronta verificata) / mostra quello attivo</td></tr>
           <tr><td><code>ospedale AZIONE</code></td><td>Personale, cartelle di esempio e adattamento di CLINER (<a href="#ospedale-terminale">azioni</a>)</td></tr>
+          <tr><td><code>accedi [--registrami EMAIL]</code> / <code>esci</code></td><td>Account della struttura su questo computer (<a href="#account">Account e licenze</a>)</td></tr>
           <tr><td><code>installa</code> / <code>disinstalla</code></td><td>Skill e guardia negli agenti presenti / rimozione</td></tr>
           <tr><td><code>dimentica</code></td><td>Cancella le tabelle di corrispondenza</td></tr>
         </tbody>
@@ -502,7 +591,7 @@ irm https://clin-app.github.io/clin/install.ps1 | iex                    # app d
     <!-- ===================================================== anonimato -->
     <section id="anonimato">
       <h2>Anonimato e linee guida europee</h2>
-      <p>Le <b>Linee guida EDPB 02/2026 sull’anonimizzazione</b> (7 luglio 2026) dicono quando un dato smette di essere personale: quando la probabilità di riconoscere la persona è, nella realtà, insignificante per tutti quelli che possono riceverlo. Togliere nomi e codici non basta. <span class="clin">/Clin</span> si adegua così.</p>
+      <p>Le <b>Linee guida EDPB 02/2026 sull’anonimizzazione</b> (7 luglio 2026) dicono quando un dato smette di essere personale: quando la probabilità di riconoscere la persona è, nella realtà, insignificante per tutti quelli che possono riceverlo. Togliere nomi e codici non basta. <span class="clin">Clin</span> si adegua così.</p>
       <h3 id="cosa-produce">Che cosa produce Clin, detto con le parole giuste</h3>
       <table class="testo">
         <thead><tr><th>Uscita</th><th>Che cos’è per il GDPR</th></tr></thead>
@@ -512,7 +601,7 @@ irm https://clin-app.github.io/clin/install.ps1 | iex                    # app d
           <tr><td>Tabelle «Verso l’anonimato»</td><td>Anonime <b>solo se</b> la verifica dei tre criteri lo dice, e solo per chi non conserva gli originali (par. 37).</td></tr>
         </tbody>
       </table>
-      <p>Per questo <span class="clin">/Clin</span> non chiama «anonimo» un file solo perché è senza chiave (par. 40: non usare «anonimo» se le persone restano identificabili).</p>
+      <p>Per questo <span class="clin">Clin</span> non chiama «anonimo» un file solo perché è senza chiave (par. 40: non usare «anonimo» se le persone restano identificabili).</p>
       <h3 id="tre-criteri">I tre criteri, verificati su ogni tabella</h3>
       <table class="testo">
         <thead><tr><th>Criterio</th><th>Che cosa controlla Clin</th></tr></thead>
@@ -523,7 +612,7 @@ irm https://clin-app.github.io/clin/install.ps1 | iex                    # app d
           <tr><td>Nessuna inferenza (par. 67)</td><td>Gruppi in cui almeno il 90% delle persone ha lo stesso valore sanitario (Esempio 12); valore uguale per tutti, che rivela il dato a chi sa che la persona è nel dataset</td></tr>
         </tbody>
       </table>
-      <p>L’approccio è quello <b>semplificato</b> (par. 48): non considera chi riceverà i dati né con quali mezzi, quindi è prudente. Un esito «non anonimo» non è definitivo: il titolare può proseguire con l’approccio contestuale (par. 96). Un esito «anonimo» va rivalutato nel tempo (par. 35). Gli esempi 10, 12 e 24 delle linee guida sono nei test di <span class="clin">/Clin</span> e danno l’esito che le linee guida indicano.</p>
+      <p>L’approccio è quello <b>semplificato</b> (par. 48): non considera chi riceverà i dati né con quali mezzi, quindi è prudente. Un esito «non anonimo» non è definitivo: il titolare può proseguire con l’approccio contestuale (par. 96). Un esito «anonimo» va rivalutato nel tempo (par. 35). Gli esempi 10, 12 e 24 delle linee guida sono nei test di <span class="clin">Clin</span> e danno l’esito che le linee guida indicano.</p>
       <h3 id="generalizzare">Rendere i dati meno precisi</h3>
       <p>Nella scheda Ricerca, «Verso l’anonimato» non crea alcuna chiave e abbassa la precisione di ciò che altri possono conoscere:</p>
       <table class="testo">
@@ -543,7 +632,7 @@ irm https://clin-app.github.io/clin/install.ps1 | iex                    # app d
     <!-- ===================================================== modelli DPO -->
     <section id="modelli">
       <h2>Modelli per il DPO</h2>
-      <p class="intro">Tre documenti Word già impostati sul funzionamento di <span class="clin">/Clin</span>. Le parti da completare sono evidenziate. Sono tracce di lavoro, non pareri legali: li approvano il titolare e il DPO.</p>
+      <p class="intro">Tre documenti Word già impostati sul funzionamento di <span class="clin">Clin</span>. Le parti da completare sono evidenziate. Sono tracce di lavoro, non pareri legali: li approvano il titolare e il DPO.</p>
       <table>
         <thead><tr><th>Modello</th><th>Quando serve</th><th>Riferimenti</th></tr></thead>
         <tbody>
@@ -560,8 +649,8 @@ irm https://clin-app.github.io/clin/install.ps1 | iex                    # app d
       <h2>Limiti e responsabilità</h2>
       <ul>
         <li>I dati pseudonimizzati restano dati personali (GDPR, considerando 26; Linee guida EDPB 02/2026): servono comunque base giuridica, DPIA (<a href="#modelli">modelli</a>) e, per i fornitori di IA, un accordo sul trattamento. Quando un file può dirsi anonimo: <a href="#anonimato">Anonimato e linee guida europee</a>.</li>
-        <li><span class="clin">/Clin</span> riduce il rischio; non sostituisce la verifica di chi lo usa. Le pagine lette con l’OCR richiedono sempre un controllo visivo.</li>
-        <li>Il controllo in uscita del servizio confronta solo dati già visti da <span class="clin">/Clin</span>; i nomi mai incontrati si riconoscono dalle regole e dal modello locale.</li>
+        <li><span class="clin">Clin</span> riduce il rischio; non sostituisce la verifica di chi lo usa. Le pagine lette con l’OCR richiedono sempre un controllo visivo.</li>
+        <li>Il controllo in uscita del servizio confronta solo dati già visti da <span class="clin">Clin</span>; i nomi mai incontrati si riconoscono dalle regole e dal modello locale.</li>
         <li>Un nome presente nel nome di un file originale resta visibile negli elenchi della cartella; le copie hanno nomi già ripuliti.</li>
         <li>Strumenti MCP di terze parti che leggono file non passano dalla guardia.</li>
         <li>Uno strumento che segnala problemi sul singolo paziente può rientrare tra i dispositivi medici (MDR) e tra i sistemi ad alto rischio dell’AI Act: la valutazione regolatoria spetta a chi lo mette in uso.</li>
@@ -569,48 +658,10 @@ irm https://clin-app.github.io/clin/install.ps1 | iex                    # app d
       <div class="callout lime"><b>Codice aperto.</b> Ogni regola descritta qui si può leggere e verificare nel <a href="https://github.com/clin-app/clin">repository</a>, con i test che la mettono alla prova.</div>
     </section>
 
-    <p class="doc-foot"><span class="clin">/Clin</span> · Guida tecnica · Licenza AGPL-3.0 · <a href="./">Torna alla pagina principale</a></p>
+    <p class="doc-foot"><span class="clin">Clin</span> · Guida tecnica · Licenza AGPL-3.0 · <a href="./">Torna alla pagina principale</a></p>
   </article>
 </div>
 
-<script>
-// indice costruito dai titoli: capitoli (h2 nelle sezioni) e paragrafi (h3 con id); evidenzia il capitolo in lettura
-(() => {
-  const toc = document.querySelector('.toc');
-  const secs = [...document.querySelectorAll('.doc-body section[id]')];
-  const list = document.createElement('ol');
-  secs.forEach((sec, i) => {
-    const h2 = sec.querySelector('h2');
-    h2.insertAdjacentHTML('afterbegin', `<span class="num">${String(i + 1).padStart(2, '0')}</span>`);
-    const li = document.createElement('li');
-    li.innerHTML = `<a href="#${sec.id}">${h2.lastChild.textContent.trim()}</a>`;
-    const subs = [...sec.querySelectorAll('h3[id]')];
-    if (subs.length) li.insertAdjacentHTML('beforeend', '<ol>' + subs.map(h => `<li><a href="#${h.id}">${h.textContent}</a></li>`).join('') + '</ol>');
-    list.appendChild(li);
-  });
-  toc.innerHTML = '<p>Indice</p>';
-  toc.appendChild(list);
-  const mobile = document.createElement('details');
-  mobile.innerHTML = '<summary>Indice della guida</summary>';
-  mobile.appendChild(list.cloneNode(true));
-  toc.appendChild(mobile);
-  mobile.addEventListener('click', e => { if (e.target.closest('a')) mobile.open = false; });
-  const links = new Map([...list.querySelectorAll(':scope > li > a')].map(a => [a.getAttribute('href').slice(1), a]));
-  let current = '';
-  const mark = () => {   // capitolo in lettura: l'ultimo il cui titolo ha superato un terzo dello schermo
-    const line = innerHeight / 3;
-    const sec = secs.filter(x => x.getBoundingClientRect().top <= line).pop() || secs[0];
-    if (sec.id === current) return;
-    current = sec.id;
-    links.forEach(a => a.classList.remove('on'));
-    links.get(sec.id)?.classList.add('on');
-  };
-  addEventListener('scroll', mark, { passive: true });
-  // aperta da «Approfondisci»: porta al capitolo (l'indice e' costruito dopo il caricamento)
-  const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-  if (target) target.scrollIntoView({ behavior: 'instant', block: 'start' });
-  mark();
-})();
-</script>
+<script src="guida.js?v=20261217c"></script>
 </body>
 </html>

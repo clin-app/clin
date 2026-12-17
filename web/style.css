@@ -8,7 +8,7 @@
 
 :root {
   --ink: #0f1210; --ink-2: #50544f; --ink-3: #6c706b;
-  --page: #f5f5f4; --bg: #ffffff; --soft: #f7f7f6; --soft-2: #efefed; --line: #ebebe9;
+  --page: #f5f5f4; --bg: #ffffff; --soft: #f7f7f6; --soft-2: #efefed; --line: transparent;
   --lime: #d4f06b; --lime-2: #c6e555; --lime-bg: #f8fce9; --lime-l: #a8ca36; --forest-2: #2e6b3c;
   --warn: #8a4b06; --bad: #b3322f;
   --r: 18px; --r-sm: 12px;
@@ -76,7 +76,7 @@ main {
 .text-2 { margin: 0; }
 .or { margin: 16px 0 8px; }
 .notes:empty { display: none; }
-.indizi { margin: 12px 0; padding: 12px 14px; border-radius: var(--r-sm); background: #fff7ea; box-shadow: inset 0 0 0 1px #f1d9ad; }
+.indizi { margin: 12px 0; padding: 12px 14px; border-radius: var(--r-sm); background: #fff7ea;  }
 .indizi ul { margin: 8px 0 0; padding: 0; list-style: none; }
 .indizi li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; overflow-wrap: anywhere; }
 .indizi small { display: block; color: var(--warn); }
@@ -87,7 +87,7 @@ main {
 
 .pick {
   display: grid; justify-items: center; gap: 4px; background: var(--bg); border-radius: var(--r-sm); padding: 22px 16px;
-  border: 1px dashed #cfd1cc; cursor: pointer; text-align: center; transition: border-color .15s, background-color .15s;
+  border: 0; cursor: pointer; text-align: center; transition: border-color .15s, background-color .15s;
 }
 .pick:hover { border-color: var(--lime-l); background: var(--lime-bg); }
 .pick-ico {
@@ -310,3 +310,12 @@ canvas { width: 100%; height: auto; border-radius: var(--r-sm); background: var(
 .st-warn p { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #fef3e8; color: var(--warn); font-size: 14px; }
 @media (max-width: 440px) { .seg .n { display: none; } }   /* tre schede: sul telefono senza numeri, il logo resta libero */
 .st-warn p.ok { background: #e6f6e8; color: var(--forest-2); }
+
+/* Niente linee fra le zone (--line trasparente): le separano lo spazio e superfici morbide */
+.btn, .chip { background: var(--soft-2); } .btn:hover, .chip:hover { background: #e7e7e4; }
+.pick, textarea, select, .lang, .st-mode label, .st-pass input, .st-cols select, .ph-edit input { background-color: var(--soft); }
+.seg button[aria-selected="true"] { box-shadow: 0 1px 3px rgba(15,18,16,.08); }
+@media (min-width: 1040px) { .tab .card { background: var(--soft); } .card .pick, .card textarea, .card select, .card .st-mode label, .card .st-pass input { background-color: var(--bg); } }
+
+.annuncio { display: grid; gap: 12px; justify-items: start; color: var(--warn); }
+.annuncio[hidden] { display: none; }
