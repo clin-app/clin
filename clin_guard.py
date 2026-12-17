@@ -272,11 +272,14 @@ def anonymized_copy(path: Path) -> Path:
     st = path.stat()
     key = hashlib.sha256(f"ok|{path.resolve()}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest()[:24]
     # niente nome originale nel percorso
-    return clin_approva.passa(READS_DIR, f"{key}.txt", str(path.resolve()), lambda: _reading_text(path), ATTESA_LETTURA)
+    return clin_approva.passa(READS_DIR, f"{key}.txt", str(path.resolve()), lambda: testo_per_ia(path), ATTESA_LETTURA)
 
 
-def _reading_text(path: Path) -> str:
+def testo_per_ia(path: Path, allowed_roots=None) -> str:
+    """Il testo pseudonimizzato di un documento, con la sua intestazione: lo stesso per l'hook e per lo strumento MCP."""
     import clin
+    import clin_accesso
+    clin_accesso.richiedi()
     from clin_text import anonymize_file
     # stessa tabella segnaposto della modalita' appunti: [PAZIENTE_1] e' la stessa
     # persona in ogni file letto nella sessione
@@ -284,7 +287,7 @@ def _reading_text(path: Path) -> str:
     import anonymize_engine
     import clin_settings
     anonymize_engine.DATE_SHIFT = clin_settings.date_shift()
-    res = anonymize_file(path, allowed_roots=None, previous=previous)
+    res = anonymize_file(path, allowed_roots=allowed_roots, previous=previous)
     clin.save_mapping(res.mapping)
     header = (f"[Documento pseudonimizzato in locale da Clin. {res.summary()} "
               "I segnaposto tra parentesi quadre sostituiscono dati personali."
@@ -308,6 +311,7 @@ def on_read(data: dict) -> None:
         return
     if not raw or not needs_guard(path) or not path.exists():
         return
+    import clin_accesso
     import clin_approva
     from clin_text import SUPPORTED_SUFFIXES
     if path.suffix.lower() not in SUPPORTED_SUFFIXES:
@@ -317,7 +321,7 @@ def on_read(data: dict) -> None:
         return
     try:
         copy = anonymized_copy(path)
-    except clin_approva.Attesa as exc:
+    except (clin_approva.Attesa, clin_accesso.Accesso) as exc:
         _deny(str(exc))
         return
     except Exception as exc:  # mai l'originale: in caso di errore si nega

@@ -73,14 +73,17 @@ def deposito(destinazione: Path) -> Path:
     return d
 
 
-def segna(dep: Path, originali: Dict[str, str], percorso: str = "", sovrascrivi: bool = True) -> None:
+def segna(dep: Path, originali: Dict[str, str], percorso: str = "", sovrascrivi: bool = True, uso: Optional[Dict[str, dict]] = None) -> None:
     """Da quale documento viene ogni copia: serve alla persona per riconoscerla e per rifarla. Un'eventuale
-    risposta data a una versione precedente non vale piu'."""
+    risposta data a una versione precedente non vale piu'. `uso`: numeri per il cruscotto (clin_accesso.conta), per copia."""
     meta = _leggi(dep / META, {})
     meta.setdefault("originali", {}).update(originali)
     if percorso:
         meta["percorso"] = percorso
     meta["sovrascrivi"] = sovrascrivi
+    for rel in originali:      # una copia rifatta tiene il conto delle parole gia' coperte a mano
+        prima = meta.setdefault("uso", {}).get(rel, {})
+        meta["uso"][rel] = {**({"aggiunti": prima["aggiunti"]} if "aggiunti" in prima else {}), **(uso or {}).get(rel, {})}
     _scrivi(dep / META, meta)
     no = _leggi(dep / TRATTENUTI, [])
     if set(no) & set(originali):
@@ -123,6 +126,34 @@ def indizi(v: Dict[str, Any]) -> List[Dict[str, Any]]:
     return clin_indizi.trova(testo(v))
 
 
+def uso_di(risultati, canale: str = "agenti") -> Dict[str, dict]:
+    """Numeri per il cruscotto da un'elaborazione (anonymize_engine.FileResult), per file prodotto."""
+    return {Path(r.output_path): {"canale": canale, "durata": r.durata, **({"coperti": len(r.distinti)} if r.distinti else {})} for r in risultati if r.ok and r.output_path}
+
+
+def conta_errori(risultati, canale: str = "agenti") -> None:
+    import clin_accesso
+    for r in risultati:
+        if r.error and r.error != "Operazione annullata.":
+            clin_accesso.conta(clin_accesso.formato_di(r.input_path.name), "errore", canale, durata=r.durata)
+
+
+# in una copia di testo: segnaposto, codici dei pazienti e date spostate di 400 anni
+COPERTO = re.compile(r"\[[A-Z_]+_\d+\]|\b(?:PAZ|IDC?|MED|OPE|PER)-\w{4,}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]2[2-9]\d\d\b|\b2[2-9]\d\d-\d\d-\d\d\b")
+
+
+def _conta(v: Dict[str, Any], ok: bool) -> None:
+    import clin_accesso
+    dep, rel = v["id"].split("/", 1)
+    meta = _leggi(radice() / dep / META, {})
+    uso = meta.get("uso", {}).get(rel, {})
+    if ok:      # una versione nuova dello stesso documento ricomincia da capo
+        meta.get("uso", {}).pop(rel, None)
+        _scrivi(radice() / dep / META, meta)
+    uso.setdefault("coperti", len(set(COPERTO.findall(testo(v)))))
+    clin_accesso.conta(clin_accesso.formato_di(v["originale"]), "ok" if ok else "annullato", **uso)
+
+
 def decidi(ident: str, vista: str, ok: bool) -> Path:
     """La risposta della persona sulla copia con impronta `vista` (quella che ha avuto davanti)."""
     import clin_api
@@ -134,6 +165,7 @@ def decidi(ident: str, vista: str, ok: bool) -> Path:
         rel = v["file"].relative_to(dep).as_posix()
         no = [r for r in _leggi(dep / TRATTENUTI, []) if r != rel]
         clin_api._audit("approvazione", v["file"].read_bytes(), esito="ok" if ok else "trattenuto")
+        _conta(v, ok)
         if not ok:
             _scrivi(dep / TRATTENUTI, no + [rel])
             return v["file"]
@@ -148,6 +180,23 @@ def decidi(ident: str, vista: str, ok: bool) -> Path:
         os.replace(tmp, dest)
         _scrivi(dep / TRATTENUTI, no)
         return dest
+
+
+def _impara(testo_copia: str, parola: str, v: Dict[str, Any]) -> None:
+    try:
+        import clin_impara
+        clin_impara.registra(testo_copia, parola, v["originale"] or v["id"])
+    except Exception as exc:        # coprire conta piu' di imparare (il plugin non ha nemmeno il modulo)
+        if not isinstance(exc, ImportError):
+            print(f"Clin: correzione non imparata ({type(exc).__name__}).", file=sys.stderr)
+
+
+def _aggiunto(ident: str) -> None:
+    dep, rel = ident.split("/", 1)
+    meta = _leggi(radice() / dep / META, {})
+    uso = meta.setdefault("uso", {}).setdefault(rel, {})
+    uso["aggiunti"] = uso.get("aggiunti", 0) + 1
+    _scrivi(radice() / dep / META, meta)
 
 
 def copri(ident: str, parola: str) -> None:
@@ -167,6 +216,8 @@ def copri(ident: str, parola: str) -> None:
             raise ValueError("Parola non trovata nel testo.")
         clin.save_mapping(reg.mapping)
         v["file"].write_text(nuovo, encoding="utf-8")
+        _impara(vecchio, parola, v)
+        _aggiunto(ident)
         return
     orig = Path(v["originale"])
     if not v["percorso"] or not orig.is_file():
@@ -176,6 +227,8 @@ def copri(ident: str, parola: str) -> None:
     if t.strip() and parola.casefold() not in " ".join(t.split()).casefold():
         raise ValueError("Parola non trovata nel documento.")
     tool_crea_copie_anonime({"percorso": str(orig if orig.parent == base else base)}, uscita=Path(v["deposito"]), parole={str(orig): [parola]}, secondi=0)
+    _impara(t, parola, v)
+    _aggiunto(ident)
 
 
 def attendi(dep: Path, secondi: float, rel: Optional[str] = None) -> None:
@@ -191,6 +244,20 @@ CHIEDI = ("L'utente deve controllarla nella finestra di Clin e premere Â«Ok, puÃ
           "nel proprio terminale). Non approvare al suo posto e non cercare altre strade: dirglielo e ripetere dopo la sua risposta.")
 
 
+def cronometra(crea: Callable[[], Any], originale: str) -> tuple:
+    """Il lavoro e quanti millisecondi e' durato; se non riesce, il cruscotto conta un errore."""
+    import clin_accesso
+    inizio = time.monotonic()
+    ms = lambda: int((time.monotonic() - inizio) * 1000)
+    try:
+        return crea(), ms()
+    except clin_accesso.Accesso:
+        raise
+    except Exception:
+        clin_accesso.conta(clin_accesso.formato_di(originale), "errore", durata=ms())
+        raise
+
+
 def passa(destinazione: Path, rel: str, originale: str, crea: Callable[[], Any], secondi: float) -> Path:
     """Un solo contenuto: lo mette in attesa, chiede alla persona e restituisce il file approvato. Senza ok: Attesa."""
     dest = Path(destinazione) / rel
@@ -198,9 +265,9 @@ def passa(destinazione: Path, rel: str, originale: str, crea: Callable[[], Any],
         return dest
     dep = deposito(destinazione)
     if not (dep / rel).is_file():
-        dati = crea()
+        dati, ms = cronometra(crea, originale)
         (dep / rel).write_bytes(dati.encode("utf-8") if isinstance(dati, str) else dati)
-        segna(dep, {rel: originale})
+        segna(dep, {rel: originale}, uso={rel: {"durata": ms}})
     stato = next(v["stato"] for v in voci(dep) if v["id"] == f"{dep.name}/{rel}")
     if stato == "attesa" and apri():
         attendi(dep, secondi, rel)

@@ -966,6 +966,7 @@ def anonymize_table(
             result.detected_names.extend(getattr(sheet, "detected", [])[:200])
             for plan in plans.values():
                 result.redactions += 1
+                result.distinti.add(f"{plan.category}|{plan.new_value}")
                 result.per_category[plan.category] = (
                     result.per_category.get(plan.category, 0) + 1
                 )

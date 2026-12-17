@@ -3,6 +3,7 @@
 Clin - comando unico per l'uso con le IA.
 
     python3 clin.py                      apre l'applicazione grafica
+    python3 clin.py accedi               entra con l'account della propria struttura (serve per usare Clin)
     python3 clin.py testo FILE           stampa il testo pseudonimizzato (segnaposto)
     python3 clin.py appunti              pseudonimizza il testo copiato negli appunti
     python3 clin.py approva              controlla cio' che aspetta un ok prima di arrivare all'IA
@@ -39,6 +40,8 @@ import os
 import platform
 import subprocess
 import sys
+import time
+import re
 from pathlib import Path
 from typing import Optional
 
@@ -117,6 +120,44 @@ def load_mapping() -> dict:
 # --------------------------------------------------------------------------
 # Comandi
 # --------------------------------------------------------------------------
+# comandi che lavorano su documenti: servono un account e una licenza (clin_accesso.py). Restano sempre liberi la
+# protezione delle cartelle, l'ok di una persona e tutto cio' che rimette o cancella i dati veri.
+CON_ACCESSO = {"testo", "appunti", "copie", "pseudonimizza", "immagine", "anonimato", "ospedale", "servizio"}
+
+
+def cmd_accedi(a) -> int:
+    """Entra con l'account. Email e password le scrive la persona: un agente non puo' farlo al suo posto."""
+    import getpass
+    import clin_accesso
+    if a.licenza:
+        d = clin_accesso.usa_licenza(a.licenza)
+        print(f"Licenza per server attiva: {d['struttura']}, fino al {d['fino']}.")
+        return 0
+    if not clin_accesso.serve():
+        print("Questa copia di Clin non richiede un account.")
+        return 0
+    if a.registrami:
+        spedita = clin_accesso.registrati(a.registrami)
+        print("Fra poco arriva un messaggio per scegliere la password. Se non arriva, guardare fra la posta indesiderata." if spedita
+              else "Il collegamento per scegliere la password lo manda chi gestisce Clin nella struttura: chiederlo lì.")
+        return 0
+    if not sys.stdin.isatty():
+        raise ValueError("L'accesso lo fa una persona, in un terminale o nell'app Clin.")
+    email, password = input("Email: "), getpass.getpass("Password: ")
+    if not clin_accesso.entra(email, password):
+        clin_accesso.entra(email, password, input("Codice di verifica: "))
+    d = clin_accesso.licenza()
+    print(f"Benvenuto in Clin: {d['nome']}, {d['struttura']}. Licenza valida fino al {d['fino']}, si rinnova da sola.")
+    return 0
+
+
+def cmd_esci(a) -> int:
+    import clin_accesso
+    clin_accesso.esci()
+    print("Uscita fatta: su questo computer serve di nuovo l'accesso.")
+    return 0
+
+
 ATTESA_COMANDO = 90      # secondi: gli agenti interrompono un comando dopo due minuti
 
 
@@ -175,12 +216,17 @@ def clip_anonymize(chiedi=None) -> str:
     # la numerazione prosegue dalla volta precedente: piu' incolla nella
     # stessa chat restano coerenti ([PAZIENTE_1] e' sempre la stessa persona)
     previous = load_mapping()
+    inizio = time.monotonic()
     res = anonymize_text(text, previous=previous,
                          names=[v for k, v in previous.items() if k.startswith("[PAZIENTE_")])
+    ms = int((time.monotonic() - inizio) * 1000)
     save_mapping(res.mapping)
     clipboard_set(IN_ATTESA)
     if chiedi:
         testo = chiedi(res.text)
+        import clin_accesso
+        import clin_approva
+        clin_accesso.conta("testo", "annullato" if testo is None else "ok", "computer", coperti=len(set(clin_approva.COPERTO.findall(res.text))), durata=ms)
         if testo is None:
             raise ValueError("Testo trattenuto: negli appunti non c'è nulla da incollare.")
     else:
@@ -497,7 +543,9 @@ def cmd_avvia(a) -> int:
     """Quello che fa /clin, in un solo comando: protegge la cartella e crea le copie anonime."""
     from clin_mcp import tool_crea_copie_anonime
     target = Path(a.percorso).expanduser().resolve()
-    print(activate(target if target.is_dir() else target.parent))
+    print(activate(target if target.is_dir() else target.parent))      # la protezione scatta comunque
+    import clin_accesso
+    clin_accesso.richiedi()
     print(tool_crea_copie_anonime({"percorso": str(target)}, secondi=ATTESA_COMANDO))
     return 0
 
@@ -531,6 +579,11 @@ def cmd_stato(a) -> int:
             continue
         ok = has_hook(hooks) and (skill / "SKILL.md").is_file()
         print(f"  {name:<12} {'pronto (guardia e /clin installati)' if ok else 'da collegare: clin.py installa'}")
+    import clin_accesso
+    d = clin_accesso.licenza() if clin_accesso.serve() else {}
+    print("Account: " + ("da collegare: clin accedi" if d is None else f"{d['nome']}, {d['struttura']}, licenza fino al {d['fino']}" if d else "non richiesto da questa copia"))
+    if d and d.get("avviso"):
+        print(f"Avviso: {d['avviso']}")
     print(f"Nomi senza etichetta: {clin_llm.status()}")
     print(f"OCR per scansioni e foto: {'pronto' if clin_ocr.available() else 'assente (scripts/fetch_ocr_model.py)'}")
     return 0
@@ -700,7 +753,7 @@ def cmd_ospedale(a) -> int:
     import getpass
     import clin_ospedale as osp
     x = a.argomento
-    if a.azione in ("personale", "sede", "campo", "esempi", "esporta", "installa") and not x:
+    if a.azione in ("personale", "sede", "campo", "esempi", "esporta", "installa", "impara") and not x:
         raise ValueError(f"Manca l'argomento: clin ospedale {a.azione} …")
     password = lambda: os.environ.get("CLIN_PROFILO_PASSWORD") or getpass.getpass("Password del profilo (almeno 12 caratteri): ")  # noqa: E731
     avanza = lambda fase, quota=0.0: print(f"\r  {fase} {100 * quota:.0f}%   ", end="", file=sys.stderr, flush=True)  # noqa: E731
@@ -719,6 +772,11 @@ def cmd_ospedale(a) -> int:
     elif a.azione == "esempi":
         r = osp.raccogli_esempi(Path(x), lambda i, n: avanza("lettura", i / max(1, n)))
         print(f"\n{r['letti']} cartelle lette, {r['saltati']} saltate. Controllarne almeno {osp.MIN_VERIFICATI} nell'app, alla voce «Ospedale».")
+    elif a.azione == "impara":
+        import clin_impara
+        if x not in ("si", "no"):
+            raise ValueError("Scrivere «clin ospedale impara si» oppure «clin ospedale impara no».")
+        clin_impara.accendi(x == "si")
     elif a.azione == "prepara":
         import clin_adatta
         clin_adatta.prepara(lambda riga: print(riga, file=sys.stderr))
@@ -744,6 +802,10 @@ def cmd_ospedale(a) -> int:
     s = osp.stato()
     print(f"Personale: {s['persone']} persone, {s['sedi']} sedi. Campi dei moduli: {s['campi']}. Cartelle: {s['verificati']} controllate su {s['esempi']}. "
           f"CLINER adattato: {osp.modello_adattato() or 'no'}.")
+    import clin_impara
+    i = clin_impara.stato()
+    print(f"Impara dalle correzioni: {'si' if i['attivo'] else 'no'} ({i['imparati']} campi imparati, {len(i['proposte'])} nomi da confermare nell'app, "
+          f"{len(clin_impara.corretti())} documenti corretti da parte).")
     return 0
 
 
@@ -757,6 +819,12 @@ def main(argv=None) -> int:
     p.add_argument("--salva-tabella", action="store_true",
                    help="salva la tabella segnaposto per `ripristina`")
     p.set_defaults(fn=cmd_testo)
+
+    p = sub.add_parser("accedi", help="entra con l'account della propria struttura (email e password, chieste nel terminale)")
+    p.add_argument("--registrami", metavar="EMAIL", help="prima volta o password dimenticata: riceve per email il collegamento per sceglierla")
+    p.add_argument("--licenza", metavar="CODICE", help="server senza persone davanti: licenza consegnata dall'amministratore")
+    p.set_defaults(fn=cmd_accedi)
+    sub.add_parser("esci", help="esce dall'account su questo computer").set_defaults(fn=cmd_esci)
 
     sub.add_parser("appunti", help="pseudonimizza il testo negli appunti").set_defaults(fn=cmd_appunti)
 
@@ -775,9 +843,9 @@ def main(argv=None) -> int:
     p.add_argument("azione", choices=["installa", "stato"])
     p.set_defaults(fn=cmd_ner)
     p = sub.add_parser("ospedale", help="Clin su misura di un ospedale: personale, cartelle di esempio, adattamento di CLINER")
-    p.add_argument("azione", nargs="?", default="stato", choices=["stato", "personale", "sede", "campo", "esempi", "prepara", "adatta", "esporta", "installa",
+    p.add_argument("azione", nargs="?", default="stato", choices=["stato", "personale", "sede", "campo", "esempi", "prepara", "adatta", "impara", "esporta", "installa",
                                                                   "collega", "scollega", "svuota"])
-    p.add_argument("argomento", nargs="?", help="file, cartella, nome della sede o etichetta del campo, secondo l'azione")
+    p.add_argument("argomento", nargs="?", help="file, cartella, nome della sede, etichetta del campo, o si/no per impara, secondo l'azione")
     p.add_argument("--sostituisci", action="store_true", help="personale: il file prende il posto dell'elenco che c'e'")
     p.add_argument("--scambia", action="store_true", help="personale: nel file il nome viene prima del cognome")
     p.add_argument("--tipo", default="Numero di cartella o codice interno", help="campo: che dato segue l'etichetta")
@@ -851,6 +919,9 @@ def main(argv=None) -> int:
         clin_gui.main()
         return 0
     try:
+        if a.cmd in CON_ACCESSO:
+            import clin_accesso
+            clin_accesso.richiedi()
         return a.fn(a)
     except (ValueError, subprocess.CalledProcessError) as exc:
         notify(f"Errore: {exc}")

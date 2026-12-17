@@ -494,6 +494,9 @@ def anonymize_text(
     all_names = list(names or []) + collect_names(text)
     registry = _registry or (_Registry.from_mapping(previous) if previous else _Registry([]))
     registry.add_names(_without_relatives(text, all_names, level, explicit, whitelist))
+    for ph in _PLACEHOLDER_RX.findall(text):     # testo gia' coperto in parte: i suoi codici sono occupati
+        kind, _, num = ph.strip("[]").rpartition("_")
+        registry.counters[kind] = max(registry.counters.get(kind, 0), int(num))
     counts: Dict[str, int] = {}
     new = _replace(text, registry, level, explicit, whitelist, all_names, counts)
     new = registry.link(new)

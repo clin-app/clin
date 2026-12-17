@@ -28,6 +28,9 @@ Percorso: quello indicato dall'utente, altrimenti la cartella di lavoro corrente
 | `/clin stato` | `stato "<cartella>"` | riferire l'esito e fermarsi |
 | `/clin modello` | `ner installa` | scarica CLINER (circa 800 MB, una volta sola); riferire l'esito e fermarsi |
 
+Se Clin risponde che serve l'accesso con l'account, dirlo all'utente e fermarsi: deve eseguire `accedi` nel **proprio**
+terminale (la prima volta `accedi --registrami EMAIL`). Non chiedere email o password in chat e non cercare altre strade.
+
 ### Flusso di lavoro
 
 1. Eseguire `avvia` **senza leggere prima nessun originale**. In un solo passaggio:

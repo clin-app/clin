@@ -32,6 +32,7 @@ from typing import Any, Dict, List, Optional
 
 import anonymize_engine as ae
 import clin
+import clin_accesso
 import clin_settings
 from clin_text import _Registry, agent_book, anonymize_text
 
@@ -241,11 +242,11 @@ def _consegna(richiesta: Dict[str, Any], crea, est: str, nome: str) -> Dict[str,
         dep = clin_approva.deposito(casa)
         rel = pronto.name
         if not (dep / rel).is_file():
-            dati, extra = crea()
+            (dati, extra), ms = clin_approva.cronometra(crea, nome)
             (dep / rel).write_bytes(dati)
             casa.mkdir(mode=0o700, parents=True, exist_ok=True)
             info.write_text(json.dumps(extra, ensure_ascii=False), encoding="utf-8")
-            clin_approva.segna(dep, {rel: nome or "Richiesta di un programma"})
+            clin_approva.segna(dep, {rel: nome or "Richiesta di un programma"}, uso={rel: {"durata": ms}})
         stato = next(v["stato"] for v in clin_approva.voci(dep) if v["id"] == f"{dep.name}/{rel}")
         return {"stato": "in_attesa" if stato == "attesa" else "trattenuto"}
     return {"stato": "approvato", "dati": pronto.read_bytes(), **json.loads(info.read_text(encoding="utf-8"))}
@@ -332,6 +333,8 @@ def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
             try:
                 body = json.loads(self.rfile.read(n) or b"{}")
                 path = self.path.rstrip("/")
+                if path in ("/pseudonimizza", "/filtra_immagine"):
+                    clin_accesso.richiedi()
                 if path == "/pseudonimizza":
                     nome = str(body.get("nome", ""))
                     if "file_base64" in body:
@@ -371,6 +374,8 @@ def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
                         return self._send(403, {"errore": "permesso riservato al servizio di ripristino"})
                     return self._send(200, {"contenuto": ripristina(body["contenuto"])})
                 return self._send(404, {"errore": "percorso sconosciuto"})
+            except clin_accesso.Accesso as exc:
+                return self._send(402, {"errore": str(exc)})
             except Bloccato as exc:
                 return self._send(422, {"errore": str(exc)})
             except (KeyError, ValueError, TypeError) as exc:

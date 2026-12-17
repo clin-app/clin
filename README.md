@@ -15,6 +15,12 @@ Clin non è nel catalogo ufficiale di Anthropic: si aggiunge il suo catalogo (il
 Poi, facoltativo e consigliato, `/clin modello` scarica CLINER, il modello di Clin per i
 dati senza etichetta (circa 800 MB, una volta sola, impronta SHA-256 verificata).
 
+## Accesso
+
+Clin si usa con l'account della propria struttura. Nel proprio terminale, non nella chat:
+`~/.clin/bin/clin accedi`; la prima volta `~/.clin/bin/clin accedi --registrami EMAIL`, poi si sceglie la password dal
+messaggio ricevuto. Vale 14 giorni anche senza rete e si rinnova da solo. `~/.clin/bin/clin esci` toglie l'account.
+
 ## Come si usa
 
 Si apre Claude Code nella cartella dei dati e si scrive `/clin`. Da quel momento:
@@ -39,7 +45,7 @@ dal plugin.
 - **Primo uso**: crea un ambiente Python dedicato in `~/.clin/plugin-venv` e vi
   installa da PyPI due pacchetti in versione fissa (PyMuPDF 1.28.0, openpyxl 3.1.5).
   Scarica poi da GitHub il modello OCR italiano di Tesseract (2,6 MB), verificandone
-  l'impronta SHA-256. Sono le uniche connessioni che il plugin apre. Serve Python
+  l'impronta SHA-256. Oltre all'accesso e al rinnovo della licenza, sono le uniche connessioni che il plugin apre. Serve Python
   3.10 o successivo.
 - **Dati locali**: la tabella che collega segnaposto e pseudonimi ai dati reali sta
   in `~/.clin`, leggibile solo dall'utente. La guardia ne nega l'accesso all'agente.

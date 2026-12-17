@@ -94,33 +94,16 @@ ATTESA_MCP = 45      # secondi: i client MCP interrompono uno strumento che tace
 
 
 def tool_anonimizza_documento(args: Dict[str, Any], secondi: float = ATTESA_MCP) -> str:
-    """Il testo pseudonimizzato, dopo l'ok di una persona."""
+    """Il testo pseudonimizzato, dopo l'ok di una persona. Chiave uguale a clin_guard: un file si approva una volta sola."""
     import hashlib
     import clin
     import clin_approva
+    import clin_guard
     path = check_path(Path(str(args.get("percorso", ""))), allowed_roots())
     st = path.stat()
-    key = hashlib.sha256(f"mcp|{path}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest()[:24]
-    ok = clin_approva.passa(Path(clin.MAP_DIR) / "letture", f"{key}.txt", str(path), lambda: _testo_documento(path), secondi)
+    key = hashlib.sha256(f"ok|{path}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest()[:24]
+    ok = clin_approva.passa(Path(clin.MAP_DIR) / "letture", f"{key}.txt", str(path), lambda: clin_guard.testo_per_ia(path, allowed_roots()), secondi)
     return ok.read_text(encoding="utf-8")
-
-
-def _testo_documento(path: Path) -> str:
-    import anonymize_engine
-    import clin_settings
-    anonymize_engine.DATE_SHIFT = clin_settings.date_shift()   # le date restano date, spostate
-    res = anonymize_file(path, allowed_roots=allowed_roots())
-    head = [
-        "[Documento pseudonimizzato in locale da Clin. I segnaposto tra parentesi "
-        "quadre sostituiscono dati personali: non tentare di ricostruirli.]",
-        res.summary(),
-    ]
-    if anonymize_engine.DATE_SHIFT == clin_settings.CALENDAR_SHIFT:
-        head.append("[Le date sono spostate di 400 anni esatti (2023 diventa 2423): giorno, mese e intervalli sono "
-                    "veri. Scriverle cosi' come sono: Clin le riporta a quelle vere.]")
-    head.extend(res.notes)
-    # Il dizionario segnaposto -> originale (res.mapping) non viene MAI restituito.
-    return "\n".join(head) + "\n\n" + res.text
 
 
 SKIP_DIRS = {"Clin_anonimizzati", "node_modules", "__pycache__"}
@@ -345,7 +328,8 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None,
     out_dir.mkdir(parents=True, exist_ok=True)
     index_path.write_text(json.dumps({"impostazioni": settings_fp, "file": index}), encoding="utf-8")
 
-    clin_approva.segna(stage, nuove, percorso=str(base))
+    clin_approva.segna(stage, nuove, percorso=str(base), uso={p.relative_to(stage).as_posix(): u for p, u in clin_approva.uso_di(batch.results).items()})
+    clin_approva.conta_errori(batch.results)
     if any(v["stato"] == "attesa" for v in clin_approva.voci(stage)) and secondi and clin_approva.apri():
         clin_approva.attendi(stage, secondi)
     stati = [v["stato"] for v in clin_approva.voci(stage)]
@@ -431,6 +415,8 @@ def handle(msg: Dict[str, Any]) -> Dict[str, Any] | None:
             return {"jsonrpc": "2.0", "id": mid,
                     "error": {"code": -32602, "message": f"Strumento sconosciuto: {params.get('name')}"}}
         try:
+            import clin_accesso
+            clin_accesso.richiedi()
             text, is_error = fn(params.get("arguments") or {}), False
         except ValueError as exc:
             text, is_error = str(exc), True
