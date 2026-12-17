@@ -22,10 +22,11 @@ Punti chiave dell'implementazione:
 
 from __future__ import annotations
 
+import bisect
 import os
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -320,10 +321,12 @@ ORIGIN_PATTERNS = [
 
 # 7. Medici refertatori e firme
 DOCTOR_PATTERNS = [
+    # gestionali di pronto soccorso: "In carico med.  Rossi Anna", "Medico in carico: Rossi Anna"
+    r'(?i)\b(?:(?:medico\s+)?in\s+carico|preso\s+in\s+carico\s+da)(?:\s+(?:al?\s+)?med(?:ic[oi])?\b)?\.?[: \t]+(?:dott\.?(?:\s?ssa)?\s+)?(?P<v>(?-i:[A-ZÀ-ÖØ-Þ][^\W\d_]+[ \t]+[A-ZÀ-ÖØ-Þ])[^\n\r,;\t]*)',
     # chi firma in chiusura, senza titolo: "Distinti saluti\n\nPaolo Neri", "In fede\nMaria Bianchi"
     r'(?i:distinti\s+saluti|cordiali\s+saluti|saluti\s+cordiali|i\s+migliori\s+saluti|in\s+fede)[.,!]?[ \t]*\n'
     r'(?:[ \t]*\n){0,2}[ \t]*(?P<v>' + _CAP_NAME + r')[ \t]*(?=\n|$)',
-    r'\b(?i:Dott\.ssa|Dott\.?|Dr\.ssa|Dr\.?|Prof\.ssa|Prof\.?|Dott\.re|Inf\.)\s+(?P<v>' + _CAP_NAME + r')',
+    r'\b(?i:Dott\.ssa|Dott\.?|Dr\.ssa|Dr\.?|Prof\.ssa|Prof\.?|Dott\.re)\s+(?P<v>' + _CAP_NAME + r')',
     # "Dr. med.", "Prof. Dr.", "lek. med.", "dr n. med.", "Dra.", "Pr", "MUDr.", "dr." (NL)
     r'\b(?i:Dr\.?\s*med\.?(?:\s*dent\.?)?|Prof\.?\s*Dr\.?(?:\s*med\.?)?|PD\s*Dr\.?|lek\.\s*med\.|lek\.|dr\s*n\.\s*med\.|dr\s*hab\.|'
     r'Dra\.?|Pr\.?|MUDr\.?|drs\.?|dr\.)\s+(?P<v>' + _CAP_NAME + r')',
@@ -344,6 +347,8 @@ DOCTOR_PATTERNS = [
 
 # 8. Personale sanitario e destinatari
 PERSONNEL_PATTERNS = [
+    r'\b(?i:Inf\.)\s+(?P<v>' + _CAP_NAME + r')',
+    r'(?i)\b(?:infermier[ea]\s+in\s+carico|in\s+carico\s+(?:all?[ \'’]?\s*)?inf(?:ermier[ea])?\b)\.?[: \t]+(?P<v>(?-i:[A-ZÀ-ÖØ-Þ][^\W\d_]+[ \t]+[A-ZÀ-ÖØ-Þ])[^\n\r,;\t]*)',
     r'(?i)\b(?:Richiedente|Richiesto\s*da|Validato\s*da|Compilato\s*da|Eseguito\s*da|Operatore|Utente|Infermier[aeio]|Ostetrica|Fisioterapista|Logopedista|Tecnico(?:\s*di\s*radiologia)?|TSRM|OSS|Coordinat(?:ore|rice)|Caposala|Assistente\s*sociale|Psicolog[oa]|Dietista|Supervisore|Medico\s*Curante|Spett\.le|Spettabile|Alla\s*c\.a\.|C\.a\.|Operator|Requested\s*by|Validated\s*by)[:\s]+(?P<v>[^\n\r,;\t]{2,})',
 ]
 
@@ -1002,6 +1007,82 @@ def _not_street(text: str, m: "re.Match") -> bool:
         clin_llm.clinical_term(w) for w in re.findall(r"[^\W\d_]{3,}", trovato)[1:])
 
 
+# Copiando da una pagina web l'etichetta resta attaccata al nome («OperatoreRossi Anna»): si cerca come se ci fosse lo spazio.
+_ATTACCATE = re.compile(
+    r"(?<![^\W\d_])(?:"
+    r"(?i:(?:operat(?:or[ei]|rice)|medic[oi]|infermier[aei]|pazient[ei]|assistit[oa]|utente|cognome|nome|nominativo|dottor(?:e|essa)|"
+    r"refertatore|esaminatore|firmatario|firmato\s+da|validato\s+da|compilato\s+da|eseguito\s+da|inserito\s+da|richiedente|richiesto\s+da|autore|"
+    r"referente|coordinat(?:ore|rice)|ostetric[ao]|tecnico|chirurgo|anestesista|caposala|madre|padre|figli[oa]|moglie|marito|"
+    r"residenza|indirizzo|telefono|cellulare|nat[oa]\s+(?:a|il)|operator|patient(?:in)?|name|surname|doctor|physician|nurse|"
+    r"nom|prénom|médecin|infirmi(?:er|ère)|arzt|ärztin|nachname|vorname))(?<=[a-zà-ÿ])(?=[A-ZÀ-ÖØ-Þ]|\d)"
+    r"|(?:OPERATORE|OPERATRICE|MEDICO|INFERMIER[AE]|PAZIENTE|COGNOME|NOME)(?=[A-ZÀ-ÖØ-Þ][a-zà-ÿ])"
+    r"|(?:OPERATORE|OPERATRICE|INFERMIER[AE]|PAZIENTE|COGNOME)(?=[A-ZÀ-ÖØ-Þ]{3})"
+    r")")
+
+
+# Nomi di battesimo frequenti, senza quelli che sono anche parole comuni (Rosa, Massimo, Vittoria, Grazia...): servono dove il
+# modello non c'e' (app web senza estensione). Non bastano da soli: contano in una riga fatta solo di 2-4 parole maiuscole.
+_NOMI_PROPRI = frozenset("""
+abramo achille adele adelaide adelina adriana adriano agata agnese agostino alberta alberto aldo alessandra alessandro alessia alessio alfio alfonso alfredo alice alina amalia ambra amedeo amelia
+amina ana anastasia andrea andreina angela angelica angelina angiolina anita anna annalisa annamaria annarita antonella antonia antonietta antonina antonino antonio armando arianna arnaldo aron arturo assunta attilio augusto aurelia aurelio
+barbara bartolomeo beatrice beniamino benedetta bernardo bruno camilla carla carlo carlotta carmela carmelo carmen carmine carolina caterina catia cecilia cesare chiara cinzia clara claudia claudio corrado cosimo cristian cristiana cristiano cristina
+damiano daniela daniele danilo daria dario davide debora deborah denis denise diana diego domenica domenico donatella donato edoardo elena eleonora eliana elio elisa elisabetta eloisa elsa emanuela emanuele emilia emiliano emilio emma enrica enrico enza enzo ermanno ernesto ester ettore eugenia eugenio eva
+fabiana fabio fabiola fabrizia fabrizio fatima fausto federica federico ferdinando fernando filippo filomena fiorella fiorenza flavia flavio francesca francesco franco fulvio gabriele gabriella gaetano gaia gennaro gerardo giacomo giada gianfranco gianluca gianluigi gianmarco gianna gianni gianpaolo gilberto gina ginevra gino gioacchino gioele giorgia giorgio giovanna giovanni giuditta giulia giuliana giuliano giulio giuseppa giuseppe giuseppina greta guglielmo guido
+ignazio ilaria ilario ilenia immacolata ines iolanda irene irina isabella ivan ivana ivano jacopo jessica katia lara laura leonardo leonora lidia liliana lina linda lino lisa livia livio loredana lorena lorenza lorenzo luana luca lucia luciana luciano lucio lucrezia ludovica ludovico luigi luigia luigina luisa
+maddalena manuela manuel mara marcella marcello marco margherita maria marianna mariangela mariella mario marisa marta martina martino matilde matteo mattia maura maurizio mauro melissa micaela michela michele milena mirella miriam mirko moira monica nadia natale natalia nicola nicole nicolo nicoletta nicolò nina nino noemi nunzia
+olga olivia omar oreste orazio oscar ottavio pamela paola paolo pasquale patrizia patrizio piera piero pierluigi pietro raffaele raffaella ramona rebecca renata renato riccardo rita roberta roberto rocco romina rosalba rosalia rosanna rosaria rosario rosetta rossana rossella ruggero
+sabina sabrina salvatore samanta samuel samuele sandra sandro sara saverio sebastiano sergio silvana silvano silvia silvio simona simone sofia sonia stefania stefano susanna tania teresa tiziana tiziano tobia tommaso umberto ugo valentina valentino valeria valerio vanessa veronica vincenza vincenzo virginia vito viviana walter wanda yuri
+ahmed fatou hassan ibrahim karim khadija mehdi mohamed mohammed mustafa omar rachid said samir youssef elena ioana mihai olena oksana svetlana
+alain alexandre amélie antoine aurélie bernard catherine cédric céline christophe claire didier dominique élodie émilie éric françois françoise frédéric guillaume hélène isabelle jacques jean jérôme julie julien laurent marie mathieu michel monique nathalie nicolas olivier patrick philippe pierre sandrine sébastien sophie stéphane stéphanie sylvie thierry thomas valérie véronique virginie
+andreas anja anke birgit christoph claudia dieter erika franziska fritz gerhard günter hans heike heinz helga helmut holger ingrid jens johannes jürgen katharina klaus kerstin manfred markus monika petra renate sabine stefan susanne thorsten ulrich ursula uwe werner wolfgang
+amanda andrew anthony ashley brian charles christopher daniel david deborah donna edward elizabeth emily george jacob james jennifer john joseph joshua kenneth kevin margaret mary matthew melissa michael nancy patricia paul richard robert ronald ryan sandra sarah sharon steven susan timothy william
+""".split())
+_NON_PERSONA = frozenset("""via viale piazza piazzale corso largo vicolo strada contrada san santa sant santo santi villa casa palazzo istituto fondazione
+    associazione scuola università sindrome morbo malattia segno test scala indice classificazione ospedali riuniti azienda presidio asl ats asst regione comune ps
+    operatore operatrice utente paziente assistito assistita autore firmatario destinatario benvenuto benvenuta ciao esci home profilo nuovo nuova cerca apri chiudi salva stampa
+    cute urina secrezione lesione diuresi emorragia sostanza espettorato feci voce anamnesi diagnosi""".split())
+_MAIUSCOLA = r"(?:[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]+(?:['’-][A-ZÀ-ÖØ-Þ]?[a-zà-öø-ÿ]+)?|[A-ZÀ-ÖØ-Þ]['’][A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ]+|[A-ZÀ-ÖØ-Þ]{2,}(?:['’-][A-ZÀ-ÖØ-Þ]+)*)"
+_NATO = r"(?:\d{1,2}[/.\-]\d{1,2}[/.\-](?:19|20)\d\d)"
+_ANNI = r"(?:\(?\d{1,3}[ \t]*(?:ann[oi]|mes[ei]|giorn[oi]|aa|years?|months?|ans|mois|jahre?|monate?)\b\)?)"
+# Intestazione della cartella copiata dal gestionale: cognome e nome su una o due righe, poi data di nascita ed eta' (in qualunque ordine)
+_INTESTAZIONE = re.compile(
+    rf"(?m)^[ \t]*(?P<a>{_MAIUSCOLA}(?:[ \t]+{_MAIUSCOLA}){{0,3}})[ \t]*(?:\n[ \t]*(?P<b>{_MAIUSCOLA}(?:[ \t]+{_MAIUSCOLA}){{0,2}})[ \t]*)?"
+    rf"(?:[\n\t ,(\-–]+(?:[MF]|[Mm]aschio|[Ff]emmina)\b)?[\n\t ,(\-–]+(?:{_NATO}[)\n\t ,(\-–]+(?:[MF][\n\t ,(]+)?{_ANNI}|{_ANNI}[)\n\t ,(\-–]+(?:[MF][\n\t ,(]+)?(?:nat[oa] il )?{_NATO})")
+_CASELLA = re.compile(rf"(?m)(?:^|(?<=\t))[ ]*(?P<v>{_MAIUSCOLA}(?:[ ]+{_MAIUSCOLA}){{1,3}})[ ]*(?=\t|$)")
+
+
+def _nomi_dalla_schermata(text: str) -> List[Tuple[List[Tuple[int, int]], str, str]]:
+    """Nomi riconoscibili solo da dove stanno: ([(inizio, fine)], categoria, nome intero)."""
+    def comune(valore: str) -> bool:
+        return any(p in _NAME_STOPWORDS or p in _ROLE_WORDS or p in _NON_PERSONA for p in re.split(r"[\s'’-]+", valore.lower()))
+    out = []
+    for m in _INTESTAZIONE.finditer(text):
+        a, b = m.group("a"), m.group("b")
+        if b and not comune(b) and " " in b.strip() and (comune(a) or " " in a.strip() or not all(p in _NOMI_PROPRI for p in b.lower().split())):
+            parti = ["b"]                                  # «Configurazione / ROSSI MARIO»: la prima riga e' altro; «ROSSI / ANNA MARIA» e' un nome solo
+        elif comune(a) or (b and comune(b)):
+            continue
+        else:
+            parti = ["a", "b"] if b else ["a"]
+        nome = " ".join(" ".join(m.group(p).split()) for p in parti)
+        parole = nome.lower().split()
+        if len(parole) > 1 and (any(p in _NOMI_PROPRI for p in parole) or not any(clin_llm.clinical_term(p) for p in parole)):   # «Emocromo Completo»
+            out.append(([m.span(p) for p in parti], "Nome paziente", nome))
+    for m in _CASELLA.finditer(text):
+        v = m.group("v")
+        if any(p in _NOMI_PROPRI for p in v.lower().split()) and not comune(v):
+            out.append(([m.span("v")], "Persone", " ".join(v.split())))
+    return out
+
+
+def _stacca(text: str) -> Tuple[str, List[int]]:
+    """Testo con lo spazio dopo le etichette attaccate e i punti (nel testo originale) in cui e' stato messo."""
+    tagli = [m.end() for m in _ATTACCATE.finditer(text)]
+    if not tagli:
+        return text, []
+    return " ".join(text[a:b] for a, b in zip([0] + tagli, tagli + [len(text)])), tagli
+
+
 def find_matches(
     text: str,
     sensitivity_level: int = 5,
@@ -1019,6 +1100,11 @@ def find_matches(
     """
     if not text:
         return []
+    staccato, tagli = _stacca(text)
+    if tagli:
+        messi = [t + i for i, t in enumerate(tagli)]      # dove stanno gli spazi aggiunti
+        return [replace(m, start=m.start - bisect.bisect_left(messi, m.start), end=m.end - bisect.bisect_left(messi, m.end))
+                for m in find_matches(staccato, sensitivity_level, explicit_targets, keep_labels, derived_targets)]
     level = max(MIN_LEVEL, min(int(sensitivity_level), MAX_LEVEL))
     matches: List[TextMatch] = []
     seen: set = set()
@@ -1062,6 +1148,11 @@ def find_matches(
                 add(m.start(), m.end(), "Ricorrenze nominativo", min_len=2)
 
     # --- Pattern per categoria -------------------------------------------
+    for tratti, category, _ in _nomi_dalla_schermata(text):
+        if level >= CATEGORY_LEVELS.get(category, MAX_LEVEL):
+            for start, end in tratti:
+                add(start, end, category)
+
     for category, patterns, min_len in _COMPILED_GROUPS:
         if level < CATEGORY_LEVELS.get(category, MAX_LEVEL):
             continue
@@ -1090,12 +1181,7 @@ def find_matches(
                         end = nl
                 if category in ("Nome paziente", "Persone", "Medici", "Personale sanitario") and has_value:
                     end = _trim_name_end(text, v_start, end)
-                    for sm in _SENTENCE_END.finditer(text, v_start + 1, end):
-                        # «infermiera Giulia Conti. Glicemia 180»: il nome finisce col punto, non «Dott. Rossi» o «G. Rossi»
-                        word = re.search(r"[^\W\d_]+$", text[v_start:sm.start()])
-                        if word and len(word.group(0)) >= 3 and word.group(0).lower() not in _TITLE_TOKENS:
-                            end = sm.start()
-                            break
+                    end = _fine_frase(text, v_start, end)
                     if end <= v_start:
                         continue
                 elif has_value:
@@ -1189,7 +1275,7 @@ _NAME_STOPWORDS = {
 
 _NAME_SOURCES = [re.compile(p) for p in PATIENT_LABEL_PATTERNS]
 # fonti in cui il contesto basta a dire che il valore e' un nome di persona
-_STRONG_NAME_SOURCES = [re.compile(p) for p in PERSON_CONTEXT_PATTERNS + DOCTOR_PATTERNS]
+_STRONG_NAME_SOURCES = [re.compile(p) for p in PERSON_CONTEXT_PATTERNS + DOCTOR_PATTERNS + PERSONNEL_PATTERNS]
 # ruoli che seguono spesso il nome nelle firme ("Ivan Petrov - Dirigente Medico")
 _ROLE_WORDS = {"dirigente", "direttore", "direttrice", "responsabile", "primario", "specialista",
                "specializzando", "specializzanda", "uoc", "uos", "uosd", "u.o.c", "coordinatore",
@@ -1225,6 +1311,15 @@ _GIA_CODICE = re.compile(r"(?i)(?:il|in data|on|am|le|el|em|op)?\s*\[[A-Z_]+_\d+
 _FRASE_CLINICA = re.compile(r"""(?ix)^(?:gi[àa]\s+|not[oa]\s+)?(?:affett[oaie]|portator[ei]|portatric[ei]|sottopost[oaie]|trattat[oaie]|seguit[oaie]|ricoverat[oaie]|trasferit[oaie]|
     operat[oaie]|dimess[oaie]|inviat[oaie]|giunt[oaie]|allergic[oahei]+|intollerante|not[oaie]|sofferente|candidat[oaie]|arruolat[oaie]|deceduto|deceduta|
     valutat[oaie]|vist[oaie]|monitorat[oaie]|intubat[oaie]|diabetic[oa]|ipertes[oa]|cardiopatic[oa]|fumatore|fumatrice)(?:\s+(?:da|d[ai]l\w*|d[ie]|a|al\w*|per|con|in|nel\w*|presso|e|non|ex)\b|$)""")
+
+
+def _fine_frase(text: str, start: int, end: int) -> int:
+    """«infermiera Giulia Conti. Glicemia 180»: il nome finisce col punto, non «Dott. Rossi» o «G. Rossi»."""
+    for sm in _SENTENCE_END.finditer(text, start + 1, end):
+        word = re.search(r"[^\W\d_]+$", text[start:sm.start()])
+        if word and len(word.group(0)) >= 3 and word.group(0).lower() not in _TITLE_TOKENS:
+            return sm.start()
+    return end
 
 
 def _false_name(rx: "re.Pattern", m: "re.Match", text: str) -> bool:
@@ -1265,7 +1360,11 @@ def collect_names(text: str) -> List[str]:
     cosi' che ogni ricorrenza successiva nel documento venga oscurata anche
     senza etichetta.
     """
+    text = _stacca(text)[0]
     found: List[str] = []
+    for _, _, nome in _nomi_dalla_schermata(text):
+        found.append(nome)
+        found.extend(t for t in nome.split() if len(t) >= 3 and t.lower().strip("'’") not in _NAME_PARTICLES)
     for value, kind in clin_llm.entities(text):
         if kind == "PERSONA":
             found.append(value)
@@ -1280,7 +1379,7 @@ def collect_names(text: str) -> List[str]:
                 continue
             label = text[m.start():m.start("v")]
             v_start, v_end = _value_bounds(text, *m.span("v"), max_len=60)
-            value = text[v_start:v_end]
+            value = text[v_start:_fine_frase(text, v_start, v_end)]
             # Etichette "deboli" (Nome, Cognome) in prosa: si accettano solo se
             # seguite da due punti o se il valore e' gia' formato da maiuscole.
             raw_tokens = _NAME_TOKEN.findall(value)

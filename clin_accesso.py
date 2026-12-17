@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 FILE = Path(__file__).resolve().parent / "accesso.json"
-VERSIONE = "3.0.0"      # la stessa di extension/manifest.json
+VERSIONE = "3.0.1"      # la stessa di extension/manifest.json
 LINGUA = os.environ.get("LANG", "")[:2]      # l'app desktop ci scrive la sua
 
 

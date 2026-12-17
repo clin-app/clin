@@ -7,7 +7,7 @@
   <meta name="description" content="Informativa sulla privacy per l'estensione Clin per browser Chrome ed Edge. Elaborazione 100% in locale, nessuna trasmissione di dati personali.">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css?v=20261217g">
-  <link rel="stylesheet" href="clin.css?v=20261217i">
+  <link rel="stylesheet" href="clin.css?v=20261217k">
   <style>
     .privacy-container {
       max-width: 800px;
@@ -72,8 +72,8 @@
   <ul>
     <li><strong>offscreen:</strong> Consente l'esecuzione del motore di elaborazione WebAssembly (Pyodide e ONNX Runtime) e dell'OCR in un thread separato e isolato, garantendo prestazioni ottimali senza rallentare la navigazione.</li>
     <li><strong>storage e unlimitedStorage:</strong> Utilizzati esclusivamente per salvare in locale nel browser le impostazioni dell'utente e conservare nella Cache API locale il file dei pesi del modello neurale CLINER scaricato al primo avvio.</li>
-    <li><strong>sidePanel, activeTab e scripting:</strong> Aprono la barra laterale e leggono la pagina in primo piano, dopo il clic sull’icona, e le altre parti della stessa cartella che scegli tu.</li>
-    <li><strong>optional_host_permissions:</strong> Nessun permesso all’installazione. Il browser chiede conferma quando vuoi leggere altre schede di un sito o collegare un’IA.</li>
+    <li><strong>sidePanel e scripting:</strong> Aprono la barra laterale e leggono la pagina in primo piano, quando apri la barra dall’icona o premi «Leggi questa pagina», e le altre parti della stessa cartella che scegli tu.</li>
+    <li><strong>host_permissions per tutti i siti:</strong> Le cartelle cliniche hanno un indirizzo diverso in ogni ospedale, quindi il permesso si dà una volta, all’installazione. Serve a leggere la pagina che chiedi di leggere e a collegare l’IA che scegli. Fuori dalle chat elencate qui sotto Clin non legge nulla da solo e non tiene traccia dei siti visitati.</li>
     <li><strong>host_permissions (chatgpt.com, claude.ai, gemini.google.com, copilot.microsoft.com, chat.mistral.ai):</strong> Necessari esclusivamente per intercettare l'evento di incolla (paste) o inserimento nei campi chat dei soli servizi IA supportati e sostituire i dati sensibili prima che vengano inviati dall'utente al server del fornitore di IA, e per scrivere nella chat che scegli con «Completa con» il testo che hai approvato e leggerne la risposta.</li>
     <li><strong>host_permissions (github.com/clin-app/clin/releases/*, release-assets.githubusercontent.com, objects.githubusercontent.com):</strong> Utilizzati esclusivamente per scaricare una sola volta il file binario verificato (SHA-256) dei pesi del modello locale <code>model.onnx</code>.</li>
   </ul>

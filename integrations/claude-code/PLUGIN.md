@@ -17,7 +17,7 @@ dati senza etichetta (circa 800 MB, una volta sola, impronta SHA-256 verificata)
 
 ## Accesso
 
-Clin si usa con l'account della propria struttura. Nel proprio terminale, non nella chat:
+Clin si usa con un account: gratuito e personale, oppure quello della propria struttura. Nel proprio terminale, non nella chat:
 `~/.clin/bin/clin accedi`; la prima volta `~/.clin/bin/clin accedi --registrami EMAIL`, poi si sceglie la password dal
 messaggio ricevuto. Vale 14 giorni anche senza rete e si rinnova da solo. `~/.clin/bin/clin esci` toglie l'account.
 

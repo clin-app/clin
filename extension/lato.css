@@ -18,8 +18,8 @@ p { margin: 0; }
 .i { flex: none; width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .tondo { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--bg3); color: var(--ink2); }
 
-header { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; }
-header img { display: block; }
+header { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; }
+header img { display: block; margin-right: 4px; }
 /* passaggi: nome di quello in corso, sotto i puntini */
 .passi { flex: 1; position: relative; display: flex; gap: 6px; margin: 0; padding: 22px 0 0; list-style: none; counter-reset: p; }
 .passi li { counter-increment: p; width: 8px; height: 8px; border-radius: 4px; background: var(--line); transition: width .3s cubic-bezier(.2,.8,.2,1), background .3s; }
@@ -33,7 +33,20 @@ header .ib { width: 38px; height: 38px; background: var(--bg); color: var(--ink2
 .avviso { flex: none; margin: 0 8px 8px; padding: 10px 14px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-size: 13px; }
 
 main { flex: 1; min-height: 0; margin: 0 8px 8px; display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: var(--bg); animation: entra .3s cubic-bezier(.2,.8,.2,1); }
-@keyframes entra { from { opacity: 0; transform: translateY(6px); } }
+@keyframes entra { from { opacity: 0; transform: var(--da, translateY(6px)); } }
+/* apertura e chiusura: solo opacita' e spostamento, cosi' restano fluide anche mentre Chrome allarga il riquadro */
+.apre, .chiude { overflow: hidden; }
+.apre main { --da: translateX(36px); animation-duration: .55s; animation-timing-function: cubic-bezier(.32,.72,0,1); }
+.apre header > *, .apre .corpo > *, .apre footer { animation: posa .5s cubic-bezier(.32,.72,0,1) both; }
+.apre header img { animation-name: gira; animation-duration: .6s; }
+.apre header > :nth-child(2) { animation-delay: .05s; } .apre header > :nth-child(3) { animation-delay: .09s; } .apre header > :nth-child(4) { animation-delay: .13s; }
+.apre .corpo > :nth-child(1) { animation-delay: .08s; } .apre .corpo > :nth-child(2) { animation-delay: .12s; } .apre .corpo > :nth-child(3) { animation-delay: .16s; }
+.apre .corpo > :nth-child(n+4), .apre footer { animation-delay: .2s; }
+@keyframes posa { from { opacity: 0; transform: translateY(10px); } }
+@keyframes gira { from { opacity: 0; transform: scale(.6) rotate(-60deg); } }
+.chiude main, .chiude header, .chiude .avviso { pointer-events: none; animation: esce .24s cubic-bezier(.4,0,1,1) forwards; }
+.chiude header { animation-duration: .18s; }
+@keyframes esce { to { opacity: 0; transform: translateX(36px); } }
 .corpo { flex: 1; min-height: 0; overflow: auto; padding: 20px 16px; }
 .testa { flex: none; padding: 20px 16px 12px; }
 .testa h1 { margin-bottom: 4px; }
@@ -61,6 +74,7 @@ textarea { display: block; resize: vertical; }
 #fonti, #schede, #allarmi { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 6px; }
 #schede { margin-top: 10px; }
 #fonti-vuote { margin-bottom: 10px; }
+#piu-pagina { flex: 1 1 100%; justify-content: flex-start; min-height: 54px; text-align: left; } #piu-pagina svg { flex: none; } #piu-pagina span { min-width: 0; } #piu-pagina b { display: block; font-weight: 550; } #piu-pagina small { display: block; font-size: 12px; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fonti li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 8px 9px 11px; border-radius: 13px; background: var(--bg2); animation: entra .3s; }
 #fonti b, #schede b { display: block; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fonti span { font-size: 12px; color: var(--ink3); }
@@ -71,18 +85,16 @@ textarea { display: block; resize: vertical; }
 .giro { flex: none; width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: giro .9s linear infinite; }
 @keyframes giro { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .giro { animation-duration: 4s; } }
-#motori { margin: 0 0 10px; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; } #motori legend { margin-bottom: 6px; padding: 0; font-size: 12.5px; color: var(--ink3); }
-#motori span { display: block; padding: 6px 11px; border-radius: 999px; background: var(--bg2); font-size: 13px; font-weight: 500; cursor: pointer; } #motori label:hover span { background: var(--bg3); }
-#motori input { position: absolute; opacity: 0; width: 0; } #motori input:checked + span { background: var(--ink); color: var(--bg); } #motori input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.scelta { margin: 0 0 10px; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; } .scelta legend { margin-bottom: 6px; padding: 0; font-size: 12.5px; color: var(--ink3); }
+.scelta span { display: block; padding: 6px 11px; border-radius: 999px; background: var(--bg2); font-size: 13px; font-weight: 500; cursor: pointer; } .scelta label:hover span { background: var(--bg3); }
+.scelta input { position: absolute; opacity: 0; width: 0; } .scelta input:checked + span { background: var(--ink); color: var(--bg); } .scelta input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 #sezioni { margin-top: 18px; } #sezioni ul { margin: 8px 0 10px; padding: 4px 0; list-style: none; max-height: 270px; overflow-y: auto; border-radius: 13px; background: var(--bg2); }
 #sezioni label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 7px 14px; cursor: pointer; } #sezioni label:hover { background: var(--bg3); }
 #sezioni input { margin: 3px 0 0; accent-color: var(--ink); } #sezioni .b { width: 100%; }
 #schede button { width: 100%; padding: 9px 14px; border: 0; border-radius: 13px; background: var(--bg2); text-align: left; cursor: pointer; }
 #schede button:hover { background: var(--bg3); }
-details { margin-top: 22px; }
-summary { cursor: pointer; font-size: 13.5px; font-weight: 500; }
-summary span { font-weight: 400; color: var(--ink3); }
-details textarea { margin-top: 8px; }
+#stile { margin: 22px 0 0; } #stile legend { font-size: 13.5px; font-weight: 500; color: var(--ink); } #stile span { min-width: 44px; text-align: center; }
+#stile-si { margin-top: 8px; }
 body.trascina main[data-s=raccogli] { box-shadow: 0 0 0 2px var(--acc-l); background: var(--acc-bg); }
 
 /* attesa: un foglio le cui righe vengono coperte (o scritte), in silenzio */
@@ -167,7 +179,8 @@ fieldset { display: grid; gap: 12px; min-width: 0; margin: 6px 0; padding: 0; bo
 }
 
 /* frasi da guardare a mano: avviso, non cancellazione */
-#indizi { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--warn-bg); }
+#molti .b { margin-top: 10px; }
+#molti, #indizi { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--warn-bg); }
 #indizi ul { margin: 8px 0 0; padding: 0; list-style: none; }
 #indizi li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 13.5px; overflow-wrap: anywhere; }
 #indizi small { display: block; font-size: 11.5px; color: var(--warn); }
@@ -177,6 +190,8 @@ fieldset { display: grid; gap: 12px; min-width: 0; margin: 6px 0; padding: 0; bo
 .invito-accesso h1 { font-size: 24px; font-weight: 500; } .invito-accesso .nota { max-width: 30ch; }
 .invito-accesso .anello { display: grid; place-items: center; width: 92px; height: 92px; margin-bottom: 6px; border: 9px solid var(--bg2); border-radius: 50%; background: var(--bg); box-shadow: 0 12px 32px rgba(15,18,16,.09); color: var(--verde); }
 .invito-accesso .anello .i { width: 50px; height: 50px; padding: 10px; border: 3px solid var(--acc-l); border-radius: 50%; }
-details .riga { margin-top: 8px; }
+#stile-si .riga { margin-top: 8px; }
 
 #annuncio { display: grid; gap: 10px; justify-items: start; } #annuncio[hidden] { display: none; } #annuncio p { margin: 0; overflow-wrap: anywhere; }
+#chi { margin: 10px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--bg2); } #chi label { display: block; margin-bottom: 6px; font-size: 13.5px; font-weight: 500; } #chi input { width: 100%; background: var(--bg); }
+#chi .nota { margin: 6px 0 0; } #chi.dubbio { background: var(--warn-bg); } #chi.dubbio .nota { color: var(--warn); }

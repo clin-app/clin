@@ -8,7 +8,7 @@
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/AlbertSans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css?v=20261217h">
-  <link rel="stylesheet" href="clin.css?v=20261217i">
+  <link rel="stylesheet" href="clin.css?v=20261217k">
   <link rel="stylesheet" href="guida.css?v=20261217i">
 </head>
 <body>
@@ -68,7 +68,7 @@
         <li><b>Nessuna connessione verso altri siti</b>: la pagina dichiara una politica di sicurezza che consente richieste solo verso sé stessa; i documenti non lasciano il dispositivo.</li>
         <li><b>Correzione sul testo</b>: toccare un segnaposto lascia quel dato in chiaro, selezionare una parola la copre ovunque compaia; toccando il segnaposto gli si può anche dare un altro nome («caso A» diventa <code>[CASO_A_1]</code>), che vale in tutti i documenti successivi. «Annulla» e «Ripeti» tornano indietro e avanti tra le scelte.</li>
         <li><b>Quattro lingue</b>: interfaccia in italiano, inglese, francese e tedesco, secondo la lingua del browser o quella scelta in alto. Le etichette dei dati (<code>[PAZIENTE_1]</code>) e i rapporti restano in italiano.</li>
-        <li><b>Modello tramite l’estensione</b>: da sola la pagina usa le regole; se sul computer è installata l’estensione, chiede i nomi senza etichetta al suo modello locale. I testi passano dalla pagina all’estensione, mai alla rete.</li>
+        <li><b>Modello tramite l’estensione</b>: da sola la pagina usa le regole; se sul computer è installata l’estensione, chiede i nomi senza etichetta al suo modello locale. I testi passano dalla pagina all’estensione, mai alla rete. Anche con le sole regole si coprono l’intestazione di una cartella copiata dal gestionale (cognome e nome, data di nascita, età) e le righe che contengono soltanto un nome di persona con un nome di battesimo frequente; un nome raro o dentro una frase può sfuggire.</li>
         <li><b>Scheda Ricerca</b>: tabelle (Excel, CSV) e documenti pronti per uno studio. Per ogni colonna: automatico, codice, togli o mantieni. Lo stesso paziente riceve lo stesso codice in tutti i file e i calcoli clinici restano giusti. Due uscite: «Pseudonimizzato» (file chiave cifrato con parola d’ordine, AES-GCM) e «Verso l’anonimato» (nessuna chiave, attributi meno precisi, combinazioni rare nascoste). Per ogni tabella la verifica dei tre criteri delle linee guida europee e un rapporto senza dati personali per comitato etico e DPO (<a href="#anonimato">Anonimato</a>).</li>
         <li><b>Tabella delle etichette</b> solo nella scheda del browser (nell’app installata sul telefono, nel dispositivo), con scadenza dopo 12 ore.</li>
         <li><b>Più documenti insieme</b>: PDF, Word, email, foto e testi copiati ricevono le stesse etichette, così la risposta dell’IA si riconduce in un passaggio.</li>
@@ -128,27 +128,41 @@
     <!-- ===================================================== barra laterale -->
     <section id="barra">
       <h2>Barra laterale e IA che scrive</h2>
-      <p class="intro">Fuori dalle chat, il clic sull’icona dell’estensione apre una barra a destra: raccoglie i dati dalla pagina, li copre sul computer, li fa approvare al medico e chiede a un’IA di scrivere il documento.</p>
+      <p class="intro">L’estensione ha una barra a destra, che si apre dall’icona e resta aperta mentre si passa da una pagina all’altra. Il pulsante «Leggi questa pagina» raccoglie i dati dalla scheda in vista; Clin li copre sul computer, li fa approvare al medico e chiede a un’IA di scrivere il documento.</p>
       <h3 id="barra-passi">Che cosa succede, passo per passo</h3>
       <ol>
-        <li><b>Raccolta</b>: testo della pagina in primo piano, valori dei moduli e riquadri interni; le password restano fuori. Se c’è una selezione, solo quella. Altre schede dello stesso sito dopo il permesso di Chrome per quel sito; PDF, Word, foto, email e CSV come file. Excel non è accettato qui. <a href="#barra-lettura">Come legge una cartella intera</a>.</li>
-        <li><b>Copertura</b>: lo stesso motore e lo stesso modello dell’estensione. Richiesta del medico ed esempio di stile vengono coperti anch’essi.</li>
-        <li><b>Controllo</b>: si vede il testo esatto che partirà. Selezionare una parola la copre, un clic su un codice lo lascia in chiaro.</li>
-        <li><b>Scrittura</b>: parte solo il testo approvato. L’IA non riceve strumenti né accesso a pagine: può solo rispondere con del testo, e le istruzioni contenute nella cartella clinica non valgono.</li>
-        <li><b>Verifica della bozza</b>: prima di rimettere i nomi si segnalano i numeri che non compaiono nel materiale, i codici inesistenti e i dati presi dall’esempio di stile. Ciò che manca resta scritto come «[DA COMPLETARE: …]».</li>
+        <li><b>Raccolta</b>: testo della pagina in primo piano, valori dei moduli e riquadri interni; le password restano fuori. Se c’è una selezione, solo quella. Anche altre schede dello stesso sito, se si scelgono; PDF, Word, foto, email e CSV come file. Excel non è accettato qui. <a href="#barra-lettura">Come legge una cartella intera</a>.</li>
+        <li><b>Chi è il paziente</b>: Clin lo ricava dalla schermata e lo scrive nella barra, dove si corregge. <a href="#barra-persone">Come distingue paziente e personale</a>.</li>
+        <li><b>Copertura</b>: lo stesso motore e lo stesso modello dell’estensione. Anche la richiesta del medico viene coperta. Alla domanda «Hai un esempio di stile?» si può rispondere Sì e dare una lettera già scritta, coperta anch’essa; con No l’IA non riceve né l’esempio né istruzioni che lo nominano.</li>
+        <li><b>Controllo</b>: si vede il testo esatto che partirà. Selezionare una parola la copre, un clic su un codice lo lascia in chiaro. Se i dati sono di tre o più pazienti (l’elenco del reparto o del pronto soccorso invece di una cartella) l’invio resta fermo finché il medico non conferma che servono tutti; un elenco con i soli nomi, senza età, data di nascita o codice fiscale, non viene riconosciuto.</li>
+        <li><b>Scrittura</b>: parte solo il testo approvato. Se la chat scelta chiede l’accesso, Clin lo dice, aspetta al massimo dieci minuti e prosegue quando il campo per scrivere compare. L’IA non riceve strumenti né accesso a pagine: può solo rispondere con del testo, e le istruzioni contenute nella cartella clinica non valgono.</li>
+        <li><b>Verifica della bozza</b>: prima di rimettere i nomi si segnalano i numeri che non compaiono nel materiale, i codici inesistenti e i dati presi dall’esempio di stile. Ciò che manca resta scritto come «[DA COMPLETARE: …]». Se l’IA non scrive nulla, Clin lo dice con il motivo e non mostra una bozza vuota.</li>
         <li><b>Modifiche</b>: una correzione fatta a mano viene di nuovo coperta e controllata prima di tornare all’IA.</li>
       </ol>
-      <p>Testi, nomi e bozza stanno solo nella memoria della barra: chiudendola si cancellano.</p>
+      <p>Testi, nomi e bozza stanno solo nella memoria della barra: chiudendola si cancellano. Il pulsante «Chiudi» in alto a destra lo ricorda prima di chiudere; la X di Chrome chiude subito.</p>
       <h3 id="barra-lettura">Leggere una cartella fatta di molte pagine</h3>
       <ul>
         <li><b>Fino in fondo</b>: la pagina scorre da sola finché non arrivano più righe, anche negli elenchi che tengono in memoria solo ciò che si vede; si aprono le parti richiudibili e i «Mostra altro», e si seguono le pagine «Successiva» (al massimo 100).</li>
         <li><b>Le altre parti</b>: esami, diario, terapia, consulenze e simili compaiono in un elenco. Il medico sceglie quali leggere; Clin le apre una dopo l’altra nella stessa scheda, comprese le schede interne e i PDF collegati, poi torna al punto di partenza.</li>
         <li><b>Che cosa non preme</b>: salva, firma, elimina, invia, esci, paziente successivo e comandi simili, riconosciuti dal nome. Un comando pericoloso con un nome fuorviante non si può escludere: prima dell’uso va fatta una prova sull’ambiente di test della propria cartella clinica.</li>
-        <li><b>Riquadri di altri siti</b> (visori, referti): si leggono solo dopo il permesso per quel sito.</li>
+        <li><b>Riquadri di altri siti</b> (visori, referti): si leggono insieme alla pagina; se uno non risponde viene saltato e segnalato.</li>
+        <li><b>Pagine lente o bloccate</b>: se per 15 secondi la pagina non dà segni di vita Clin smette di aspettarla. «Ferma» interrompe entro un secondo e tiene ciò che è già stato letto.</li>
         <li><b>Nessuna perdita silenziosa</b>: ciò che non è stato letto (parti non aperte, lettura interrotta, immagini) è scritto accanto alla fonte.</li>
       </ul>
       <p>Negli elenchi lunghi il modello legge una volta sola le righe uguali salvo date e valori; quelle con codici, telefoni o nomi diversi si leggono tutte.</p>
-      <p>La scheda deve restare in vista durante la lettura; dopo due minuti e mezzo su una stessa pagina Clin si ferma e lo segnala. Immagini e grafici non si leggono dalla pagina: vanno aggiunti come file.</p>
+      <p>Durante la lettura si possono usare altre schede: Clin continua su quella indicata, più lentamente. Le pagine indicate restano raccolte nella barra finché non si tolgono, anche cambiando scheda. Alcuni siti caricano una parte del contenuto solo quando la scheda è in vista: per questo accanto a una pagina letta in secondo piano compare un avviso e, appena la scheda torna in vista, Clin la ricontrolla e la completa da solo; le altre parti della cartella restano nell’elenco, da rileggere se serve. Se si cambia indirizzo proprio nella scheda che Clin sta leggendo, la lettura risulta incompleta e viene segnalato. Dopo due minuti e mezzo su una stessa pagina Clin si ferma e lo segnala. Immagini e grafici non si leggono dalla pagina: vanno aggiunti come file.</p>
+      <div class="callout"><b>Permesso di leggere le pagine.</b> Chrome lo chiede una volta, all’installazione, e vale per tutti i siti: le cartelle cliniche hanno indirizzi diversi in ogni ospedale. Clin non legge nulla da solo: la lettura parte quando si apre la barra dall’icona, si preme «Leggi questa pagina» o si scelgono altre parti. L’IT può limitare i siti con i criteri di Chrome (<code>runtime_allowed_hosts</code> e <code>runtime_blocked_hosts</code>).</div>
+      <h3 id="barra-persone">Paziente e personale: come li distingue</h3>
+      <p>Il riconoscimento avviene sul computer, con regole che guardano la posizione dei nomi nella schermata e non solo il testo.</p>
+      <table>
+        <thead><tr><th>Chi</th><th>Da che cosa si capisce</th></tr></thead>
+        <tbody>
+          <tr><td>Paziente</td><td>Nome accanto a data di nascita, età, sesso o codice fiscale, anche con cognome e nome su righe diverse; campi «Paziente», «Assistito», «Cognome» e «Nome»; nome nel titolo della scheda</td></tr>
+          <tr><td>Chi usa il programma</td><td>Nome vicino a «Esci», «Benvenuto» o nel menu dell’utente; oppure unico nome in cima alla pagina, fuori dal riquadro del paziente</td></tr>
+          <tr><td>Medici e operatori</td><td>Titolo o etichetta: «Dott.», «Medico curante», «In carico med.», «In carico inf.», «Operatore», «Referto firmato da»</td></tr>
+        </tbody>
+      </table>
+      <p>I due ruoli partono in testa alla richiesta, già coperti da codici: così l’IA sa chi è il paziente in tutto il testo. Se gli indizi valgono per più persone, come in un elenco di reparto, Clin non sceglie e chiede di scrivere il nome. Lo stesso succede se le pagine raccolte sono di pazienti diversi. Una schermata insolita può ingannarlo: il nome nella barra va controllato.</p>
       <h3 id="completa-con">«Completa con»: una chat del browser</h3>
       <p>Al momento dell’ok si sceglie dove far scrivere il documento: ChatGPT, Gemini, Claude, Copilot o Mistral, oppure l’IA collegata qui sotto. Con una chat, Clin apre il sito in una nuova scheda con l’account del medico, scrive il testo approvato nel campo, verifica che sia identico e lo invia; la barra resta a destra, legge la risposta, fa gli stessi controlli e rimette i nomi. I nomi veri compaiono solo nella barra, mai nella chat.</p>
       <ul>
@@ -369,16 +383,16 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
         <li>La licenza vale 14 giorni e si rinnova da sola ogni giorno. Se il servizio non risponde vale fino alla scadenza; se risponde che l’account è sospeso o l’abbonamento finito, viene tolta subito: al rinnovo o al primo conteggio inviato.</li>
       </ol>
       <h3 id="account-personale">Account personale</h3>
-      <p>Quando l’iscrizione è aperta (<code>CLIN_LIBERA=1</code>) chiunque scrive la propria email nella schermata d’accesso, riceve il collegamento e sceglie la password. L’account finisce nella struttura «Clin gratuito». Se più tardi un ospedale lo abilita, passa a quell’ospedale. Chi non completa l’iscrizione entro 14 giorni viene cancellato.</p>
+      <p>Quando l’iscrizione è aperta (<code>CLIN_LIBERA=1</code>) chiunque sceglie «Crea un account», scrive la propria email, riceve il collegamento e sceglie la password. L’account finisce nella struttura «Clin gratuito». Se più tardi un ospedale lo abilita, passa a quell’ospedale. Chi non completa l’iscrizione entro 14 giorni viene cancellato.</p>
       <p>L’amministratore può mandare un avviso a tutti gli account, per esempio quando servirà una licenza: compare una volta in estensione, app nel browser, app desktop e <code>clin stato</code>, e se vuole anche per email.</p>
       <h3 id="account-dove">Come si fa l’accesso</h3>
       <table>
         <thead><tr><th>Versione</th><th>Accesso</th></tr></thead>
         <tbody>
-          <tr><td>Estensione</td><td>La pagina d’accesso si apre all’installazione; poi dall’icona o dal pulsante «Accedi»</td></tr>
-          <tr><td>App nel browser</td><td>Pagina d’accesso prima dell’app. È l’unica che può collegarsi al servizio: quella che legge i documenti resta senza rete</td></tr>
-          <tr><td>App desktop</td><td>Finestra all’avvio; si esce dal menu Aiuto</td></tr>
-          <tr><td>Terminale e agenti</td><td><code>clin accedi</code> nel proprio terminale, con <code>--registrami EMAIL</code> la prima volta; <code>clin esci</code>. L’agente non può farlo al posto della persona</td></tr>
+          <tr><td>Estensione</td><td>La pagina si apre all’installazione; poi dall’icona, con «Crea un account» o «Ho già un account»</td></tr>
+          <tr><td>App nel browser</td><td>La prima schermata chiede di creare un account o di accedere; chi è già entrato trova subito email e password. È l’unica pagina che può collegarsi al servizio: quella che legge i documenti resta senza rete</td></tr>
+          <tr><td>App desktop</td><td>La stessa schermata, all’avvio; si esce dal menu Aiuto</td></tr>
+          <tr><td>Terminale e agenti</td><td><code>clin accedi</code> nel proprio terminale: chiede se si ha già un account (oppure <code>--registrami EMAIL</code>); <code>clin esci</code>. L’agente non può farlo al posto della persona</td></tr>
           <tr><td>Server, Docker</td><td>Licenza per server creata dall’amministratore nella scheda della struttura: variabile <code>CLIN_LICENZA</code>, oppure <code>clin accedi --licenza CODICE</code></td></tr>
         </tbody>
       </table>

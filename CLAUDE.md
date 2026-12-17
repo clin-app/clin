@@ -33,7 +33,7 @@ cosa cambiata, aggiungerlo a `tests/test_documentazione.py`. Dopo una modifica a
 
 - Ogni sezione della homepage finisce con il pulsante «Approfondisci» verso il capitolo della guida che la
   spiega (nuova scheda): una sezione nuova lo riceve, e se il capitolo manca lo si scrive.
-- Il prodotto si scrive «Clin» (pillola verde nei titoli, verde nel testo). La barra davanti, `/clin`, si usa solo per il
+- Il prodotto si scrive «Clin» (sempre sul lime del logo, `#d4f06b`: pillola nei titoli, evidenziato nel testo). La barra davanti, `/clin`, si usa solo per il
   comando della Skill. Niente «//» decorativi davanti ai titoletti.
 - Sul sito pubblico non spiegare i tecnicismi delle date (di quanto vengono spostate): basta dire che i calcoli
   clinici restano giusti.

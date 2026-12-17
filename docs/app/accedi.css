@@ -124,3 +124,5 @@ dialog form { display: grid; gap: 16px; } .due { display: grid; grid-template-co
 .carta .percorso li, .carta .scelta-r, .carta .fatti { background: var(--carta); }
 
 .voce-misure { display: grid; gap: 8px; } .misure { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 14px; margin-left: 26px; padding: 12px 14px; border-radius: 12px; background: var(--bg3); font-size: 13px; }
+.pillola { padding: 3px 14px 4px; border-radius: 99px; background: var(--acc); color: var(--su-acc); } .marca b.pillola { font-size: 20px; font-weight: 500; line-height: 32px; }
+.legame { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .legame:hover { color: var(--ink); }

@@ -67,7 +67,7 @@ async def main():
         assert await chat.evaluate("document.querySelector('#t').value") == "" and not await chat.locator(".go").is_enabled(); await eventi(0)
         print("senza accesso: niente testo nella chat, niente conteggi")
         # 3. accesso: la revisione in attesa e la barra ripartono da sole
-        await entra.bring_to_front(); await entra.fill("#email", "medico@esempio.test"); await entra.click("#vai"); await entra.fill("#password", "sbagliata-sbagliata"); await entra.click("#vai")
+        await entra.bring_to_front(); await entra.click("label:has([value=password])"); await entra.click("#vai"); await entra.fill("#email", "medico@esempio.test"); await entra.fill("#password", "sbagliata-sbagliata"); await entra.click("#vai")
         await entra.wait_for_selector("#male:not([hidden]), .male:not([hidden])"); assert not await conto()
         await entra.fill("#password", PASSWORD); await entra.click("#vai")
         await chat.bring_to_front(); await chat.locator(".it").first.wait_for(timeout=20000); await chat.wait_for_function(FERMO); assert await conto() == "Medico di prova"

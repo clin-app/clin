@@ -8,7 +8,7 @@
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/AlbertSans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css?v=20261217h">
-  <link rel="stylesheet" href="clin.css?v=20261217i">
+  <link rel="stylesheet" href="clin.css?v=20261217k">
   <link rel="stylesheet" href="pulito.css?v=20261217f">
 </head>
 <body>
@@ -46,6 +46,7 @@
     <a href="#sicurezza">Sicurezza</a>
   </div>
   <div class="nav-actions">
+    <a class="nav-btn" href="app/accedi.html">Accedi</a>
     <a class="nav-btn nav-code" href="app/">Prova nel browser</a>
     <a class="nav-btn nav-accent" href="#installazione">Installa</a>
     <button class="nav-burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i></button>
@@ -59,7 +60,7 @@
     <a class="btn btn-dark" href="#installazione">Installa</a>
     <a class="btn btn-soft" href="app/">Provalo nel browser</a>
   </div>
-  <p class="hero-agents">Tutto sul tuo computer · codice aperto</p>
+  <p class="hero-agents">Tutto sul tuo computer · account gratuito · codice aperto</p>
   <div class="confronto ia">
     <p class="sr">Esempio: una lettera di dimissione. Nell’originale compaiono nome, data di nascita, codice fiscale e recapiti; nella copia che riceve l’IA al loro posto ci sono segnaposto, mentre diagnosi e terapia restano uguali.</p>
     <div class="lato">
@@ -265,7 +266,7 @@
           <h2>«Scrivimi la lettera di dimissione»: <span><span class="clin">Clin</span> copre, il medico controlla, l’IA scrive.</span></h2>
         </div>
         <div>
-          <p class="lede">Con la stessa estensione, un clic sull’icona apre una barra a destra della pagina. <span class="clin">Clin</span> legge la cartella fino in fondo, anche quando esami, note e terapia sono su pagine diverse, e prepara il documento richiesto.</p>
+          <p class="lede">Con la stessa estensione, si apre una barra a destra della pagina, con il pulsante «Leggi questa pagina». <span class="clin">Clin</span> legge la cartella fino in fondo, anche quando esami, note e terapia sono su pagine diverse, riconosce chi è il paziente e chi lo cura, e prepara il documento richiesto.</p>
           <p class="sub">Prima di scrivere mostra il testo con i dati coperti: parte solo quello che il medico approva. La bozza torna con i nomi veri, pronta da correggere e copiare. Si può dare una lettera già scritta come esempio di stile.</p>
         </div>
       </div>
@@ -677,7 +678,7 @@
           </ol>
         </div>
       </div>
-      <p class="note">Sul telefono non serve installare nulla: <a class="link-in" href="app/">app web</a>, da aggiungere alla schermata Home. Che cosa fa <span class="clin">Clin</span> in ogni agente:</p>
+      <p class="note">La prima schermata di <span class="clin">Clin</span> chiede di creare un account gratuito, con la propria email, o di accedere. Sul telefono non serve installare nulla: <a class="link-in" href="app/">app web</a>, da aggiungere alla schermata Home. Che cosa fa <span class="clin">Clin</span> in ogni agente:</p>
 
       <div class="tabs" role="tablist" aria-label="Agente">
         <button role="tab" aria-selected="true" aria-controls="t-claude" id="b-claude">Claude Code</button>
@@ -759,7 +760,7 @@
           <details><summary>Come si ripristinano i dati originali nella risposta?</summary><p>Con <code>clin.py ripristina</code> la risposta copiata viene ricondotta ai dati originali, in locale. Un segnaposto inesistente resta visibile invece di essere attribuito a un’altra persona.</p></details>
           <details><summary>È possibile collegare più fogli dello stesso studio?</summary><p>Sì. Gli pseudonimi sono assegnati per tipo di dato e restano invariati in tutti i file e in tutte le sessioni: lo stesso codice fiscale corrisponde sempre allo stesso ID, lo stesso paziente allo stesso PAZ.</p></details>
           <details><summary>È necessaria una connessione di rete?</summary><p>Per l’installazione e per l’accesso, che poi vale due settimane anche senza rete. Pseudonimizzazione, OCR e modello linguistico funzionano in locale, anche senza rete. Serve la rete se si chiede di scrivere a un’IA che non è sul computer.</p></details>
-          <details><summary>Chi vede come uso <span class="clin">Clin</span>?</summary><p>Con l’account partono solo conteggi (quante volte, in quale reparto, con quale tipo di documento): mai testi, nomi di file o conversazioni. L’ospedale vede i reparti, non le singole persone, salvo un accordo sindacale. Chi fornisce il servizio vede i conteggi per account, per assistenza e fatturazione.</p></details>
+          <details><summary><span>Chi vede come uso <span class="clin">Clin</span>?</span></summary><p>Con l’account partono solo conteggi (quante volte, in quale reparto, con quale tipo di documento): mai testi, nomi di file o conversazioni. L’ospedale vede i reparti, non le singole persone, salvo un accordo sindacale. Chi fornisce il servizio vede i conteggi per account, per assistenza e fatturazione.</p></details>
           <details><summary>Funziona con le immagini DICOM?</summary><p>Non ancora. Le radiografie vanno esportate in JPG o PNG: il testo stampato sull’immagine viene letto con l’OCR e coperto. I metadati DICOM non vengono trattati.</p></details>
           <details><summary>In quali lingue si usa?</summary><p>L’app nel browser, l’estensione e l’app sul computer sono in italiano, inglese, francese e tedesco. I documenti possono essere in 40 lingue europee.</p></details>
           <details><summary>È disponibile per Windows?</summary><p>Sì. L’app desktop si installa con un comando in PowerShell, l’estensione funziona in Chrome ed Edge. Per gli agenti si usa WSL (Windows Subsystem for Linux).</p></details>

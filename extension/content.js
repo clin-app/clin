@@ -14,10 +14,10 @@
     "[contenteditable='true'][role='textbox']", "textarea", "[contenteditable='true']",
   ];
   const ANSWERS = [
-    "[data-message-author-role='assistant']", "[data-response-body]", "[data-testid='assistant-message']",
+    "[data-message-author-role='assistant']", "[data-message-role='assistant']", "[data-response-body]", "[data-testid='assistant-message']",
     ".font-claude-response", "message-content", "model-response",
   ];
-  const MARKDOWN = ".standard-markdown, .markdown, [data-testid='chatgpt-writing-block']";
+  const MARKDOWN = ".standard-markdown, .markdown, [data-assistant-markdown-root], [data-testid='chatgpt-writing-block']";
   const PH = /\[[A-Z_]+_\d+\]|\b[A-Z]{2,4}-\d{4}\b/;
   let active = true, busy = false, passing = false;
 
@@ -680,7 +680,7 @@
     if (blocks.length) return withoutSources(blocks.map((b) => b.innerText.trim()).join("\n\n"));
     return withoutSources(el.innerText.replace(/^\s*\S+ (ha detto|ha risposto|said|says):?\s*\n/i, ""));
   }
-  const isUser = (el) => el.closest("[data-message-author-role='user'],[data-testid='user-message'],user-query");
+  const isUser = (el) => el.closest("[data-message-author-role='user'],[data-message-role='user'],[data-testid='user-message'],user-query");
   function lastAnswer() {
     for (const sel of ANSWERS) {
       const all = [...document.querySelectorAll(sel)].filter((e) => !isUser(e));
@@ -723,7 +723,10 @@
   const campo = () => { for (const s of COMPOSER) for (const n of document.querySelectorAll(s)) if (inVista(n)) return n; return null; };
   // textContent e non innerText: Claude non disegna le parti fuori vista di un testo lungo e innerText le salta
   const scritto = (n) => (n.value ?? n.textContent ?? "").replace(/[\s\u200b\ufeff]+/g, "");
-  const risposte = () => { for (const s of ANSWERS) { const l = [...document.querySelectorAll(s)].filter((e) => !isUser(e)); if (l.length) return l; } return []; };
+  const risposte = () => { for (const s of ANSWERS) { const l = [...document.querySelectorAll(s)].filter((e) => !isUser(e)); if (l.length) return l; }
+    // il sito ha cambiato pagina: si riconosce il blocco con il formato chiesto da Clin, fuori dal campo e dai messaggi del medico
+    return [...document.querySelectorAll("pre")].filter((e) => e.textContent.includes("=== DOCUMENTO ===") && !isUser(e) && !e.closest("[contenteditable='true']"));
+  };
   // quello piu' vicino al campo: altrove un «Invia» puo' essere un feedback o altro
   const tastoInvio = () => {
     for (let n = campo()?.parentElement; n && n !== document.body; n = n.parentElement) {
@@ -761,7 +764,9 @@
     const finita = await aspetta(() => {
       const ora = nuova();
       if (ora !== testoR) { testoR = ora; fermo = Date.now(); }
-      return ora && Date.now() - fermo > (ora.includes("=== FINE ===") ? 600 : 3000) && ![...document.querySelectorAll(STOP)].some(inVista);
+      const quieta = Date.now() - fermo, chiusa = ora.trimEnd().replace(/`+$/, "").trimEnd().endsWith("=== FINE ===");
+      // scritta fino in fondo e ferma: si prende anche se un tasto «Interrompi» resta in vista
+      return ora && quieta > (chiusa ? 600 : 3000) && (quieta > (chiusa ? 4000 : 30000) || ![...document.querySelectorAll(STOP)].some(inVista));
     }, 360000, 400);
     if (!testoR) throw new Error("nessuna-risposta");
     remember({ title: "Testo dalla barra di Clin", pages: [], text: testo, file: null, count: new Set(testo.match(/\[[A-Z_]+_\d+\]/g)).size, time: nowTime() });
@@ -770,7 +775,7 @@
 
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (!msg || msg.target !== "content") return;
-    if (msg.op === "ci-sei") { reply({ ok: true }); return; }
+    if (msg.op === "ci-sei") { reply({ ok: true, pronta: Boolean(campo()) && !/\/(login|log-in|signin|sign-in|auth|onboarding)\b/i.test(location.pathname) }); return; }
     if (msg.op === "smetti") { smetti = true; return; }
     if (msg.op === "scrivi") {
       scriviQui(msg).then((x) => reply({ ok: true, ...x }), (e) => reply({ ok: false, error: String(e.message || e) }));

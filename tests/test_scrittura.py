@@ -32,6 +32,20 @@ class TestControlli(unittest.TestCase):
         self.assertEqual(prova(piena.split("- Dose")[0]), {"testo": lettera, "note": [], "intera": False})
         self.assertEqual(prova("**Lettera**\nbuona"), {"testo": "Lettera\nbuona", "note": [], "intera": True})
 
+    def test_esempio_di_stile_solo_se_c_e(self):
+        senza, con = self.js("[false, true].map(ia.istruzioni)")
+        for parola in ("esempio di stile", "Senza esempio", "nell'esempio", "ALTRO paziente", "undefined"): self.assertNotIn(parola, senza)
+        for frase in ("«esempio di stile»: un documento di un ALTRO paziente", "Dell'esempio copi la cornice"): self.assertIn(frase, con)
+        self.assertIn("Per una lettera di dimissione: allergie", senza); self.assertIn("=== FINE ===", senza)
+
+    def test_elenco_di_pazienti(self):
+        """Un elenco di pronto soccorso si riconosce; una cartella con medici, parenti ed esempio di stile no."""
+        conta = lambda t: self.js(f"ia.quantiPazienti({json.dumps(t)})")
+        riga = "[PERSONA_{0}]\n{0} anni Attesa Febbre [DATA_1] 19:36 1:50 [PERSONA_99] [ID_CLINICO_{0}]\n5\n18{0}\n"
+        self.assertEqual(conta("### Documento 2 (pagina)\n" + "".join(riga.format(i) for i in range(1, 6))), 5)
+        self.assertEqual(conta("### Documento 1 (pagina)\n[PAZIENTE_1], 70 anni. Figlia [PERSONA_2]. Padre, infarto a 61 anni. Dott. [PERSONA_3] 3 giorni dopo\n\n"
+                               "### Documento 2 (esempio di stile)\n[PERSONA_4] 50 anni\n[PERSONA_5] 51 anni\n[PERSONA_6] 52 anni"), 2)
+
     def test_indirizzi(self):
         prova = "((u) => { try { return ia.indirizzo(u); } catch (_) { return null; } })"
         for url, atteso in {"https://ia.ospedale.it/v1/": "https://ia.ospedale.it/v1", "http://localhost:11434/v1": "http://localhost:11434/v1",

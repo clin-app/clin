@@ -8,9 +8,14 @@ importScripts("accesso.js");
 const MAP_KEY = "map";
 
 // account: senza licenza il motore non parte. Rimettere i nomi (restore) funziona sempre.
-const apriAccesso = () => chrome.tabs.create({ url: chrome.runtime.getURL("accedi.html") });
+const apriAccesso = (come) => chrome.tabs.create({ url: chrome.runtime.getURL("accedi.html") + (come === "crea" || come === "accedi" ? "#" + come : "") });
 const CON_ACCESSO = new Set(["anonymize", "redact", "ner"]);
-chrome.runtime.onInstalled.addListener(async () => { if (await clinAccesso.manca()) apriAccesso(); });
+chrome.runtime.onInstalled.addListener(async () => {
+  // le schede dell'app web gia' aperte non hanno ancora il ponte (o hanno quello della versione precedente, che non risponde piu')
+  const [{ matches, js }] = chrome.runtime.getManifest().content_scripts.filter((c) => c.js.includes("ponte.js"));
+  for (const t of await chrome.tabs.query({ url: matches })) chrome.scripting.executeScript({ target: { tabId: t.id }, files: js }).catch(() => {});
+  if (await clinAccesso.manca()) apriAccesso();
+});
 
 async function ensureEngine() {
   if (await chrome.offscreen.hasDocument()) return;
@@ -159,7 +164,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         conta(msg.evento, sender.tab && sender.url && !sender.url.startsWith(location.origin) ? new URL(sender.url).hostname : "");
         reply({ ok: true });
       } else if (msg.op === "accedi") {
-        await apriAccesso();
+        await apriAccesso(msg.come);
         reply({ ok: true });
       } else if (msg.op === "entra" && await clinAccesso.serve()) {
         reply({ ok: true, serve_codice: !(await clinAccesso.entra(msg.email, msg.password, msg.codice)) });
@@ -183,8 +188,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;  // risposta asincrona
 });
 
-// clic sull'icona: nelle chat apre il pannello di Clin nella pagina, altrove la barra laterale. Il clic da'
-// accesso alla sola scheda in primo piano (activeTab): la barra la legge quando riceve «scheda».
+// clic sull'icona: nelle chat apre il pannello di Clin nella pagina, altrove la barra laterale,
+// che legge subito la pagina in primo piano. A barra gia' aperta basta «Leggi questa pagina».
 const CHAT = chrome.runtime.getManifest().content_scripts[0].matches.map((m) => m.replace(/\*$/, ""));
 chrome.action.onClicked.addListener(async (tab) => {
   if (!tab.id) return;

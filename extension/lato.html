@@ -9,13 +9,14 @@
 <script src="accesso.js"></script>
 <script type="module" src="lato.js"></script>
 </head>
-<body>
+<body class="apre">
 <header>
   <img src="icons/128.png" alt="" width="36" height="36">
   <ol class="passi">
     <li data-p="1"><span>Raccogli</span></li><li data-p="2"><span>Controlla</span></li><li data-p="3"><span>Scrivi</span></li>
   </ol>
   <button class="ib" id="apri-ia" type="button" title="IA che scrive" aria-label="IA che scrive"><svg viewBox="0 0 24 24" class="i"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+  <button class="ib" id="chiudi" type="button" title="Chiudi" aria-label="Chiudi"><svg viewBox="0 0 24 24" class="i"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
 </header>
 <p class="avviso" id="avviso" role="status" hidden></p>
 <div class="avviso" id="annuncio" hidden><p translate="no"></p><button class="b" type="button">Ho letto</button></div>
@@ -24,10 +25,10 @@
 <main data-s="accesso" hidden>
   <div class="corpo invito-accesso">
     <span class="anello"><svg viewBox="0 0 24 24" class="i" aria-hidden="true"><circle cx="8.5" cy="15.5" r="4"/><path d="M11.4 12.6L19 5M16 8l2.6 2.6M13.6 10.4l1.8 1.8"/></svg></span>
-    <h1>Fai l’accesso</h1>
-    <p class="nota">Serve un account, gratuito. La pagina si apre in una nuova scheda; poi si torna qui.</p>
+    <h1>Comincia con Clin</h1>
+    <p class="nota">Per usare Clin serve un account. È gratuito. La pagina si apre in una nuova scheda; poi si torna qui.</p>
   </div>
-  <footer><button class="b pri" id="accedi" type="button">Accedi</button></footer>
+  <footer><button class="b pri" id="crea" type="button">Crea un account</button><button class="b" id="accedi" type="button">Ho già un account</button></footer>
 </main>
 
 <!-- 1. Raccogli -->
@@ -40,27 +41,30 @@
     </div>
     <h2>Da dove prendo i dati</h2>
     <ul id="fonti"></ul>
-    <p class="nota" id="fonti-vuote">Nessuna pagina. Aprire la cartella del paziente e fare clic sull’icona di Clin nella barra del browser.</p>
+    <p class="nota" id="fonti-vuote">Aprire la cartella del paziente, poi premere «Leggi questa pagina».</p>
     <div class="riga">
-      <button class="b" id="piu-pagina" type="button"><svg viewBox="0 0 24 24" class="i"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 9.5h16"/></svg>Pagina aperta</button>
+      <button class="b" id="piu-pagina" type="button"><svg viewBox="0 0 24 24" class="i"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 9.5h16"/></svg><span><b>Leggi questa pagina</b><small id="pagina-ora" translate="no"></small></span></button>
       <button class="b" id="piu-schede" type="button" hidden><svg viewBox="0 0 24 24" class="i"><rect x="4" y="8" width="12" height="11" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v8"/></svg>Altre schede del sito</button>
       <button class="b" id="piu-file" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M14 3.5H7.5A1.5 1.5 0 0 0 6 5v14a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7.5z"/><path d="M14 3.5v4h4"/></svg>File</button>
       <input id="file" type="file" multiple hidden accept=".pdf,.docx,.pptx,.txt,.md,.eml,.msg,.doc,.rtf,.csv,.tsv,.jpg,.jpeg,.png,.heic,.webp">
     </div>
     <ul id="schede" hidden></ul>
-    <div id="leggo" role="status" hidden><span class="giro" aria-hidden="true"></span><p><b id="leggo-t"></b><span>La pagina scorre da sola: lasciarla in vista.</span></p><button class="b" id="leggo-ferma" type="button">Ferma</button></div>
+    <div id="chi" hidden><label for="paziente">Paziente</label><input id="paziente" list="persone" autocomplete="off" translate="no" placeholder="Cognome e nome"><datalist id="persone"></datalist><p class="nota" id="chi-nota"></p></div>
+    <div id="leggo" role="status" hidden><span class="giro" aria-hidden="true"></span><p><b id="leggo-t"></b><span id="leggo-s">Intanto si possono usare altre schede.</span></p><button class="b" id="leggo-ferma" type="button">Ferma</button></div>
     <div id="sezioni" hidden>
       <h2>Altre parti della cartella</h2>
       <p class="nota">Clin apre in questa scheda le parti scelte e le legge fino in fondo. Non preme mai comandi che salvano, firmano o cancellano.</p>
       <ul></ul>
       <button class="b" id="leggi-sezioni" type="button">Leggi le parti scelte</button>
     </div>
-    <details>
-      <summary>Esempio di stile <span>facoltativo</span></summary>
+    <fieldset class="scelta" id="stile"><legend>Hai un esempio di stile?</legend>
+      <label><input type="radio" name="stile" value="si"><span>Sì</span></label><label><input type="radio" name="stile" value="no" checked><span>No</span></label>
+    </fieldset>
+    <div id="stile-si" hidden>
       <textarea id="esempio" rows="5" aria-label="Esempio di stile" placeholder="Incollare qui una lettera già scritta: ne copio lo stile, non i dati."></textarea>
       <div class="riga"><button class="b" id="esempio-piu" type="button">Scegli un file</button><button class="b" id="esempio-via" type="button" hidden>Togli</button></div>
       <input id="esempio-file" type="file" hidden accept=".pdf,.docx,.txt,.doc,.rtf">
-    </details>
+    </div>
   </div>
   <footer>
     <button class="b pri" id="avanti" type="button">Copri i dati e controlla</button>
@@ -89,6 +93,7 @@
     </div>
   </div>
   <div class="corpo vista">
+    <section id="molti" role="alert" hidden><b id="molti-t"></b><p class="nota">Sembra un elenco, non la cartella di una persona: l’IA non può sapere di chi scrivere e riceverebbe anche i dati degli altri. Tornare indietro e aprire la cartella del paziente, oppure selezionare nella pagina solo le sue righe e leggerla di nuovo.</p><button class="b" id="molti-ok" type="button">Servono tutti</button></section>
     <section id="indizi" hidden><b>Da guardare a mano</b><p class="nota">Frasi che possono far riconoscere la persona anche senza il nome.</p><ul></ul></section>
     <div id="testo" translate="no" tabindex="0"></div>
     <div id="dati" hidden></div>
@@ -97,7 +102,7 @@
   <footer>
     <form id="aggiungi"><input id="parola" aria-label="Altro dato da coprire" placeholder="Altro dato da coprire"><button class="b" type="submit">Copri</button></form>
     <p class="nota" id="note-motore" hidden></p>
-    <fieldset id="motori"><legend>Completa con</legend></fieldset>
+    <fieldset class="scelta" id="motori"><legend>Completa con</legend></fieldset>
     <div class="riga"><button class="b" id="indietro" type="button">Indietro</button><button class="b pri largo" id="scrivi" type="button">Ok, può andare all’IA</button></div>
     <p class="nota centro" id="destino"></p>
   </footer>

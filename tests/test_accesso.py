@@ -142,6 +142,10 @@ class TestCancelli(ConServizio):
         self.assertLess(bg.index("CON_ACCESSO.has(msg.op)"), bg.index('msg.op === "anonymize"'))
         self.assertIn("connect-src 'self';", (ROOT / "web/index.html").read_text())
         self.assertEqual((ROOT / "web/accedi.html").read_text().count("connect-src 'self'"), 1)
+        for f in ("web/accedi.html", "extension/lato.html", "clin_gui.py"):      # la prima schermata: registrarsi o accedere
+            testo = (ROOT / f).read_text(encoding="utf-8")
+            self.assertLess(testo.index("Crea un account"), testo.index("Ho già un account"), f)
+        self.assertIn('href="app/accedi.html">Accedi</a>', (ROOT / "docs/index.html").read_text(encoding="utf-8"))
 
 
 class TestElenco(Base):

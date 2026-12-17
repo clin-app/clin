@@ -1,7 +1,7 @@
 // Clin - barra laterale: raccoglie i dati dalle pagine aperte, li copre sul computer, li fa controllare al medico,
 // manda all'IA scelta il solo testo approvato e rimette i nomi nella bozza. Testi e nomi stanno solo nella memoria
 // di questa pagina: chiudendo la barra si cancellano.
-import { CHAT, TIPI, controlla, dividi, indirizzo, inLocale, modelli, permesso, scrivi, scriviInChat, sistema } from "./ia.js";
+import { CHAT, TIPI, controlla, dividi, indirizzo, inLocale, modelli, permesso, quantiPazienti, scrivi, scriviInChat, sistema } from "./ia.js";
 import { leggiPagina } from "./pagina.js";
 
 const $ = (s) => document.querySelector(s);
@@ -32,6 +32,15 @@ function mostra(s, passo = PASSO[s]) {
   $("#copri-sel").hidden = true;
   avvisa("");
 }
+setTimeout(() => document.body.classList.remove("apre"), 900);
+// chiude con garbo; se c'e' del lavoro avverte una volta, perche' chiudendo si cancella
+let avvertito = 0;
+$("#chiudi").addEventListener("click", () => {
+  if ((messaggi.length || fonti.length > 1 || $("#richiesta").value.trim()) && Date.now() - avvertito > 6000) { avvertito = Date.now(); avvisa("Chiudendo si cancellano pagine, richiesta e bozza. Per chiudere, premere di nuovo."); return; }
+  if (leggendo) $("#leggo-ferma").click();
+  document.body.classList.remove("apre"); document.body.classList.add("chiude");
+  setTimeout(() => window.close(), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 240);
+});
 function avvisa(msg) { $("#avviso").textContent = msg; $("#avviso").hidden = !msg; }
 function attesa(titolo, sotto, scrive) {
   mostra("attesa", scrive ? 3 : 2);
@@ -56,36 +65,67 @@ function disegnaFonti() {
     x.type = "button"; x.title = "Togli"; x.setAttribute("aria-label", "Togli");
     x.innerHTML = '<svg viewBox="0 0 24 24" class="i"><path d="M7 7l10 10M17 7L7 17"/></svg>';
     x.addEventListener("click", () => { fonti = fonti.filter((y) => y !== f); disegnaFonti(); });
-    for (const m of [...(f.manca || []), ...[...(f.siti || [])].map((o) => `Riquadro di un altro sito non letto: ${new URL(o).hostname}. Premere «Pagina aperta» per permetterlo.`)]) box.append(el("small", "manca", m));
+    for (const m of [...(f.manca || []), ...[...(f.siti || [])].map((o) => `Riquadro di un altro sito non letto: ${new URL(o).hostname}`)]) box.append(el("small", "manca", m));
     li.append(segno, box, x);
     return li;
   }));
   $("#fonti-vuote").hidden = fonti.length > 0;
+  disegnaPaziente();
   $("#piu-schede").hidden = !fonti.some((f) => f.sito);
 }
 
 // ---- lettura della pagina: fino in fondo, pagina dopo pagina, e poi le altre parti della cartella scelte dal medico
 const CLINICA = /esam|laborat|anamnes|diari|\bnot[ae]\b|terap|farmac|consulen|refert|radiolog|diagnos|allerg|parametr|intervent|operator|dimission|ricover|letter|epicris|problem|microbiolog|istolog|\becg\b|ecograf|obiettiv|histor|notes|results|vital|imaging|report|medication|discharge/i;
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
-const esegui = (tab, frameIds, op, arg = null) => chrome.scripting.executeScript({ target: { tabId: tab, frameIds }, func: leggiPagina, args: [op, arg] }).then((r) => r[0]?.result);
-const riquadri = async (tab) => (await chrome.scripting.executeScript({ target: { tabId: tab, allFrames: true },
-  func: () => ({ vede: innerWidth > 100 && innerHeight > 20, scelto: String(getSelection() || "").trim().length > 40 }) })).filter((r) => r.frameId === 0 || r.result?.vede);
+// una pagina bloccata, o che non finisce mai di caricarsi, non risponde: nessuna attesa e' senza limite, e «Ferma» le interrompe tutte
+const entro = async (lavoro, scaduto) => {
+  let giro;
+  try { return await Promise.race([lavoro, leggendo?.stop || new Promise(() => {}), new Promise((_, no) => { giro = setInterval(() => { if (scaduto()) no(new Error("silenzio")); }, 250); })]); }
+  finally { clearInterval(giro); }
+};
+const oltre = (ms) => { const fine = Date.now() + ms; return () => Date.now() > fine; };
+const SILENZIO = 15000;        // durante la lettura arriva un segnale al secondo (pagina.js)
+const inietta = (target, func, args = []) => chrome.scripting.executeScript({ target, func, args, injectImmediately: true });
+const esegui = (tab, frameIds, op, arg = null) => {
+  const battiti = leggendo?.battiti, id = frameIds[0], da = Date.now();
+  return entro(inietta({ tabId: tab, frameIds }, leggiPagina, [op, arg]).then((r) => r[0]?.result),
+    op === "leggi" && battiti ? () => Date.now() - Math.max(da, battiti.get(id) || 0) > SILENZIO : oltre(op === "pdf" ? 60000 : 15000));
+};
+const guarda = () => ({ vede: innerWidth > 100 && innerHeight > 20, scelto: String(getSelection() || "").trim().length > 40 });
+const riquadri = async (tab) => (await entro(inietta({ tabId: tab, allFrames: true }, guarda), oltre(6000))
+  .catch((err) => { if (leggendo?.ferma) throw err; return entro(inietta({ tabId: tab, frameIds: [0] }, guarda), oltre(6000)); }))      // un riquadro bloccato non ferma la pagina
+  .filter((r) => r.frameId === 0 || r.result?.vede);
 let leggendo = null, parti = [];       // parti: { nome, i, via, frame, scheda, pdf, on }
 
 async function schedaPronta(tab) {
   await dorme(250);
-  for (let i = 0; i < 80 && (await chrome.tabs.get(tab)).status !== "complete"; i++) await dorme(250);
+  for (let i = 0; i < 80 && !leggendo?.ferma && (await chrome.tabs.get(tab)).status !== "complete"; i++) await dorme(250);
 }
 // preme una voce nel riquadro in cui sta. Se la pagina cambia indirizzo la risposta non torna: vuol dire che ha funzionato
 async function premi(tab, voce, frame) {
   const ids = (await riquadri(tab)).map((r) => r.frameId);
   for (const id of [...ids.filter((x) => x === frame), ...ids.filter((x) => x !== frame)]) {
-    if ((await esegui(tab, [id], "premi", voce).catch(() => true)) === false) continue;
+    if ((await esegui(tab, [id], "premi", voce).catch(() => !leggendo?.ferma)) === false) continue;
     await schedaPronta(tab);
     return true;
   }
   return false;
 }
+// il paziente letto dalla schermata si vede e si corregge prima di tutto il resto; cio' che scrive il medico non si tocca piu'
+let pazienteMio = false;
+const persona = (nome) => nome.toLowerCase().split(/[\s-]+/).sort().join(" ");
+function disegnaPaziente() {
+  const nomi = [...new Map(fonti.filter((f) => f.paziente).map((f) => [persona(f.paziente), f.paziente])).values()], campo = $("#paziente");
+  if (!pazienteMio) campo.value = nomi.length === 1 ? nomi[0] : "";
+  $("#chi").hidden = !fonti.some((f) => f.sito);
+  $("#persone").replaceChildren(...[...new Set([...nomi, ...fonti.flatMap((f) => f.persone || [])])].map((n) => { const o = el("option"); o.value = n; return o; }));
+  $("#chi").classList.toggle("dubbio", nomi.length > 1 || !campo.value);
+  $("#chi-nota").textContent = nomi.length > 1 ? `Attenzione, pagine di pazienti diversi: ${nomi.join(" · ")}`
+    : campo.value ? (pazienteMio ? "Scritto a mano." : "Letto dalla pagina. Se è sbagliato, correggerlo.") : "Non ho capito di chi è questa pagina: scrivere il nome del paziente.";
+}
+$("#paziente").addEventListener("input", () => { pazienteMio = Boolean($("#paziente").value.trim()); $("#chi").classList.toggle("dubbio", !pazienteMio); });
+$("#paziente").addEventListener("change", disegnaPaziente);
+
 async function unaPagina(tab) {
   const prima = await riquadri(tab), scelti = prima.filter((r) => r.result.scelto);
   const leggine = (ids) => Promise.all(ids.map((id) => esegui(tab, [id], "leggi").then((r) => r && { ...r, frame: id }, () => null)));
@@ -96,8 +136,9 @@ async function unaPagina(tab) {
 // legge cio' che e' aperto ora, comprese le pagine «successive», e ne fa una fonte
 async function fonte(tab, nome = "") {
   const f = { kind: "pagina", tab, manca: new Set(), siti: new Set() };
+  let text = "", righe = [];
   const prendi = async () => {
-    const l = await unaPagina(tab);
+    const l = await unaPagina(tab).catch((err) => { if (!leggendo?.ferma && !text) throw err; return []; });      // cio' che si e' gia' letto resta
     if (!l[0]) f.manca.add("Lettura interrotta prima della fine: il testo è incompleto.");      // la scheda ha cambiato pagina durante la lettura
     return l.filter(Boolean);
   };
@@ -106,8 +147,11 @@ async function fonte(tab, nome = "") {
   const scheda = await chrome.tabs.get(tab);
   f.sito = scheda.url || ""; f.selezione = Boolean(letti[0]?.selezione);
   f.sezione = f.selezione ? "" : nome || letti.map((r) => r.sezione).find(Boolean) || "";
+  // chi e' il paziente: il riquadro che lo dice con piu' certezza (la cartella puo' stare in un riquadro interno, il nome fuori)
+  const chi = letti.map((r) => r.chi).filter(Boolean);
+  f.paziente = chi.filter((c) => c.paziente).sort((a, b) => b.punti - a.punti)[0]?.paziente || ""; f.utente = chi.find((c) => c.utente)?.utente || "";
+  f.persone = [...new Set(chi.flatMap((c) => c.altri))];
   f.titolo = f.sezione || scheda.title || "Pagina"; f.da = scheda.title || "";
-  let text = "", righe = [];
   for (let pagina = 1; ; pagina++) {
     const ora = letti.map((r) => r.testo).filter(Boolean).join("\n\n"), nuove = ora.split("\n");
     let uguali = 0; while (uguali < nuove.length && nuove[uguali] === righe[uguali]) uguali++;     // l'intestazione non si ripete
@@ -116,6 +160,7 @@ async function fonte(tab, nome = "") {
     const origini = new Set(letti.map((r) => r.origine));
     for (const r of letti) {
       if (r.interrotta) f.manca.add("Lettura interrotta prima della fine: il testo è incompleto.");
+      if (r.dietro) { f.dietro = true; f.manca.add(nome ? "Letta in secondo piano: se manca qualcosa, rileggerla con la scheda in vista." : "Letta in secondo piano: quando la scheda torna in vista Clin controlla che ci sia tutto."); }
       if (r.immagini) f.manca.add("Contiene immagini o PDF: aggiungerli come file.");
       for (const o of r.riquadri || []) if (!origini.has(o)) f.siti.add(o);
     }
@@ -155,44 +200,53 @@ function disegnaParti() {
 }
 async function lettura(tab, lavoro) {
   if (leggendo) return;
-  leggendo = { tab, ferma: false, nome: "" };
+  leggendo = { tab, ferma: false, nome: "", battiti: new Map() };
+  leggendo.stop = new Promise((_, no) => { leggendo.alt = () => no(new Error("fermata")); }); leggendo.stop.catch(() => {});
+  $("#leggo-ferma").disabled = false;
   $("#avanti").disabled = $("#piu-pagina").disabled = true; $("#leggo").hidden = false; avvisa(""); disegnaParti(); leggo("");
-  try { await lavoro(); } catch (err) {
+  // si puo' continuare a lavorare in altre schede: quella indicata si legge lo stesso, e il browser non la mette a riposo
+  const riposo = (si) => chrome.tabs.update(tab, { autoDiscardable: si }).catch(() => {});
+  try { await riposo(false); leggo((await chrome.tabs.get(tab)).title || ""); await lavoro(); } catch (err) {
+    if (leggendo.ferma) { avvisa("Lettura fermata."); return; }
     console.error("[Clin]", err);
-    avvisa("Per leggere questa pagina fare clic sull’icona di Clin nella barra del browser. Se è un PDF, aggiungerlo come file.");
+    avvisa("Questa pagina non si può leggere: è un PDF, una pagina del browser, oppure non risponde. Aggiungere il documento come file.");
   } finally {
-    leggendo = null; $("#avanti").disabled = $("#piu-pagina").disabled = false; $("#leggo").hidden = true; disegnaParti();
+    leggendo = null; riposo(true); setTimeout(aggiornaVista, 300); $("#avanti").disabled = $("#piu-pagina").disabled = false; $("#leggo").hidden = true; disegnaParti();
   }
 }
 function leggo(nome, righe = 0) { if (leggendo) { leggendo.nome = nome; $("#leggo-t").textContent = (nome ? `Leggo: ${nome}` : "Leggo la pagina") + (righe ? ` · ${righe.toLocaleString()}` : "…"); } }
-chrome.runtime.onMessage.addListener((m, da) => {
+chrome.runtime.onMessage.addListener((m, da, rispondi) => {
   if (m?.op === "progress" && !m.tabId && m.pct && schermo === "attesa" && !ferma) $("#attesa-s").textContent = `Il lavoro avviene su questo computer. ${m.pct}%`;
-  if (m?.target === "lato" && m.op === "letto" && da.tab?.id === leggendo?.tab) leggo(leggendo.nome, m.righe);
+  if (m?.target !== "lato" || !leggendo || da.tab?.id !== leggendo.tab || leggendo.ferma) return;
+  leggendo.battiti.set(da.frameId, Date.now());
+  if (m.op === "letto") leggo(leggendo.nome, m.righe);
+  if (m.op === "pausa") { setTimeout(rispondi, m.ms, true); return true; }
 });
-$("#leggo-ferma").addEventListener("click", async () => {
-  if (!leggendo) return;
-  leggendo.ferma = true;
-  for (const r of await riquadri(leggendo.tab).catch(() => [])) esegui(leggendo.tab, [r.frameId], "ferma").catch(() => {});
+// la pagina ha un secondo per consegnare cio' che ha letto; poi si smette comunque, anche se e' bloccata
+$("#leggo-ferma").addEventListener("click", () => {
+  if (!leggendo || leggendo.ferma) return;
+  const questa = leggendo;
+  questa.ferma = true; $("#leggo-ferma").disabled = true; $("#leggo-t").textContent = "Mi fermo…";
+  inietta({ tabId: questa.tab, allFrames: true }, leggiPagina, ["ferma", null]).catch(() => {});
+  setTimeout(questa.alt, 1000);
 });
 
 const leggi = (scheda) => lettura(scheda.id, async () => {
-  const [qui] = await chrome.tabs.query({ active: true, windowId: (await chrome.tabs.get(scheda.id)).windowId });
-  if (qui && qui.id !== scheda.id) await chrome.tabs.update(scheda.id, { active: true });     // nascosta non caricherebbe tutto
+  if ((await chrome.tabs.get(scheda.id)).discarded) { await chrome.tabs.reload(scheda.id); await dorme(500); await schedaPronta(scheda.id); }      // messa a riposo dal browser
   let { f, voci } = await fonte(scheda.id);
   if (f.text.length < 20 && f.manca.size) { await schedaPronta(scheda.id); ({ f, voci } = await fonte(scheda.id)); }      // pagina cambiata: si legge quella aperta ora
-  if (qui && qui.id !== scheda.id) await chrome.tabs.update(qui.id, { active: true });
-  if (f.text.length < 20) { avvisa("In questa pagina non c’è testo da leggere. Se è un PDF, aggiungerlo come file."); return; }
-  tieni(f);
+  if (f.text.length < 20) { avvisa(leggendo.ferma ? "Lettura fermata." : "In questa pagina non c’è testo da leggere. Se è un PDF, aggiungerlo come file."); return; }
+  tieni(f); if (leggendo.ferma) avvisa("Lettura fermata.");
   if (f.selezione) return;
   parti = []; aggiungiParti(voci, [], new Set());
 });
 
 $("#leggi-sezioni").addEventListener("click", async () => {
   const tab = fonti.findLast((f) => f.tab)?.tab;
-  if (!tab || !(await permessoRiquadri(tab))) return;
+  if (!tab) return;
   await lettura(tab, async () => {
     const inizio = (await chrome.tabs.get(tab)).url, coda = parti.filter((p) => p.on).sort((a, b) => b.scheda - a.scheda), fatte = new Set(coda.map(chiave)), perse = [];
-    let ultima = null;
+    let ultima = null; perse.dietro = [];
     parti = parti.filter((p) => !p.on);
     while (coda.length && !leggendo.ferma) {
       const p = coda.shift(); leggo(p.nome);
@@ -211,6 +265,7 @@ $("#leggi-sezioni").addEventListener("click", async () => {
         const { f, voci } = await fonte(tab, [p.capo, p.nome].filter(Boolean).join(" · "));
         if (f.text.length < 20 || f.text === ultima) throw new Error("uguale a prima");
         ultima = f.text;
+        f.parte = true; if (f.dietro) perse.dietro.push(p);
         if (!fonti.some((x) => x.text === f.text)) tieni(f);
         // le schede interne appena comparse sono parte di questa sezione; le altre voci nuove le sceglie il medico
         const nuove = voci.filter((v) => !fatte.has(chiave(v)) && !parti.some((x) => chiave(x) === chiave(v)));
@@ -220,22 +275,33 @@ $("#leggi-sezioni").addEventListener("click", async () => {
     }
     if ((await chrome.tabs.get(tab)).url !== inizio) await chrome.tabs.update(tab, { url: inizio });
     perse.push(...coda);
-    for (const p of perse) parti.unshift({ ...p, on: false });
+    for (const p of [...perse.dietro, ...perse]) parti.unshift({ ...p, on: false });
     if (perse.length) avvisa(`Parti non lette: ${perse.map((p) => p.nome).join(", ")}`);
   });
 });
 
-// un riquadro preso da un altro sito (visore, referti) si legge solo se il medico da' il permesso a quel sito
-async function permessoRiquadri(tab) {
-  const siti = [...new Set(fonti.filter((f) => f.tab === tab).flatMap((f) => [...(f.siti || [])]))];
-  return !siti.length || chrome.permissions.request({ origins: siti.map(permesso) }).then(() => true, () => true);
+// il permesso di leggere le pagine arriva con l'installazione; se il browser o l'ospedale l'ha tolto, lo si richiede qui
+const PAGINE = { origins: ["https://*/*", "http://*/*"] };
+const inVista = async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+async function leggiQuesta() {
+  if (!(await chrome.permissions.contains(PAGINE)) && !(await chrome.permissions.request(PAGINE).catch(() => false))) { avvisa("Senza il permesso del browser Clin non può leggere la pagina."); return; }
+  const tab = await inVista();
+  if (tab) await leggi(tab);
 }
-$("#piu-pagina").addEventListener("click", async () => {
-  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  if (tab && await permessoRiquadri(tab.id)) leggi(tab);
-});
+$("#piu-pagina").addEventListener("click", leggiQuesta);
+// il pulsante dice quale pagina leggera': segue la scheda in vista, senza leggerla
+// alcuni siti caricano le righe solo se la scheda e' in vista: una pagina letta in secondo piano si completa appena ci si torna
+const aggiornaVista = async () => {
+  const tab = await inVista().catch(() => null);
+  $("#pagina-ora").textContent = tab?.title || "";
+  if (tab && !leggendo && schermo === "raccogli" && fonti.some((f) => f.dietro && !f.parte && f.tab === tab.id && f.sito === tab.url)) leggi(tab);
+};
+chrome.tabs.onActivated.addListener(aggiornaVista);
+chrome.tabs.onUpdated.addListener((_, c) => { if (c.title || c.status === "complete") aggiornaVista(); });
+chrome.windows.onFocusChanged.addListener(aggiornaVista);
+aggiornaVista();
 
-// altre schede dello stesso sito: Chrome chiede il permesso solo per quel sito
+// altre schede dello stesso sito
 $("#piu-schede").addEventListener("click", async () => {
   const siti = [...new Set(fonti.filter((f) => f.sito).map((f) => permesso(f.sito)))];
   if (!(await chrome.permissions.request({ origins: siti }).catch(() => false))) return;
@@ -284,7 +350,10 @@ addEventListener("drop", (e) => {
 for (const b of document.querySelectorAll(".idee button")) b.addEventListener("click", () => { $("#richiesta").value = b.textContent; $("#richiesta").focus(); });
 
 let esempioFile = null;    // esempio di stile scelto da un file
+const conEsempio = () => $("#stile [value=si]").checked;
+$("#stile").addEventListener("change", () => { $("#stile-si").hidden = !conEsempio(); avvisa(""); if (conEsempio()) $("#esempio").focus(); });
 function disegnaEsempio() {
+  if (esempioFile) avvisa("");
   $("#esempio").hidden = Boolean(esempioFile); $("#esempio-via").hidden = !esempioFile;
   $("#esempio-piu").textContent = esempioFile ? esempioFile.name : "Scegli un file"; $("#esempio-piu").translate = !esempioFile;
 }
@@ -300,11 +369,14 @@ $("#esempio-file").addEventListener("change", async (e) => {
 
 $("#avanti").addEventListener("click", () => {
   const richiesta = $("#richiesta").value.trim() || t("Lettera di dimissione"), esempio = $("#esempio").value.trim();
-  if (!fonti.length && richiesta.length < 80) { avvisa("Aggiungere almeno una pagina o un file con i dati del paziente."); return; }
-  messaggi = [];
-  copri([{ kind: "richiesta del medico", text: richiesta },
+  if (!fonti.length && richiesta.length < 80) { leggiQuesta(); return; }      // nessuna fonte: si parte dalla pagina in vista
+  if (conEsempio() && !esempioFile && !esempio) { avvisa("Incollare l’esempio di stile o sceglierne il file, oppure rispondere No."); $("#esempio").focus(); return; }
+  avvisa(""); messaggi = [];
+  // i ruoli scritti in testa valgono per tutto il materiale: il motore li riporta su ogni ricorrenza del nome
+  const paziente = $("#chi").hidden ? "" : $("#paziente").value.trim(), utente = fonti.map((f) => f.utente).find((u) => u && persona(u) !== persona(paziente));
+  copri([{ kind: "richiesta del medico", text: `${paziente && `Paziente: ${paziente}\n`}${utente ? `Operatore: ${utente}\n` : ""}\n${richiesta}`.trim() },
          ...fonti.map(({ kind, text, sezione, data, name, type }) => (text ? { kind, text: (sezione ? `Sezione: ${sezione}\n` : "") + text } : { kind, data, name, type })),
-         ...(esempioFile ? [esempioFile] : esempio ? [{ kind: "esempio di stile", text: esempio }] : [])]);
+         ...(!conEsempio() ? [] : esempioFile ? [esempioFile] : [{ kind: "esempio di stile", text: esempio }])]);
 });
 
 // ---------------------------------------------------------------- 2. copri e controlla
@@ -349,8 +421,12 @@ async function ricopri() {
   if (v.prima) mostra("controlla");
   disegnaControllo();
   v.prima = false;
-  $("#scrivi").disabled = false;
+  // un elenco di pazienti non va all'IA per sbaglio: lo decide il medico
+  const n = v.molti ? 0 : quantiPazienti(r.text);
+  $("#molti").hidden = n < 3; $("#molti-t").textContent = `Qui ci sono i dati di ${n} pazienti`;
+  $("#scrivi").disabled = n >= 3;
 }
+$("#molti-ok").addEventListener("click", () => { rev.molti = true; $("#molti").hidden = true; $("#scrivi").disabled = false; });
 
 function disegnaControllo() {
   const { r, prima: anima, chiari } = rev, gruppi = new Map();
@@ -474,11 +550,16 @@ $("#scrivi").addEventListener("click", async () => {
   const inizio = Date.now(), v = rev, giri = [...messaggi, { role: "user", content: v.r.text }];
   ferma = new AbortController();
   const chi = qui ? CHAT[motore].nome : nomeIA();
-  attesa(`${chi} scrive…`, "Legge solo i codici, mai i nomi.", true);
+  attesa(qui ? `Apro ${chi}` : `${chi} scrive…`, "Legge solo i codici, mai i nomi.", true);
   tappa(qui ? 0 : 1, [`Apro ${chi}`, "Scrive il documento", "Rimetto i nomi e i dati veri"]);
   try {
     if (qui && (chat?.tipo !== motore || !messaggi.length)) chat = { tipo: motore };       // documento nuovo, conversazione nuova
-    const { testo: risposta, avviso } = qui ? await scriviInChat(chat, giri, ferma.signal, tappa)
+    const { testo: risposta, avviso } = qui ? await scriviInChat(chat, giri, ferma.signal, (n) => {
+      const fuori = n === "accesso";
+      $("#attesa-t").textContent = fuori ? `Fare l’accesso a ${chi}` : `${chi} scrive…`;
+      $("#attesa-s").textContent = fuori ? "Non è ancora partito nulla. Entrare nella scheda qui a fianco: poi Clin prosegue da solo." : "Legge solo i codici, mai i nomi.";
+      if (!fuori) tappa(n);
+    })
       : await scrivi(conf, giri, ferma.signal);
     tappa(2);
     const { testo, note, intera } = dividi(risposta);
@@ -488,6 +569,7 @@ $("#scrivi").addEventListener("click", async () => {
     const punti = note.length ? await send({ op: "restore", text: note.join("\n") }) : { ok: true, text: "" };
     if (!r?.ok || !voci?.ok || !punti?.ok) throw new Error("Non sono riuscito a rimettere i nomi nella bozza.");
     if (rev !== v) return;
+    if (!testo) throw new Error(punti.text ? `L’IA non ha scritto il documento: ${punti.text}` : "L’IA non ha scritto il documento. Controllare i dati raccolti e riprovare.");
     v.ms += Date.now() - inizio;
     conta(v, "ok", esito.esempio.length + esito.inventati.length + esito.numeri.length);
     messaggi = [...giri, { role: "assistant", content: risposta }];
@@ -563,9 +645,9 @@ $("#copia").addEventListener("click", async () => {
   setTimeout(() => { $("#copia").textContent = "Copia"; }, 1600);
 });
 $("#nuova").addEventListener("click", () => {
-  fonti = []; parti = []; messaggi = []; bozza = null; lascia();
+  fonti = []; pazienteMio = false; parti = []; messaggi = []; bozza = null; lascia();
   $("#lettera").replaceChildren(); $("#testo").replaceChildren(); $("#dati").replaceChildren();
-  $("#richiesta").value = $("#esempio").value = ""; esempioFile = null; disegnaEsempio(); $("#schede").hidden = true;
+  $("#richiesta").value = $("#esempio").value = ""; esempioFile = null; disegnaEsempio(); $("#stile [value=no]").checked = true; $("#stile-si").hidden = true; $("#schede").hidden = true;
   disegnaFonti(); disegnaParti(); mostra("raccogli");
 });
 
@@ -692,8 +774,8 @@ async function annuncio() {
   $("#annuncio").hidden = !testo || (await chrome.storage.local.get("letto")).letto === testo;
 }
 $("#annuncio button").addEventListener("click", async () => { await chrome.storage.local.set({ letto: $("#annuncio p").textContent }); annuncio(); });
-$("#accedi").addEventListener("click", () => send({ op: "accedi" }));
-// clic sull'icona (background.js): la pagina in primo piano e' leggibile da quel momento
+for (const come of ["crea", "accedi"]) $("#" + come).addEventListener("click", () => send({ op: "accedi", come }));
+// barra aperta dall'icona (background.js): si legge subito la pagina in primo piano
 const arrivo = (s) => { if (s && s.t !== prossimo) { prossimo = s.t; if (schermo === "raccogli") leggi(s); } };
 chrome.storage.onChanged.addListener((c, area) => {
   if (area === "session" && c.scheda) arrivo(c.scheda.newValue);

@@ -58,6 +58,64 @@ class TestPagina(unittest.TestCase):
     def test_scorrimento_infinito(self):
         self.completa("Esami", w.DATI["esami"])
 
+    def test_scritte_vicine(self):
+        """Etichetta e nome in due elementi diversi restano due parole; sigle e pedici restano uniti."""
+        pagina = self.browser.new_page(); self.addCleanup(pagina.close)
+        pagina.set_content("<p><b>Operatore</b><span>Sartori Anna</span></p><p><b style='margin-right:9px'>OPERATORE</b><i>VERDI</i></p><p>N<b>STEMI</b>, H<sub>2</sub>O, SpO<sub>2</sub>, emo<b>globina</b></p>")
+        testo = pagina.evaluate(self.leggi, ["leggi", None])["testo"]
+        for atteso in ("Operatore Sartori Anna", "OPERATORE VERDI", "NSTEMI, H2O, SpO2, emoglobina"): self.assertIn(atteso, testo)
+
+    # (schermata, titolo della scheda, paziente, chi usa il programma): nomi inventati
+    SCHERMATE = [
+        # medico collegato in grande, in alto; paziente in un riquadro
+        ("""<header><h1>VERDI ADA</h1><a href="#">Esci</a></header><div class="banner"><b>ROSSI MARIO</b> <span>M</span> <span>15 anni</span> <span>12/03/2011</span></div>
+            <main>Visita. Rossi riferisce cefalea. <p><b>Operatore</b><span>Sartori Anna</span></p><p>Dott. Neri Paolo</p></main>""", "wGestionale", "ROSSI MARIO", "VERDI ADA"),
+        # etichetta sopra il valore, menu dell'utente con la sola classe
+        ("""<div class="user-menu"><button><span>Bianchi Giulia</span></button></div><div><div class="field-label">Paziente</div><div>De Luca Anna Maria</div></div>
+            <div><div class="field-label">Medico curante</div><div>Galli Sergio</div></div><p>Pressione 120/80</p>""", "Cartella", "De Luca Anna Maria", "Bianchi Giulia"),
+        # cognome e nome in campi separati
+        ("""<nav>Benvenuta <b>Conti Sara</b></nav><form><label for=a>Cognome</label><input id=a value="Ferri"><label for=b>Nome</label><input id=b value="Luca"><label for=c>Data di nascita</label><input id=c value="01/02/1950"></form>
+            <p>Referto firmato da Riva Elena</p>""", "Anagrafica", "Ferri Luca", "Conti Sara"),
+        # il nome sta nel titolo della scheda; il medico ha piu' ricorrenze
+        ("""<h2>Dott.ssa Moretti Chiara</h2><div>GRECO PIETRO - 71 anni</div><p>Consulenza di Moretti Chiara. Moretti Chiara conferma.</p>""", "GRECO PIETRO - Ricovero", "GRECO PIETRO", ""),
+        # elenco di reparto: non si sceglie nessuno
+        ("""<div class="account">Verdi Ada</div><table>""" + "".join(f"<tr><td>{n}</td><td>{e} anni</td><td>Attesa</td></tr>" for n, e in (("ROSSI MARIO", 44), ("GALLI CARLA", 4), ("NERI PAOLO", 71))) + "</table>", "Pronto soccorso", "", "Verdi Ada"),
+        # cognome e nome su due righe, poi data ed eta'; il medico collegato in alto, senza alcuna etichetta
+        ("""<div><div>Moretti Maria Chiara</div><div>PS Roma</div></div><div><div>CARBONE</div><div>MATTEO</div><div>14/02/2009</div><div>17 anni</div></div>
+            <table><tr><td>Codice Accesso</td><td>2026000123</td></tr><tr><td>In carico med.</td><td>Sartori Elisa</td></tr><tr><td>In carico inf.</td><td>Fabbri Marco</td></tr></table><p>Carbone riferisce cefalea.</p>""",
+            "Accesso", "CARBONE MATTEO", "Moretti Maria Chiara"),
+        # solo medici: nessun paziente
+        ("""<p>Medico di guardia: Riva Elena</p><p>Infermiere: Costa Ugo</p><p>Turno dal 01/02/2026</p>""", "Turni", "", ""),
+        # tabella etichetta e valore
+        ("""<table><tr><th>Assistito</th><td>D'Angelo Rita</td></tr><tr><th>Nato il</th><td>04/05/1941</td></tr><tr><th>Medico</th><td>Sala Bruno</td></tr></table>""", "Ricovero", "D'Angelo Rita", ""),
+    ]
+
+    def test_chi_e_il_paziente(self):
+        import clin_text
+        for i, (corpo, titolo, paziente, utente) in enumerate(self.SCHERMATE):
+            pagina = self.browser.new_page(viewport={"width": 1000, "height": 800}); self.addCleanup(pagina.close)
+            pagina.set_content(f"<title>{titolo}</title>{corpo}")
+            r = pagina.evaluate(self.leggi, ["leggi", None])
+            with self.subTest(schermata=i):
+                self.assertEqual((r["chi"]["paziente"], r["chi"]["utente"]), (paziente, utente), r["chi"])
+                if paziente:       # i ruoli in testa valgono per tutto il testo che parte
+                    testa = f"Paziente: {paziente}\n" + (f"Operatore: {utente}\n" if utente else "")
+                    coperto = clin_text.anonymize_text(testa + "\n" + r["testo"]).text
+                    self.assertIn("[PAZIENTE_1]", coperto.split("\n\n", 1)[1], coperto)
+                    self.assertNotIn(paziente.lower(), coperto.lower())
+                    if utente: self.assertIn("Operatore: [OPERATORE_1]", coperto); self.assertNotIn(utente.lower(), coperto.lower())
+
+    def test_scheda_non_in_vista(self):
+        """Mentre si usano altre schede la lettura continua: il browser non manda piu' gli eventi di scorrimento."""
+        pagina = self.browser.new_page(viewport={"width": 1000, "height": 800}); self.addCleanup(pagina.close)
+        pagina.add_init_script("""Object.defineProperty(document, 'hidden', { get: () => true });
+            addEventListener('scroll', (e) => { if (e.isTrusted) e.stopImmediatePropagation(); }, true);""")
+        pagina.goto(f"http://localhost:{self.srv.server_port}/"); pagina.wait_for_selector("main h1")
+        self.assertTrue(pagina.evaluate(self.leggi, ["premi", {"nome": "Esami", "i": 0}])); pagina.wait_for_load_state("networkidle")
+        r = pagina.evaluate(self.leggi, ["leggi", None]); testo = re.sub(r"\s+", " ", r["testo"])
+        self.assertEqual([d for d in w.DATI["esami"] if f"{d[0]} {d[1]}" not in testo], [])
+        self.assertTrue(r["dietro"]); self.assertFalse(r["interrotta"])
+
     def test_elenco_virtuale(self):
         self.completa("Diario clinico", w.DATI["diario"])
 

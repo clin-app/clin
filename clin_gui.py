@@ -3010,7 +3010,7 @@ class SceltaAccesso(QPushButton):
 
     def colora(self, scelta: bool):
         self.tondo.setPixmap(icon(self.disegno, INK, 18).pixmap(18, 18))
-        self.tondo.setStyleSheet(f"background: {ACCENT if scelta else SOFT}; border: none; border-radius: 19px;")
+        self.tondo.setStyleSheet(f"background: {ACCENT if scelta else SURFACE}; border: none; border-radius: 19px;")
 
 
 class AccountDialog(QDialog):
@@ -3020,7 +3020,7 @@ class AccountDialog(QDialog):
         super().__init__(parent)
         self.setModal(True)
         self.setWindowTitle("Clin · Accesso")
-        self.setStyleSheet(app_stylesheet() + f"QDialog {{ background: {SURFACE}; }} QLineEdit {{ min-height: 28px; background: {SURFACE}; }}")
+        self.setStyleSheet(app_stylesheet() + f"QDialog {{ background: {SURFACE}; }} QLineEdit {{ min-height: 28px; background: {SOFT}; }}")
         self.setFixedSize(900, 580)
         self.passo, self.quanti = 0, 2
         lato = QLabel()
@@ -3037,25 +3037,31 @@ class AccountDialog(QDialog):
 
         self.email, self.password, self.codice = QLineEdit(), QLineEdit(), QLineEdit()
         self.password.setEchoMode(QLineEdit.Password)
-        self.ho = SceltaAccesso("Ho la password", "Accedo con la mia email e la password", "key")
-        self.prima = SceltaAccesso("È la prima volta, o ho dimenticato la password", "Ricevo un messaggio per sceglierla", "mail")
-        self.ho.setChecked(True)
-        self.ho.toggled.connect(lambda: self.vai(0))
-        self.chi = caption("", MUTED, 13.5)
+        self.prima = SceltaAccesso("Crea un account", "Scrivo la mia email e scelgo una password", "mail")
+        self.ho = SceltaAccesso("Ho già un account", "Accedo con la mia email e la password", "key")
+        self.prima.setChecked(True)
+        self.nota = caption("", MUTED, 13.5)
+        self.nota.setWordWrap(True)
+        self.scordata, self.privacy = QLabel(), QLabel()
+        for x, testo, dove in ((self.scordata, "Password dimenticata?", "#"), (self.privacy, "Informativa sulla privacy", "https://clin-app.github.io/clin/privacy.html")):
+            x.setText("<a href='%s' style='color: %s'>%s</a>" % (dove, MUTED, clin_lingua.t(testo)))
+        self.scordata.linkActivated.connect(lambda: self.prova(self.manda))
+        self.privacy.setOpenExternalLinks(True)
         self.pagine = QStackedWidget()
-        self.pagina("Fai l’accesso", caption("L’account è gratuito. Chi lavora in una struttura che usa Clin scrive l’email istituzionale.", MUTED, 13.5), "Email", self.email, self.ho, self.prima)
-        self.pagina("La password", self.chi, "Password", self.password)
-        self.pagina("Codice di verifica", caption("Le 6 cifre mostrate ora dall’app di verifica.", MUTED, 13.5), "Codice", self.codice)
+        self.pagina("Comincia con Clin", caption("Per usare Clin serve un account. È gratuito.", MUTED, 13.5), self.prima, self.ho)
+        self.titolo = self.pagina("Accedi", self.nota, *self.campo("Email", self.email), *self.campo("Password", self.password), self.scordata, self.privacy)
+        self.etichetta_password = self.password.property("etichetta")
+        self.pagina("Codice di verifica", caption("Le 6 cifre mostrate ora dall’app di verifica.", MUTED, 13.5), *self.campo("Codice", self.codice))
         self.messaggio = caption("", MUTED, 12.5)
         self.messaggio.setWordWrap(True)
         self.messaggio.setMinimumHeight(40)
 
         self.indietro = make_button("Indietro", None, "secondary")
         self.indietro.setAutoDefault(False)
-        self.indietro.clicked.connect(lambda: self.vai(0))
+        self.indietro.clicked.connect(lambda: self.vai(self.passo - 1))
         self.avanti = make_button("Continua", None, "primary")
         self.avanti.setDefault(True)
-        self.avanti.clicked.connect(self.prosegui)
+        self.avanti.clicked.connect(lambda: self.prova(self.prosegui))
         sotto = QHBoxLayout()
         sotto.addWidget(self.indietro)
         sotto.addStretch()
@@ -3091,16 +3097,26 @@ class AccountDialog(QDialog):
         p.fillPath(bordo, QColor("#f7f7f6"))
         QSvgRenderer(str(base / "accesso.svg")).render(p, QRectF(0, 10, 400, 540))
         QSvgRenderer(str(base / "logo.svg")).render(p, QRectF(24, 24, 38, 38))
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(ACCENT))
+        p.drawRoundedRect(QRectF(72, 24, 68, 38), 19, 19)
         p.setPen(QColor(INK))
         carattere = self.font()
-        carattere.setPixelSize(14)
-        carattere.setWeight(QFont.DemiBold)
+        carattere.setPixelSize(20)
+        carattere.setWeight(QFont.Medium)
         p.setFont(carattere)
-        p.drawText(QRectF(74, 24, 200, 38), Qt.AlignVCenter, "Clin")
+        p.drawText(QRectF(72, 24, 68, 37), Qt.AlignCenter, "Clin")
         p.end()
         return img
 
-    def pagina(self, titolo: str, nota: QLabel, nome: str, campo: QLineEdit, *altro):
+    def campo(self, nome: str, campo: QLineEdit):
+        etichetta = caption(nome, INK, 12.5)
+        etichetta.setBuddy(campo)
+        campo.setProperty("etichetta", etichetta)
+        campo.setAccessibleName(clin_lingua.t(nome))
+        return etichetta, campo
+
+    def pagina(self, titolo: str, nota: QLabel, *contenuto) -> QLabel:
         w = QWidget()
         w.setObjectName("transparent")
         col = QVBoxLayout(w)
@@ -3108,29 +3124,31 @@ class AccountDialog(QDialog):
         col.setSpacing(8)
         grande = QLabel(titolo)
         grande.setStyleSheet(f"color: {INK}; font-size: 28px; font-weight: 500;")
-        etichetta = caption(nome, INK, 12.5)
-        etichetta.setBuddy(campo)
-        campo.setAccessibleName(clin_lingua.t(nome))
         for x in (grande, nota):
             col.addWidget(x)
         col.addSpacing(12)
-        for x in (etichetta, campo):
-            col.addWidget(x)
-        col.addSpacing(6)
-        for x in altro:
+        for x in contenuto:
             col.addWidget(x)
         col.addStretch()
         self.pagine.addWidget(w)
+        return grande
 
     def vai(self, passo: int):
+        nuova = self.prima.isChecked()
         self.passo, self.quanti = passo, max(2, passo + 1)
         self.pagine.setCurrentIndex(passo)
         self.indietro.setVisible(bool(passo))
-        self.avanti.setText(clin_lingua.t("Accedi" if passo else "Mandami il messaggio" if self.prima.isChecked() else "Continua"))
+        self.titolo.setText(clin_lingua.t("Crea il tuo account" if nuova else "Accedi"))
+        self.nota.setText(clin_lingua.t("Arriva un messaggio con il collegamento per scegliere la password. Chi lavora in una struttura che usa Clin scrive l’email istituzionale." if nuova
+                                        else "Con l’email e la password del proprio account Clin."))
+        for x in (self.etichetta_password, self.password, self.scordata):
+            x.setVisible(not nuova)
+        self.privacy.setVisible(nuova)
+        self.avanti.setText(clin_lingua.t("Continua" if not passo else "Crea l’account" if nuova else "Accedi"))
         self.puntini.setPixmap(self.disegna_puntini())
         self.puntini.setAccessibleName(clin_lingua.t(f"Passaggio {passo + 1} di {self.quanti}"))
         self.di("", False)
-        (self.email, self.password, self.codice)[passo].setFocus()
+        (self.avanti if not passo else self.codice if passo == 2 else self.password if self.email.text() and not nuova else self.email).setFocus()
 
     def disegna_puntini(self) -> QPixmap:
         scala = self.devicePixelRatioF()
@@ -3158,28 +3176,40 @@ class AccountDialog(QDialog):
         self.messaggio.setText(clin_lingua.t(testo))
         self.messaggio.setStyleSheet(f"color: {DANGER if male else INK}; font-size: 12.5px;")
 
-    def prosegui(self):
-        import clin_accesso
-        email = self.email.text().strip()
-        if not self.passo:
-            if "@" not in email:
-                return self.di("Scrivere un’email valida.")
-            if not self.prima.isChecked():
-                self.chi.setText(email)
-                return self.vai(1)
+    def prova(self, lavoro):
         QApplication.setOverrideCursor(Qt.WaitCursor)      # una sola richiesta breve: niente thread
         try:
-            if not self.passo:
-                self.di("Fra poco arriva un messaggio per scegliere la password. Se non arriva, guardare fra la posta indesiderata." if clin_accesso.registrati(email)
-                        else "Il collegamento per scegliere la password lo manda chi gestisce Clin nella struttura: chiederlo lì.", False)
-            elif clin_accesso.entra(email, self.password.text(), self.codice.text()):
-                self.accept()
-            else:
-                self.vai(2)
+            lavoro()
         except ValueError as exc:
             self.di(str(exc))
         finally:
             QApplication.restoreOverrideCursor()
+
+    def scritta(self) -> str:
+        email = self.email.text().strip()
+        if "@" not in email:
+            raise ValueError("Scrivere un’email valida.")
+        return email
+
+    def manda(self):
+        """Account nuovo o password dimenticata: lo stesso messaggio. Poi si torna ad accedere, con l'email gia' scritta."""
+        import clin_accesso
+        spedita = clin_accesso.registrati(self.scritta())
+        self.ho.setChecked(True)
+        self.vai(1)
+        self.di("Fra poco arriva un messaggio per scegliere la password. Se non arriva, guardare fra la posta indesiderata. Poi si torna qui per fare l’accesso." if spedita
+                else "Il collegamento per scegliere la password lo manda chi gestisce Clin nella struttura: chiederlo lì.", False)
+
+    def prosegui(self):
+        import clin_accesso
+        if not self.passo:
+            self.vai(1)
+        elif self.prima.isChecked():
+            self.manda()
+        elif clin_accesso.entra(self.scritta(), self.password.text(), self.codice.text()):
+            self.accept()
+        else:
+            self.vai(2)
 
 
 def accesso(parent=None) -> bool:

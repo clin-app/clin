@@ -4,8 +4,8 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .9em; 
 .card-lime code { background: rgba(255, 255, 255, .55); }
 .brand-mark { overflow: hidden; }
 
-/* il nome: pillola lime nei titoli e nel marchio, verde nel testo. Con la barra davanti, /clin, solo il comando della Skill (.cmd) */
-.clin { color: var(--forest-2); font-weight: 600; white-space: nowrap; }
+/* il nome: sempre sul lime del logo (come colore delle lettere non si leggerebbe): pillola nei titoli e nel marchio, evidenziato nel testo. Con la barra davanti, /clin, solo il comando della Skill (.cmd) */
+.clin { padding: 0 .3em .04em; border-radius: .4em; background: var(--lime); color: var(--ink); font-weight: 500; white-space: nowrap; }
 h1 > .clin, h2 > span.clin, .foot-top h2 > span.clin, .brand .clin, .clin.cmd, .cd-clin .clin, .cc-clin .clin {
   display: inline-block; padding: .06em .42em .1em; border-radius: 999px;
   background: var(--lime); color: var(--ink); font-weight: 500; line-height: 1.15;
@@ -369,7 +369,7 @@ h1 > .clin, h2 > span.clin, .foot-top h2 > span.clin, .brand .clin, .clin.cmd, .
 .donate .sub { margin-top: 16px; color: var(--ink); }
 .donate-act { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 @media (max-width: 900px) { .donate { grid-template-columns: 1fr; } }
-.donate h2 > span.clin { background: var(--ink); color: var(--lime); }
+.card-lime .clin, .foot-top .clin, .flow-step.on .clin, .callout.lime .clin, .donate h2 > span.clin { background: var(--ink); color: var(--lime); }
 .donate h2 > span:not(.clin) { color: rgba(16, 20, 17, .55); }
 /* la pillola resta in linea anche dove gli span sono blocchi (piede di pagina) */
 .foot-cols span.clin { display: inline-block; max-width: none; color: var(--ink); line-height: 1.15; }

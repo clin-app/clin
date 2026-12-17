@@ -69,5 +69,48 @@ class TestClinApp(unittest.TestCase):
         self.assertNotIn(f'cd "{ROOT}"', launcher)
 
 
+class EtichetteAttaccate(unittest.TestCase):
+    """Da una pagina web l'etichetta arriva attaccata al nome: «OperatoreSartori Anna» lasciava scoperto il cognome."""
+
+    def test_nome_coperto_e_testo_intatto(self):
+        import clin_text
+        for testo, cognome in {"Data/Ora17/12/2026 20:43 OperatoreSartori Anna\nRisposta definitiva": "Sartori", "OperatoreVERDI ADA": "VERDI",
+                               "MedicoBianchi Giulia": "Bianchi", "OPERATOREGALLI CARLA": "GALLI", "InfermiereFerri Luca\tQTc 400 msec": "Ferri",
+                               "NomeMario CognomeRossi": "Rossi", "PazienteRossi Mario, 15 anni. Operatore: Neri Paolo": "Rossi"}.items():
+            coperto, mappa = (lambda r: (r.text, r.mapping))(clin_text.anonymize_text(testo))
+            self.assertNotIn(cognome, coperto, coperto)
+            self.assertEqual(clin_text.restore_text(coperto, mappa), testo)
+
+    def test_intestazione_del_gestionale_senza_modello(self):
+        """Cognome e nome su due righe, «In carico med.», nome di chi e' collegato: coperti anche con le sole regole."""
+        import clin_text
+        from unittest import mock
+        testo = ("Linee Guida\nConfigurazione\nMoretti Maria Chiara\nPS Roma\nCARBONE\nMATTEO\n14/02/2009\n17 anni\n\nAnagrafica\nCodice Accesso\t2026000123\n"
+                 "In carico med.\tSartori Elisa\nIn carico inf.\tFabbri Marco\nCodice Colore\tVerde\nEsame Obiettivo\nCarbone riferisce cefalea.")
+        with mock.patch("clin_llm.entities", lambda *a, **k: []):
+            coperto = clin_text.anonymize_text(testo).text
+        self.assertIn("[PAZIENTE_1] riferisce cefalea", coperto)
+        self.assertRegex(coperto, r"In carico med\.\t\[MEDICO_1\]\nIn carico inf\.\t\[OPERATORE_1\]")
+        for nome in ("Moretti", "Chiara", "CARBONE", "MATTEO", "Sartori", "Fabbri", "14/02/2009"): self.assertNotIn(nome, coperto)
+        for resta in ("Linee Guida", "Configurazione", "17 anni", "Codice Colore\tVerde", "Esame Obiettivo"): self.assertIn(resta, coperto)
+
+        # il nome del personale finisce col punto, e vale ovunque ricompaia
+        coperto = clin_text.anonymize_text("Operatore: Sartori Anna. Troponina 1240 ng/L.\nMedico: Neri Paolo. Emocromo nella norma.\nSartori Anna conferma: Troponina e Emocromo.").text
+        self.assertEqual(coperto.count("Troponina") + coperto.count("Emocromo"), 4, coperto); self.assertNotIn("Sartori", coperto)
+        # cognome su una riga e due nomi sull'altra; voce di menu sopra un nome intero
+        import anonymize_engine as ae
+        for righe, nome in (("ROSSI\nANNA MARIA\n01/02/1950\n76 anni", "ROSSI ANNA MARIA"), ("Esci\nROSSI MARIO M 15 anni 12/03/2011", "ROSSI MARIO"),
+                            ("Ferri Luca (01/02/1950, 76 anni)", "Ferri Luca"), ("De Luca Anna\n76 anni\nF\n01/02/1950", "De Luca Anna")):
+            self.assertEqual([n for _, c, n in ae._nomi_dalla_schermata(righe) if c == "Nome paziente"], [nome])
+        for clinico in ("Sostanza Bianca", "Emorragia Franca", "Secrezione Chiara", "ADA Elevata", "IDA Severa", "Santa Maria", "Esame Obiettivo\n17/12/2026\n17 anni",
+                        "Via Giuseppe Verdi", "Linee Guida", "Morbo Di Basedow", "Pronto Soccorso\n12/12/2026 17 anni", "Emocromo Completo\n01/02/2026\n12 mesi"):
+            self.assertEqual(ae._nomi_dalla_schermata(clinico), [], clinico)
+
+    def test_parole_cliniche(self):
+        import anonymize_engine as ae
+        for testo in ("NSTEMI, SpO2 98%, HbA1c 48 mmol/mol, MitraClip, GeneXpert negativo", "nomenclatura e pazientemente", "Operatore esperto, medico legale"):
+            self.assertEqual(ae._stacca(testo), (testo, []))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -53,7 +53,7 @@ async def main():
         await capo.wait_for_selector("#voci a"); print("amministratore dentro:", [await a.inner_text() for a in await capo.locator("#voci a").all()])
         # 2. una persona qualunque si registra dall'app web, sul telefono
         io = await pagina(viewport={"width": 390, "height": 844})
-        await io.goto(f"http://localhost:{APP}/"); await io.wait_for_selector("#email"); await io.fill("#email", "medico@esempio.test"); await io.click("label:has([value=prima])")
+        await io.goto(f"http://localhost:{APP}/"); await io.wait_for_selector("[data-passo=Account]:visible"); await io.screenshot(path=str(FUORI / "2_scelta.png"), full_page=True); await io.click("#vai"); await io.fill("#email", "medico@esempio.test")
         await io.screenshot(path=str(FUORI / "2_registrazione.png"), full_page=True)
         n = len(lettere); await io.click("#vai"); await io.wait_for_selector("#fatto:not([hidden])"); await io.screenshot(path=str(FUORI / "3_posta.png"))
         assert len(lettere) == n + 1 and lettere[-1][0] == "medico@esempio.test"; print(lettere[-1][2])
@@ -61,7 +61,7 @@ async def main():
         await io.screenshot(path=str(FUORI / "4_password.png")); await io.click("#invito .pri"); await io.wait_for_timeout(2500); await io.screenshot(path=str(FUORI / "5_dopo.png"))
         # 3. accesso e primo lavoro
         async def entra():
-            await io.goto(f"http://localhost:{APP}/accedi.html"); await io.fill("#email", "medico@esempio.test"); await io.click("#vai"); await io.fill("#password", PASSWORD); await io.click("#vai"); await io.wait_for_selector("#input")
+            await io.goto(f"http://localhost:{APP}/accedi.html"); await io.fill("#email", "medico@esempio.test"); await io.fill("#password", PASSWORD); await io.click("#vai"); await io.wait_for_selector("#input")
         await entra()
         await io.fill("#input", "Paziente: Mario Rossi, nato il 12/03/1950. Ricoverato per polmonite."); await io.wait_for_function("!document.querySelector('#run').disabled", timeout=120000)
         await io.click("#run"); await io.wait_for_selector("#out:not([hidden])", timeout=60000); await io.screenshot(path=str(FUORI / "6_lavoro.png"), full_page=True)

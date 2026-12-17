@@ -78,6 +78,13 @@ async function annuncio() {
   a.lastElementChild.onclick = () => { localStorage.setItem("clin.letto", testo); a.hidden = true; };
 }
 
+function chiediAccesso() {
+  const a = $("annuncio");
+  a.firstElementChild.textContent = "Per usare Clin bisogna fare l’accesso con il proprio account.";
+  a.lastElementChild.textContent = "Accedi"; a.lastElementChild.onclick = () => location.assign("accedi.html");
+  a.hidden = false; a.scrollIntoView({ block: "center" });
+}
+
 // ------------------------------------------------------------------ motore
 async function boot() {
   if ("serviceWorker" in navigator) {
@@ -86,7 +93,7 @@ async function boot() {
   refreshMapInfo();
   // senza licenza si entra; chi ha una tabella in memoria resta qui, perche' rimettere i nomi funziona sempre
   if (await senzaLicenza() && !Object.keys(loadMap()).length) { location.replace("accedi.html" + location.search); return; }
-  rinnovaLicenza(); annuncio();
+  if (await senzaLicenza()) chiediAccesso(); else { rinnovaLicenza(); annuncio(); }
   try {
     const { loadPyodide } = await import("./vendor/pyodide/pyodide.mjs");
     const pyodide = await loadPyodide({ indexURL: new URL("vendor/pyodide/", location.href).href });
@@ -136,7 +143,8 @@ function askExtension(op, data = {}, ms = 300000) {
 
 // [[valore, tipo]] trovati dal modello dell'estensione; null se l'estensione non c'e' o il modello non e' pronto
 async function modelEntities(texts) {
-  if (hasExtension === null) hasExtension = Boolean(await askExtension("ping", {}, 500));
+  if (!hasExtension) hasExtension =      // ogni volta: l'estensione puo' arrivare a pagina gia' aperta
+    Boolean(await askExtension("ping", {}, 500));
   if (!hasExtension) return null;
   const r = await askExtension("ner", { texts: texts.filter((t) => typeof t === "string" && t.trim()) });
   return r?.ok && r.found ? r.found : null;
@@ -368,7 +376,7 @@ async function runAll() {
   if (!py) return;
   const text = $("input").value;
   if (!queue.length && !text.trim()) { status("Trascinare un documento o incollare un testo.", true); return; }
-  if (await senzaLicenza()) { rinnovaLicenza(); status("Per usare Clin bisogna fare l’accesso con il proprio account: ricaricare la pagina.", true); return; }
+  if (await senzaLicenza()) { rinnovaLicenza(); chiediAccesso(); return; }
   $("run").disabled = true;
   conta("annullato");      // il lavoro di prima, se non e' mai stato approvato
   const inizio = performance.now(), tipi = [...queue.map((q) => q.kind), ...(text.trim() ? ["testo"] : [])];
