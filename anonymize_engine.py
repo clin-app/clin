@@ -1318,6 +1318,9 @@ def _trim_name_end(text: str, start: int, end: int) -> int:
     for idx, m in enumerate(tokens):
         tok = m.group(0)
         low = tok.lower().strip("'’")
+        if tok[0].islower() and "," in text[tokens[idx - 1].end():m.start()] \
+                and sum(t.group(0)[0].isupper() for t in tokens[:idx]) >= 2:
+            return tokens[idx - 1].end()     # "Paziente: BIANCHI LUCA, tosse secca": nome e cognome ci sono gia'
         if not named and low in _TITLE_TOKENS:
             continue  # "Dr. Ivan Petrov": il titolo precede il nome
         if low in _NAME_PARTICLES:

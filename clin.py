@@ -5,6 +5,7 @@ Clin - comando unico per l'uso con le IA.
     python3 clin.py                      apre l'applicazione grafica
     python3 clin.py testo FILE           stampa il testo pseudonimizzato (segnaposto)
     python3 clin.py appunti              pseudonimizza il testo copiato negli appunti
+    python3 clin.py approva              controlla cio' che aspetta un ok prima di arrivare all'IA
     python3 clin.py ripristina           rimette i dati originali nella risposta copiata
     python3 clin.py dimentica            cancella la tabella dei segnaposto salvata
     python3 clin.py mcp                  avvia il server MCP (per Claude, Cursor...)
@@ -25,7 +26,7 @@ Clin - comando unico per l'uso con le IA.
 Flusso "appunti" (funziona con qualunque IA, anche dal browser):
   1. copiare il testo del referto (Cmd+C)
   2. eseguire `clin.py appunti` (o la scorciatoia da tastiera)
-  3. incollare nella chat dell'IA: arrivano solo i segnaposto
+  3. controllare il testo nella finestra di Clin, dare l'ok e incollare nella chat: arrivano solo i segnaposto
   4. copiare la risposta dell'IA ed eseguire `clin.py ripristina` per
      rileggerla con i nomi veri, sul proprio computer.
 """
@@ -116,7 +117,38 @@ def load_mapping() -> dict:
 # --------------------------------------------------------------------------
 # Comandi
 # --------------------------------------------------------------------------
+ATTESA_COMANDO = 90      # secondi: gli agenti interrompono un comando dopo due minuti
+
+
+def _mostra(chiave: str, nome: str, crea) -> str:
+    """Cio' che un comando stampa. A una persona nel terminale subito; a un programma (agente, pipe) solo dopo l'ok."""
+    import hashlib
+    if sys.stdout.isatty():
+        return crea()
+    import clin_approva
+    rel = hashlib.sha256(chiave.encode("utf-8", "replace")).hexdigest()[:24] + ".txt"
+    ok = clin_approva.passa(MAP_DIR / "letture", rel, nome, crea, ATTESA_COMANDO)
+    return ok.read_text(encoding="utf-8")
+
+
+def cmd_approva(a) -> int:
+    """La persona controlla le copie in attesa e decide: pagina locale, o terminale sui server."""
+    import clin_approva
+    if a.terminale or not clin_approva.schermo():
+        return clin_approva.terminale()
+    clin_approva.servi()
+    return 0
+
+
 def cmd_testo(a) -> int:
+    import clin_approva   # noqa: F401  (l'attesa dell'ok arriva come ValueError: main la stampa ed esce con 2)
+    p = Path(a.file).expanduser().resolve()
+    st = p.stat() if p.is_file() else None
+    print(_mostra(f"testo|{p}|{st and (st.st_size, st.st_mtime_ns)}", str(p), lambda: _testo(a)))
+    return 0
+
+
+def _testo(a) -> str:
     import anonymize_engine
     import clin_settings
     from clin_text import anonymize_file
@@ -127,12 +159,15 @@ def cmd_testo(a) -> int:
     print(res.summary(), file=sys.stderr)
     for n in res.notes:
         print(n, file=sys.stderr)
-    print(res.text)
-    return 0
+    return res.text
 
 
-def clip_anonymize() -> str:
-    """Anonimizza gli appunti in place; restituisce il messaggio per l'utente."""
+IN_ATTESA = "[Clin: testo in attesa del suo ok. Controllarlo nella finestra di Clin, poi incollare.]"
+
+
+def clip_anonymize(chiedi=None) -> str:
+    """Pseudonimizza gli appunti; il risultato ci torna solo dopo l'ok della persona (`chiedi(testo) -> testo o None`
+    nell'app, altrimenti la pagina di controllo). Nel frattempo negli appunti non resta ne' l'originale ne' la copia."""
     from clin_text import anonymize_text
     text = clipboard_get()
     if not text.strip():
@@ -143,7 +178,17 @@ def clip_anonymize() -> str:
     res = anonymize_text(text, previous=previous,
                          names=[v for k, v in previous.items() if k.startswith("[PAZIENTE_")])
     save_mapping(res.mapping)
-    clipboard_set(res.text)
+    clipboard_set(IN_ATTESA)
+    if chiedi:
+        testo = chiedi(res.text)
+        if testo is None:
+            raise ValueError("Testo trattenuto: negli appunti non c'è nulla da incollare.")
+    else:
+        import hashlib
+        import clin_approva
+        rel = hashlib.sha256(res.text.encode("utf-8")).hexdigest()[:24] + ".txt"
+        testo = clin_approva.passa(MAP_DIR / "letture", rel, "Testo negli appunti", lambda: res.text, 900).read_text(encoding="utf-8")
+    clipboard_set(testo)
     n = sum(res.counts.values())
     return f"Appunti pseudonimizzati: {n} dati sostituiti. Ora si puo' incollare nella chat."
 
@@ -176,6 +221,7 @@ def forget_mapping() -> str:
     except FileNotFoundError:
         msg = "Nessuna tabella segnaposto da cancellare."
     shutil.rmtree(MAP_DIR / "letture", ignore_errors=True)
+    shutil.rmtree(MAP_DIR / "attesa", ignore_errors=True)
     return msg
 
 
@@ -255,7 +301,7 @@ def cmd_copie(a) -> int:
     from clin_mcp import tool_crea_copie_anonime
     # server: export in sola lettura, copie in un'altra cartella (quella che l'agente legge)
     print(tool_crea_copie_anonime({"percorso": str(Path(a.percorso).expanduser().resolve())},
-                                  uscita=Path(a.uscita) if a.uscita else None))
+                                  uscita=Path(a.uscita) if a.uscita else None, secondi=ATTESA_COMANDO))
     return 0
 
 
@@ -452,7 +498,7 @@ def cmd_avvia(a) -> int:
     from clin_mcp import tool_crea_copie_anonime
     target = Path(a.percorso).expanduser().resolve()
     print(activate(target if target.is_dir() else target.parent))
-    print(tool_crea_copie_anonime({"percorso": str(target)}))
+    print(tool_crea_copie_anonime({"percorso": str(target)}, secondi=ATTESA_COMANDO))
     return 0
 
 
@@ -600,13 +646,20 @@ def cmd_pseudonimizza(a) -> int:
     import clin_api
     raw = sys.stdin.read() if a.file == "-" else Path(a.file).read_text(encoding="utf-8-sig")
     schema = json.loads(Path(a.schema).read_text(encoding="utf-8")) if a.schema else None
-    print(clin_api.pseudonimizza(raw, a.nome or ("" if a.file == "-" else Path(a.file).name), schema)["contenuto"])
+    nome = a.nome or ("" if a.file == "-" else Path(a.file).name)
+    print(_mostra(f"{nome}|{a.schema and json.dumps(schema, sort_keys=True)}|{raw}", nome or "Testo da un programma",
+                  lambda: clin_api.pseudonimizza(raw, nome, schema)["contenuto"]))
     return 0
 
 
 def cmd_immagine(a) -> int:
     import clin_api
-    Path(a.uscita).write_bytes(clin_api.filtra_immagine(Path(a.file).read_bytes(), Path(a.file).name))
+    import hashlib
+    import clin_approva
+    dati, nome = Path(a.file).read_bytes(), Path(a.file).name
+    ok = clin_approva.passa(MAP_DIR / "letture", hashlib.sha256(dati).hexdigest()[:24] + ".png", str(Path(a.file).resolve()),
+                            lambda: clin_api.filtra_immagine(dati, nome), ATTESA_COMANDO)
+    Path(a.uscita).write_bytes(ok.read_bytes())
     print(f"Immagine con i dati coperti: {a.uscita}")
     return 0
 
@@ -711,6 +764,9 @@ def main(argv=None) -> int:
     p = sub.add_parser("risultati", help="riconduce ai dati reali i risultati con segnaposto (cartella invisibile all'agente)")
     p.add_argument("cartella", nargs="?", default=".")
     p.set_defaults(fn=cmd_risultati)
+    p = sub.add_parser("approva", help="controlla le copie in attesa e decide se possono andare all'IA (solo una persona)")
+    p.add_argument("--terminale", action="store_true", help="senza browser: server, container, ssh")
+    p.set_defaults(fn=cmd_approva)
     p = sub.add_parser("impostazioni", help="mostra o modifica le impostazioni per gli agenti IA")
     p.add_argument("chiave", nargs="?")
     p.add_argument("valore", nargs="?")
