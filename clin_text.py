@@ -29,8 +29,10 @@ except ImportError:
     except ImportError:  # app web (Pyodide): si usa solo l'analisi del testo
         fitz = None
 
+import clin_formati
 import clin_llm
 import clin_ocr
+from clin_formati import TEXT_ONLY_SUFFIXES
 
 from anonymize_engine import (
     _PageIndex, collect_document_names, collect_names, find_matches, protected_spans,
@@ -45,7 +47,7 @@ __all__ = [
 DEFAULT_LEVEL = 10         # nessuna scala: tutte le categorie sono sempre attive
 MAX_FILE_MB = 50
 SUPPORTED_SUFFIXES = ({".pdf", ".txt", ".md", ".csv", ".tsv", ".xlsx", ".xlsm", ".docx", ".pptx"}
-                      | clin_ocr.IMAGE_SUFFIXES)
+                      | clin_ocr.IMAGE_SUFFIXES | TEXT_ONLY_SUFFIXES)
 
 _PLACEHOLDER = {
     "Personalizzati": "DATO",
@@ -156,6 +158,7 @@ class _Registry:
         self.people: Dict[str, frozenset] = {}  # segnaposto -> parole del nome
         self.group_of: Dict[str, Optional[str]] = {}  # nome o parola -> nominativo completo noto
         self.isolated: Dict[str, str] = {}    # persone citate solo dal contesto
+        self.renamed: Dict[str, str] = {}     # segnaposto -> nome scelto dall'utente
         self.add_names(names)
 
     def add_names(self, names: Sequence[str]) -> None:
@@ -266,9 +269,32 @@ class _Registry:
         return ph
 
     def get(self, kind: str, original: str, link: bool = True) -> str:
-        ph = self._get(kind, original, link)
+        base = ph = self._get(kind, original, link)
+        if base in _REVIEW["rename"] and base in self.mapping:
+            ph = self._renamed(base, _REVIEW["rename"][base])
         if _REVIEW["found"] is not None:
-            _REVIEW["found"].append((ph, original))
+            _REVIEW["found"].append((ph, original, base))
+        return ph
+
+    def _renamed(self, base: str, label: str) -> str:
+        """Nome scelto dall'utente per un segnaposto: «caso A» -> [CASO_A_1]. Resta nella forma dei segnaposto,
+        cosi' la risposta dell'IA si ripristina; un nome gia' usato per un altro dato prende il numero dopo."""
+        import unicodedata
+        plain = unicodedata.normalize("NFKD", label).encode("ascii", "ignore").decode().upper()
+        m = re.match(r"(.*?)[^A-Z0-9]*(\d{1,4})?[^A-Z0-9]*$", plain, re.S)
+        name = re.sub(r"[^A-Z]+", "_", m.group(1)).strip("_")[:30].strip("_")
+        if not name or name == self._kind_of(base):
+            return base
+        if name in _PERSON_KINDS or name in _PLACEHOLDER.values():
+            name += "_BIS"       # «MEDICO» lo assegna Clin: lo stesso nome confonderebbe due persone
+        ph = self.renamed.get(base)
+        n = int(m.group(2) or 1)
+        while ph is None:
+            if _norm(self.mapping.get(f"[{name}_{n}]", self.mapping[base])) == _norm(self.mapping[base]):
+                ph = f"[{name}_{n}]"
+            n += 1
+        self.renamed[base] = ph
+        self.mapping[ph] = self.mapping[base]
         return ph
 
     def link(self, text: str) -> str:
@@ -340,25 +366,29 @@ class _Registry:
 
 
 # Revisione dall'estensione: valori lasciati in chiaro dall'utente e parole da coprire in piu'
-_REVIEW: Dict[str, object] = {"keep": frozenset(), "add": (), "found": None}
+_REVIEW: Dict[str, object] = {"keep": frozenset(), "add": (), "found": None, "rename": {}}
 _TITLE_PREFIX = re.compile(r"(?i)^(dott\.ssa|dott\.?|dr\.ssa|dr\.?|prof\.ssa|prof\.?|sig\.ra|sig\.?|inf\.)\s+")
 
 
-def set_review(keep: Sequence[str] = (), add: Sequence[str] = (), record: bool = True) -> None:
-    """Scelte dell'utente per i testi che seguono; `record` annota i segnaposto assegnati."""
+def set_review(keep: Sequence[str] = (), add: Sequence[str] = (), record: bool = True,
+               rename: Optional[Dict[str, str]] = None) -> None:
+    """Scelte dell'utente per i testi che seguono; `record` annota i segnaposto assegnati,
+    `rename` da' un nome scelto a un segnaposto ({"[PAZIENTE_1]": "caso A"})."""
+    _REVIEW["rename"] = {k: v for k, v in (rename or {}).items() if v and v.strip()}
     _REVIEW["keep"] = frozenset(_norm(_TITLE_PREFIX.sub("", v)) for v in keep if v and v.strip())
     _REVIEW["add"] = tuple(v.strip() for v in add if v and v.strip())
     _REVIEW["found"] = [] if record else None
 
 
-def review_found() -> List[Tuple[str, str]]:
-    """(segnaposto, originale) assegnati dall'ultima `set_review`, senza ripetizioni."""
+def review_found() -> List[Tuple[str, str, str]]:
+    """(segnaposto, originale, segnaposto prima del nome scelto dall'utente) dall'ultima `set_review`,
+    senza ripetizioni."""
     seen, out = set(), []
-    for ph, orig in _REVIEW["found"] or []:
+    for ph, orig, base in _REVIEW["found"] or []:
         key = (ph, _norm(orig))
         if key not in seen:
             seen.add(key)
-            out.append((ph, orig))
+            out.append((ph, orig, base))
     return out
 
 
@@ -773,7 +803,9 @@ def anonymize_prose_document(
 
 
 def _read_text(path: Path) -> str:
-    """Legge un file di testo provando le codifiche comuni (Windows incluso)."""
+    """Legge un file di testo provando le codifiche comuni (Windows incluso), un'email, un .doc o un .rtf."""
+    if Path(path).suffix.lower() in TEXT_ONLY_SUFFIXES:
+        return clin_formati.read_text(path)
     raw = path.read_bytes()
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         return raw.decode("utf-16").replace("\x00", "")

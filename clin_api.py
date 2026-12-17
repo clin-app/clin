@@ -7,7 +7,7 @@ Messages API o Managed Agents: ogni dato che l'agente vede passa da qui, e tutto
 restituisce al modello va considerato inviato al fornitore.
 
   pseudonimizza(testo | HL7 v2 | FHIR | CSV)   -> stesso contenuto con PAZ-0001, ID-0001, date spostate
-  pseudonimizza_file(PDF, Word, Excel, foto)   -> file con i dati coperti
+  pseudonimizza_file(PDF, Word, Excel, email, foto) -> file con i dati coperti
   filtra_immagine(screenshot)                  -> stessa immagine, dati coperti (per il computer use)
   ripristina(segnalazione dell'agente)         -> dati reali, solo in locale e con un permesso a parte
   controlla(testo da salvare in memoria)       -> ammesso solo se non contiene dati di pazienti
@@ -138,7 +138,7 @@ def _table(contenuto: str, nome: str, schema: Optional[Dict[str, str]], reg: _Re
 
 
 def pseudonimizza_file(dati: bytes, nome: str) -> Dict[str, Any]:
-    """PDF, Word, PowerPoint, Excel, CSV, foto: il file con i dati coperti (base64 nel servizio)."""
+    """PDF, Word, PowerPoint, Excel, CSV, email, foto: il file con i dati coperti (base64 nel servizio)."""
     from anonymize_engine import BatchResult, process_batch_files
     from tabular_engine import TableSettings
     if len(dati) > MAX_BYTES:
@@ -177,7 +177,7 @@ def _text_of(path: Path) -> str:
             from tabular_engine import load_table
             return "\n".join(" ".join(str(c) for c in row if c is not None)
                              for s in load_table(path).sheets for row in s.rows)
-        if ext in (".jpg", ".jpeg", ".png"):
+        if ext in ae.clin_ocr.IMAGE_SUFFIXES:
             return ""   # immagine: i dati sono coperti sui pixel, non c'e' testo da rileggere
         return path.read_text(encoding="utf-8-sig", errors="replace")
     except Exception:
