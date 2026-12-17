@@ -61,6 +61,9 @@ def riempi(percorso: Path, giorni: int = 200) -> None:
         fermo = db.execute("SELECT id FROM reparti WHERE nome='Pediatria'").fetchone()[0]
         for t in ("eventi", "chiamate"): db.execute(f"DELETE FROM {t} WHERE reparto=? AND giorno>?", (fermo, (g0 - dt.timedelta(days=41)).isoformat()))
         db.execute("UPDATE strutture SET posti=(SELECT COUNT(*) FROM utenti WHERE struttura=strutture.id AND stato!='sospeso') WHERE tipo='ambulatorio'")
+        # personalizzazione: una struttura pronta, una a meta', una da cominciare
+        for s, v in ((1, (2214, 3, 6, 30, 24, 881, 978, 1)), (2, (861, 2, 0, 30, 7, 0, 0, 0))):
+            ar.salva_profilo(db, ar.nuovo_collegamento(db, s), dict(zip(ar.PROFILO, v)))
         for email, nome, ruolo, s, permessi in (("admin@clin.test", "Amministrazione Clin", "admin", None, []),
                 ("gestore@clin.test", "Gestore San Giorgio", "gestore", 1, ["utilizzo", "reparti", "sistemi", "qualita", "utenti", "gestione", "abbonamento", "esporta"]),
                 ("ricerca@clin.test", "Analista Clin", "gestore", None, ["utilizzo", "sistemi"])):

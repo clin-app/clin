@@ -99,10 +99,10 @@ class TestLingueInterfaccia(unittest.TestCase):
         names = {"QLabel", "QPushButton", "QAction", "QCheckBox", "setText", "setToolTip", "setWindowTitle",
                  "setPlaceholderText", "addItem", "addMenu", "addAction", "make_button", "caption", "add_header",
                  "_field", "log", "information", "warning", "question", "critical", "showMessage", "ToggleRow", "NavItem",
-                 "StatCard", "section_label"}
+                 "StatCard", "section_label", "__init__", "Passo", "pulsante", "male", "PasswordDialog", "cambiato"}
         import clin_gui
         found = [x for p in clin_gui.ClinMainWindow.PAGES for x in (p[0], p[2])]
-        for f in ("clin_gui.py", "table_preview.py"):
+        for f in ("clin_gui.py", "table_preview.py", "gui_ospedale.py"):
             for node in ast.walk(ast.parse((ROOT / f).read_text(encoding="utf-8"))):
                 if isinstance(node, ast.Call):
                     fn = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")

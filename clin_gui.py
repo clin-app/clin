@@ -58,7 +58,7 @@ from ui_kit import (
     BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY, CANVAS, DANGER, DANGER_SOFT, FAINT,
     HAIRLINE, INK, INK_SOFT, MONO_STACK, MUTED, R_LG, R_MD, R_PILL, R_SM,
     SUCCESS, SURFACE, SURFACE_ALT, SURFACE_SUNK, WARNING, WARNING_SOFT,
-    SOFT, NavItem, Panel, Segmented, StatCard, ToggleRow, app_icon, app_stylesheet, caption, fade_in, hairline,
+    SOFT, CardDialog, NavItem, Panel, Segmented, StatCard, ToggleRow, app_icon, app_stylesheet, caption, fade_in, hairline,
     load_brand_font,
     icon, make_button, pill, section_label,
 )
@@ -221,65 +221,6 @@ class AnonymizeWorker(QThread):
 # --------------------------------------------------------------------------
 # Dialoghi
 # --------------------------------------------------------------------------
-class CardDialog(QDialog):
-    """Finestra modale a scheda, spostabile trascinandola."""
-
-    def __init__(self, parent, title: str, subtitle: str = "", width: int = 480,
-                 icon_name: str = "sparkle"):
-        super().__init__(parent)
-        self.setWindowTitle(title)
-        self.setMinimumWidth(width)
-        self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        self._drag_offset: Optional[QPoint] = None
-
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(14, 14, 14, 14)
-
-        self.card = QFrame()
-        self.card.setObjectName("dlgCard")
-        self.card.setStyleSheet(
-            f"QFrame#dlgCard {{ background-color: {SURFACE}; border: 1px solid {BORDER};"
-            f" border-radius: {R_LG + 2}px; }}"
-        )
-        self.card_layout = QVBoxLayout(self.card)
-        self.card_layout.setContentsMargins(24, 22, 24, 22)
-        self.card_layout.setSpacing(16)
-        outer.addWidget(self.card)
-
-        head = QHBoxLayout()
-        head.setSpacing(10)
-        mark = QLabel()
-        mark.setPixmap(icon(icon_name, ACCENT_INK, 18).pixmap(18, 18))
-        mark.setFixedSize(34, 34)
-        mark.setAlignment(Qt.AlignCenter)
-        mark.setStyleSheet(f"background-color: {SOFT}; border-radius: 17px;")
-        titles = QVBoxLayout()
-        titles.setSpacing(1)
-        lbl = QLabel(title)
-        lbl.setStyleSheet(f"color: {INK}; font-size: 15px; font-weight: 600; letter-spacing: -0.2px;")
-        titles.addWidget(lbl)
-        if subtitle:
-            titles.addWidget(caption(subtitle))
-        head.addWidget(mark)
-        head.addLayout(titles, 1)
-        self.card_layout.addLayout(head)
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.LeftButton:
-            self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-        super().mousePressEvent(event)
-
-    def mouseMoveEvent(self, event):
-        if self._drag_offset is not None and event.buttons() & Qt.LeftButton:
-            self.move(event.globalPosition().toPoint() - self._drag_offset)
-        super().mouseMoveEvent(event)
-
-    def mouseReleaseEvent(self, event):
-        self._drag_offset = None
-        super().mouseReleaseEvent(event)
-
-
 class ConflictDialog(CardDialog):
     """Chiede dove collocare un termine presente in entrambi gli elenchi."""
 
@@ -1648,6 +1589,7 @@ class ClinMainWindow(QMainWindow):
         ("Risultati", "download", "Le copie pseudonimizzate, pronte per l’IA"),
         ("Termini", "list", "Parole da coprire sempre o da lasciare in chiaro"),
         ("Opzioni", "settings", "Che cosa fare di immagini, etichette e metadati"),
+        ("Ospedale", "target", "Clin impara il personale e le cartelle di questo ospedale"),
         ("Registro", "text", "Le operazioni di questa sessione"),
     )
 
@@ -1672,7 +1614,7 @@ class ClinMainWindow(QMainWindow):
 
         self.pages = QStackedWidget()
         for build in (self.build_files_page, self.build_results_page, self.build_terms_page,
-                      self.build_options_page, self.build_log_page):
+                      self.build_options_page, self.build_hospital_page, self.build_log_page):
             self.pages.addWidget(build())
         body.addWidget(self.pages, 1)
         root.addWidget(frame, 1)
@@ -1709,7 +1651,7 @@ class ClinMainWindow(QMainWindow):
         col.addLayout(brand)
 
         self.nav: List[NavItem] = []
-        groups = {0: "Lavoro", 2: "Regole", 4: "Attività"}
+        groups = {0: "Lavoro", 2: "Regole", 5: "Attività"}
         for i, (title, icon_name, _) in enumerate(self.PAGES):
             if i in groups:
                 label = section_label(groups[i])
@@ -2107,6 +2049,13 @@ class ClinMainWindow(QMainWindow):
         col.addWidget(more)
         col.addStretch()
         return page
+
+    def build_hospital_page(self) -> QWidget:
+        from gui_ospedale import HospitalPage
+        self.hospital = HospitalPage(self.log)
+        # l'elenco del personale cambia cio' che viene coperto anche nel documento gia' aperto
+        self.hospital.changed.connect(lambda: self.preview_widget.request_analysis())
+        return self.hospital
 
     def build_log_page(self) -> QWidget:
         log = Panel()
@@ -2803,6 +2752,7 @@ class ClinMainWindow(QMainWindow):
             self.worker.wait(5000)
 
         self.save_preferences()
+        self.hospital.ferma()
         self.preview_widget.stop_context_workers()
         for w in list(getattr(self, "_retired_workers", ())):
             if w.isRunning():

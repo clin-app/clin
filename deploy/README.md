@@ -143,6 +143,32 @@ spostate.
 - I dati pseudonimizzati restano dati personali (GDPR, considerando 26): servono comunque DPIA, base giuridica
   e accordo con il fornitore del modello.
 
+## Su misura per un ospedale
+
+Elenco del personale, sedi, campi dei moduli e CLINER riallenato sulle cartelle dell'ospedale. Si prepara su un computer
+interno, dall'app desktop (sezione «Ospedale») o da terminale, e si distribuisce con un file cifrato:
+
+```bash
+clin ospedale personale elenco.xlsx
+clin ospedale esempi ~/cartelle_tipiche   # controllarne almeno 10 nell'app
+clin ospedale prepara                     # PyTorch, circa 1 GB, una volta
+clin ospedale adatta
+clin ospedale esporta ospedale.clin
+```
+
+Sulle altre postazioni `clin ospedale installa ospedale.clin`; negli script la password si passa con la variabile
+`CLIN_PROFILO_PASSWORD`. Sul server Docker il profilo si installa nel volume dei dati, con la stessa `CLIN_CHIAVE` del servizio:
+
+```bash
+docker compose -f deploy/docker-compose.yml cp ospedale.clin clin:/dati_clin/ospedale.clin
+docker compose -f deploy/docker-compose.yml exec clin python clin.py ospedale installa /dati_clin/ospedale.clin
+```
+
+L'immagine non contiene CLINER: lì valgono personale, sedi e campi, non il modello adattato. `CLIN_ADATTA_PYTHON` indica un Python
+che ha già PyTorch, al posto di quello creato da `prepara`. Il cruscotto riceve solo otto numeri (`POST /v1/profilo`), con il
+codice creato alla voce «Personalizzazione». Dettagli e punti per il DPO:
+[guida tecnica](https://clin-app.github.io/clin/guida.html#ospedale).
+
 ## Piattaforma: account, cruscotto, Gemini in UE
 
 Un solo programma (`piattaforma/server.py`, libreria standard di Python) con un archivio SQLite. Riceve conteggi d'uso

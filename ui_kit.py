@@ -15,14 +15,14 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from PySide6.QtCore import (
-    Property, QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, Signal,
+    Property, QEasingCurve, QPoint, QPropertyAnimation, QRectF, QSize, Qt, Signal,
 )
 from PySide6.QtGui import (
     QColor, QFont, QFontDatabase, QIcon, QPainter, QPixmap,
 )
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
-    QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QPushButton,
+    QDialog, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QPushButton,
     QSizePolicy, QVBoxLayout, QWidget,
 )
 
@@ -140,6 +140,8 @@ _ICONS: Dict[str, str] = {
     "info": '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 8.2h.01"/>',
     "sparkle": '<path d="M12 4l1.8 4.7L18.5 10l-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.3z"/>',
     "eraser": '<path d="M8 20h11"/><path d="M15.5 4.5l4 4a1.6 1.6 0 0 1 0 2.3l-7.4 7.4a1.6 1.6 0 0 1-2.3 0l-4-4a1.6 1.6 0 0 1 0-2.3l7.4-7.4a1.6 1.6 0 0 1 2.3 0z"/>',
+    "target": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.6"/><path d="M12 2.5v3"/><path d="M12 18.5v3"/>'
+              '<path d="M2.5 12h3"/><path d="M18.5 12h3"/>',
     "list": '<path d="M8 7h12"/><path d="M8 12h12"/><path d="M8 17h12"/><path d="M4 7h.01"/>'
             '<path d="M4 12h.01"/><path d="M4 17h.01"/>',
 }
@@ -431,6 +433,65 @@ def pill(text: str, fg: str = INK, bg: str = SOFT, border: str = "transparent") 
         f" border-radius: 11px; padding: 4px 11px; font-size: 12px; font-weight: 500;"
     )
     return lbl
+
+
+class CardDialog(QDialog):
+    """Finestra modale a scheda, spostabile trascinandola."""
+
+    def __init__(self, parent, title: str, subtitle: str = "", width: int = 480,
+                 icon_name: str = "sparkle"):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setMinimumWidth(width)
+        self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self._drag_offset: Optional[QPoint] = None
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(14, 14, 14, 14)
+
+        self.card = QFrame()
+        self.card.setObjectName("dlgCard")
+        self.card.setStyleSheet(
+            f"QFrame#dlgCard {{ background-color: {SURFACE}; border: 1px solid {BORDER};"
+            f" border-radius: {R_LG + 2}px; }}"
+        )
+        self.card_layout = QVBoxLayout(self.card)
+        self.card_layout.setContentsMargins(24, 22, 24, 22)
+        self.card_layout.setSpacing(16)
+        outer.addWidget(self.card)
+
+        head = QHBoxLayout()
+        head.setSpacing(10)
+        mark = QLabel()
+        mark.setPixmap(icon(icon_name, ACCENT_INK, 18).pixmap(18, 18))
+        mark.setFixedSize(34, 34)
+        mark.setAlignment(Qt.AlignCenter)
+        mark.setStyleSheet(f"background-color: {SOFT}; border-radius: 17px;")
+        titles = QVBoxLayout()
+        titles.setSpacing(1)
+        lbl = QLabel(title)
+        lbl.setStyleSheet(f"color: {INK}; font-size: 15px; font-weight: 600; letter-spacing: -0.2px;")
+        titles.addWidget(lbl)
+        if subtitle:
+            titles.addWidget(caption(subtitle))
+        head.addWidget(mark)
+        head.addLayout(titles, 1)
+        self.card_layout.addLayout(head)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._drag_offset is not None and event.buttons() & Qt.LeftButton:
+            self.move(event.globalPosition().toPoint() - self._drag_offset)
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._drag_offset = None
+        super().mouseReleaseEvent(event)
 
 
 # --------------------------------------------------------------------------

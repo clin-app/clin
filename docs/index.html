@@ -28,7 +28,7 @@
     <details class="nav-g" name="menu"><summary>Per chi</summary>
       <div class="nav-p">
         <div class="nav-col"><p>In reparto</p>
-          <a href="#reparto">Lettere e referti con l’IA</a><a href="#casi">Casi d’uso</a><a href="#agenti">Agenti in clinica</a><a href="#gestione">Cruscotto per l’ospedale</a></div>
+          <a href="#reparto">Lettere e referti con l’IA</a><a href="#casi">Casi d’uso</a><a href="#agenti">Agenti in clinica</a><a href="#misura">Su misura per l’ospedale</a><a href="#gestione">Cruscotto per l’ospedale</a></div>
         <div class="nav-col"><p>Per la ricerca</p>
           <a href="#ricerca">Dal reparto al dataset</a><a href="#database">Excel e database</a><a href="guida.html#anonimato">Criteri europei di anonimato</a></div>
         <a class="nav-carta" href="#ricerca"><span class="nav-quadro"><canvas class="ascii-fig" data-shape="archivio" data-tone="dark" aria-hidden="true"></canvas></span><b>Dataset pronti per lo studio</b><small>Un codice per paziente in tutti i file e rapporto per il comitato etico.</small></a>
@@ -543,8 +543,31 @@
     </div>
   </section>
 
+  <!-- ------------------------------------------------ su misura -->
+  <section class="section" id="misura">
+    <div class="wrap">
+      <div class="testa">
+        <div>
+          <span class="eyebrow">Su misura</span>
+          <h2><span class="clin">/Clin</span> impara il tuo ospedale: <span>i nomi di chi ci lavora, i moduli di ogni reparto.</span></h2>
+        </div>
+        <div>
+          <p class="lede">Ogni ospedale scrive le cartelle a modo suo: sigle, codici interni, firme col solo cognome. <span class="clin">/Clin</span> si allena su quelle cartelle e riconosce ciò che uno strumento uguale per tutti non vede.</p>
+          <p class="sub">Tutto avviene su un computer dell’ospedale. Elenco del personale, cartelle e modello allenato non escono mai.</p>
+        </div>
+      </div>
+      <div class="features three">
+        <div class="feature"><span class="n">01</span><h3>Tutto il personale</h3><p>Si carica l’elenco dei dipendenti in Excel. Medici, infermieri e tecnici vengono riconosciuti anche con l’iniziale o col solo cognome.</p></div>
+        <div class="feature"><span class="n">02</span><h3>Le cartelle vere</h3><p>Si sceglie una cartella di documenti tipici e se ne controllano una trentina: clic su ciò che non va, conferma, avanti.</p></div>
+        <div class="feature"><span class="n">03</span><h3>Il risultato, misurato</h3><p><span class="clin">/Clin</span> mostra quanti dati copriva prima e quanti ne copre adesso, su cartelle che non aveva mai visto. Poi un solo file lo porta su tutti i computer.</p></div>
+      </div>
+      <p class="note">In una prova su un ospedale inventato i dati coperti sono passati dall’88% al 99%, e le parole coperte per sbaglio da 55 a 7. In un ospedale vero il risultato dipende dai documenti: l’app lo misura e lo mostra.</p>
+      <p class="deep"><a class="btn-deep" href="guida.html#ospedale" target="_blank" rel="noopener">Approfondisci<span aria-hidden="true"> ↗</span><span class="sr"> (guida tecnica, nuova scheda)</span></a></p>
+    </div>
+  </section>
+
   <!-- ------------------------------------------------ cruscotto per le strutture -->
-  <section class="section" id="gestione">
+  <section class="section soft" id="gestione">
     <div class="wrap">
       <div class="testa">
         <div>
@@ -568,7 +591,7 @@
   </section>
 
   <!-- ------------------------------------------------ sicurezza -->
-  <section class="section soft" id="sicurezza">
+  <section class="section" id="sicurezza">
     <div class="wrap">
       <div class="split split-top">
         <div>
@@ -597,7 +620,7 @@
   </section>
 
   <!-- ------------------------------------------------ installazione -->
-  <section class="section" id="installazione">
+  <section class="section soft" id="installazione">
     <div class="wrap">
       <span class="eyebrow">Installazione</span>
       <h2>Scegliere dove usarlo: <span>ogni strada richiede un minuto.</span></h2>
@@ -695,7 +718,7 @@
   </section>
 
   <!-- ------------------------------------------------ per gli addetti ai lavori -->
-  <section class="section soft" id="tecnica">
+  <section class="section" id="tecnica">
     <div class="wrap">
       <div class="testa">
         <div>
@@ -717,7 +740,7 @@
   </section>
 
   <!-- ------------------------------------------------ domande -->
-  <section class="section" id="domande">
+  <section class="section soft" id="domande">
     <div class="wrap">
       <div class="split split-top">
         <div>
@@ -742,7 +765,7 @@
   </section>
 
   <!-- ------------------------------------------------ sostieni -->
-  <section class="section soft" id="sostieni">
+  <section class="section" id="sostieni">
     <div class="wrap">
       <div class="card card-lime donate">
         <div>

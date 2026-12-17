@@ -96,6 +96,19 @@ class TestDocumentazione(unittest.TestCase):
             self.assertRegex(read(doc), r"(?i)mai (testi|che cosa)|testi, nomi dei file e conversazioni non|un testo, un nome di file", doc)
         self.assertIn("barra laterale", guida.lower())
 
+    def test_profilo_dell_ospedale(self):
+        """Ogni azione di `clin ospedale` e' nella guida; i numeri mandati al cruscotto sono quelli che la piattaforma accetta."""
+        capitolo = read(GUIDA).split('<section id="ospedale">')[1].split("</section>")[0]
+        azioni = re.search(r'"azione", nargs="\?", default="stato", choices=\[(.*?)\]', read("clin.py"), re.S).group(1)
+        for azione in re.findall(r'"(\w+)"', azioni):
+            self.assertRegex(capitolo, rf"\b{azione}\b", "azione da descrivere nella guida")
+        manda = re.findall(r'"(\w+)":', read("clin_ospedale.py").split("def stato()")[1].split("\ndef ")[0])
+        accetta = re.findall(r'"(\w+)":', re.search(r"^PROFILO = \{(.*?)\}", read("piattaforma/archivio.py"), re.M).group(1))
+        self.assertEqual(manda, accetta)
+        self.assertEqual(len(accetta), 8)
+        for doc in (GUIDA, SERVER, "docs/privacy.html"):
+            self.assertIn("otto numeri", read(doc), doc)
+
     def test_lingue_dell_interfaccia(self):
         langs = re.search(r"LANGS = \{(.*?)\}", read("clin_lingua.py")).group(1)
         self.assertEqual(re.findall(r'"(\w\w)"', langs), re.findall(r'"(\w\w)"', re.search(r"LINGUE = \[(.*?)\]", read("web/lingua.js")).group(1)))

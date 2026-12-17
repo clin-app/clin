@@ -11,7 +11,7 @@ const DISEGNI = {
   cerca: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>', filtri: '<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>', edificio: '<path d="M5 20V6a1.5 1.5 0 0 1 1.5-1.5h7A1.5 1.5 0 0 1 15 6v14M15 10h2.5A1.5 1.5 0 0 1 19 11.5V20M3 20h18"/><path d="M8.5 8.5h3M8.5 12h3M8.5 15.5h3"/>',
   registro: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>', servizio: '<rect x="4" y="4.5" width="16" height="6.5" rx="2"/><rect x="4" y="13" width="16" height="6.5" rx="2"/><path d="M7.5 7.8h.01M7.5 16.3h.01"/>', documento: '<path d="M14 3.5H7.5A1.5 1.5 0 0 0 6 5v14a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7.5z"/><path d="M14 3.5v4h4M9 12h6M9 15.5h4"/>',
   penna: '<path d="M5 19l1-4L15.5 5.5a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L9 18z"/><path d="M13.5 7.5l3 3"/>', orologio: '<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2 1.5M9.5 3.5h5"/>', allarme: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5M12 15.8h.01"/>', euro: '<circle cx="12" cy="12" r="8"/><path d="M15 9.2a3.7 3.7 0 1 0 0 5.6M7.8 11h4.5M7.8 13.2h4.5"/>',
-  spunta: '<path d="M5.5 12.5l4 4 9-9"/>', fatto: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12.2l2.5 2.4 4.5-4.8"/>', asterisco: '<path d="M12 4v16M5 8l14 8M19 8L5 16"/>', sinistra: '<path d="M14 7l-5 5 5 5"/>', destra: '<path d="M10 7l5 5-5 5"/>', aiuto: '<circle cx="12" cy="12" r="8"/><path d="M9.8 9.7a2.3 2.3 0 1 1 3 2.2c-.6.3-.8.7-.8 1.4M12 16h.01"/>', esci: '<path d="M14 5H7a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 7 19h7M10.5 12H20M17 8.5l3.5 3.5-3.5 3.5"/>', tabella: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>', scarica: '<path d="M12 4.5v10M8 11l4 4 4-4M5 19.5h14"/>', piu: '<path d="M12 5.5v13M5.5 12h13"/>', collegamento: '<path d="M10 14a3.6 3.6 0 0 0 5.2 0l3-3A3.7 3.7 0 0 0 13 5.8l-1 1M14 10a3.6 3.6 0 0 0-5.2 0l-3 3A3.7 3.7 0 0 0 11 18.2l1-1"/>',
+  mira: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.6"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>', spunta: '<path d="M5.5 12.5l4 4 9-9"/>', fatto: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12.2l2.5 2.4 4.5-4.8"/>', asterisco: '<path d="M12 4v16M5 8l14 8M19 8L5 16"/>', sinistra: '<path d="M14 7l-5 5 5 5"/>', destra: '<path d="M10 7l5 5-5 5"/>', aiuto: '<circle cx="12" cy="12" r="8"/><path d="M9.8 9.7a2.3 2.3 0 1 1 3 2.2c-.6.3-.8.7-.8 1.4M12 16h.01"/>', esci: '<path d="M14 5H7a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 7 19h7M10.5 12H20M17 8.5l3.5 3.5-3.5 3.5"/>', tabella: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>', scarica: '<path d="M12 4.5v10M8 11l4 4 4-4M5 19.5h14"/>', piu: '<path d="M12 5.5v13M5.5 12h13"/>', collegamento: '<path d="M10 14a3.6 3.6 0 0 0 5.2 0l3-3A3.7 3.7 0 0 0 13 5.8l-1 1M14 10a3.6 3.6 0 0 0-5.2 0l-3 3A3.7 3.7 0 0 0 11 18.2l1-1"/>',
 };
 function icona(nome) { const x = document.createElement("template"); x.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${DISEGNI[nome]}</svg>`; return x.content.firstChild; }
 const tondo = (nome) => el("span", "tondo", icona(nome));
@@ -213,6 +213,7 @@ const SEZIONI = {
   esplora: ["Esplora", "utilizzo", sezioneEsplora],
   utenti: ["Account", "utenti", sezioneUtenti],
   strutture: ["Strutture", "abbonamento", sezioneStrutture],
+  profili: ["Personalizzazione", "abbonamento", sezioneProfili],
   registro: ["Registro", "registro", async () => {
     const { registro } = await chiama("/api/registro");
     return [carta("", el("p", "nota", "Chi ha fatto che cosa nel cruscotto. Le ultime 500 azioni."), tabella(["Quando", "Chi", "Azione", "Su"], registro.map((r) => [quando(r.quando), r.chi_nome, r.azione, r.oggetto])))];
@@ -220,9 +221,9 @@ const SEZIONI = {
   servizio: ["Servizio", "admin", sezioneServizio],
 };
 // menu: gruppi, icona, frase sotto il titolo
-const MENU = { Uso: ["panoramica", "avvisi", "utilizzo", "sistemi", "qualita", "reparti", "esplora"], Gestione: ["utenti", "strutture", "registro", "servizio"] };
-const VOCI = { panoramica: ["panoramica", "Come si usa Clin, in sintesi"], avvisi: ["avvisi", "Ciò che aspetta una decisione"], utilizzo: ["grafico", "Quanto, quando e per che cosa"], sistemi: ["scintille", "Verso quali IA va il testo pseudonimizzato e quanto si aspetta"], qualita: ["scudo", "Quanto correggono i medici"], reparti: ["reparti", "Chi usa Clin e chi non ancora"], esplora: ["filtri", "Qualsiasi misura, divisa come serve"], utenti: ["persone", "Chi può usare Clin e chi vede questi dati"], strutture: ["edificio", "Piani, posti e scadenze"], registro: ["registro", "Chi ha fatto che cosa in questo cruscotto"], servizio: ["servizio", "Stato del server e impostazioni"] };
-const SENZA_FILTRI = new Set(["avvisi", "reparti", "utenti", "strutture", "registro", "servizio"]);
+const MENU = { Uso: ["panoramica", "avvisi", "utilizzo", "sistemi", "qualita", "reparti", "esplora"], Gestione: ["utenti", "strutture", "profili", "registro", "servizio"] };
+const VOCI = { panoramica: ["panoramica", "Come si usa Clin, in sintesi"], avvisi: ["avvisi", "Ciò che aspetta una decisione"], utilizzo: ["grafico", "Quanto, quando e per che cosa"], sistemi: ["scintille", "Verso quali IA va il testo pseudonimizzato e quanto si aspetta"], qualita: ["scudo", "Quanto correggono i medici"], reparti: ["reparti", "Chi usa Clin e chi non ancora"], esplora: ["filtri", "Qualsiasi misura, divisa come serve"], utenti: ["persone", "Chi può usare Clin e chi vede questi dati"], strutture: ["edificio", "Piani, posti e scadenze"], profili: ["mira", "Clin allenato sul personale e sulle cartelle di ogni ospedale"], registro: ["registro", "Chi ha fatto che cosa in questo cruscotto"], servizio: ["servizio", "Stato del server e impostazioni"] };
+const SENZA_FILTRI = new Set(["avvisi", "reparti", "utenti", "strutture", "profili", "registro", "servizio"]);
 
 // avvisi: elenco a gruppi a sinistra, dettaglio a destra
 const TIPI = { abbonamento: ["Abbonamento", "edificio"], servizio: ["Servizio", "scintille"], reparto: ["Reparto", "reparti"] };
@@ -383,6 +384,37 @@ function finestraStruttura(s) {
   (f) => chiama("/api/strutture", { id: s.id, nome: f.get("nome"), tipo: f.get("tipo"), stato: f.get("stato"), piano: f.get("piano"), scadenza: f.get("scadenza"), posti: Number(f.get("posti")), canone: Math.round(Number(f.get("canone")) * 100), limite_giorno: Number(f.get("limite_giorno")), dettaglio: f.has("dettaglio"), accordo: f.get("accordo") }));
 }
 
+// ---------------------------------------------------------------- personalizzazione: quanti, mai quali
+const PASSI = [["Elenco del personale", "L’ufficio personale esporta i nomi dei dipendenti in Excel: Clin li riconosce in ogni documento.", (p) => p.persone > 0, (p) => `${it(p.persone)} persone, ${it(p.sedi)} ${p.sedi === 1 ? "sede" : "sedi"}`],
+  ["Cartelle controllate", "Clin sceglie 30 documenti tipici, una persona ne controlla almeno 10: più sono, meglio impara.", (p) => p.adattato || p.verificati >= 10, (p) => `${it(p.verificati)} controllate su ${it(p.esempi)}`],
+  ["Adattamento", "Clin impara da quelle cartelle, sul computer dell’ospedale, e misura quanto è migliorato.", (p) => p.adattato, (p) => `da ${F.pc(p.prima / 10)} a ${F.pc(p.dopo / 10)} dei dati coperti`]];
+const fatti_ = (p) => PASSI.filter(([, , f]) => f(p)).length;
+async function sezioneProfili() {
+  const { profili } = await chiama("/api/profili"), puo = permesso.has("gestione"), riservato = el("p", "nota", "Elenco del personale, cartelle e modello adattato restano sui computer dell’ospedale. Qui arrivano solo questi numeri.");
+  const codice = (p, cls) => puo && bottone(p.collegata ? "Nuovo codice" : "Collega", () => collegaStruttura(p), cls);
+  if (!tutte()) {
+    const p = profili[0], primo = PASSI.findIndex(([, , f]) => !f(p));
+    const riga = ([nome, testo, fatto, quanto], i) => el("li", fatto(p) ? "ok" : i === primo ? "qui" : "", el("span", "segno", fatto(p) ? icona("spunta") : String(i + 1)), el("div", "", el("b", "", nome), el("p", "nota", testo)), el("span", "quanto", (i === 1 ? p.esempi : fatto(p)) ? quanto(p) : ""));
+    return [riservato, carta("", el("div", "testa", el("div", "", el("h2", "", primo < 0 ? "Clin è allenato su questa struttura" : `${fatti_(p)} passi su 3`), el("p", "nota", "Si fa nell’app Clin di un computer dell’ospedale, alla voce «Ospedale».")), codice(p, p.collegata ? "b" : "b pri") || null), el("ol", "percorso", ...PASSI.map(riga))),
+      p.aggiornato ? el("p", "nota", `Ultimo aggiornamento: ${quando(p.aggiornato)}`) : null];
+  }
+  const pronte = profili.filter((p) => p.adattato), inizio = profili.filter((p) => !p.adattato && fatti_(p)), media = (k) => pronte.reduce((a, p) => a + p[k], 0) / (pronte.length || 1) / 10;
+  return [riquadro("Strutture pronte", it(pronte.length), `su ${it(profili.length)}`, "fatto", 1), riquadro("In corso", it(inizio.length), inizio[0]?.nome || "nessuna", "orologio", 3),
+    riquadro("Dipendenti riconosciuti", it(profili.reduce((a, p) => a + (p.persone || 0), 0)), "in tutte le strutture", "persone", 4), riquadro("Dati coperti", pronte.length ? F.pc(media("dopo")) : "–", pronte.length ? `erano ${F.pc(media("prima"))}` : "dopo il primo adattamento", "mira", 2), riservato,
+    carta("", tabella(["Struttura", "A che punto è", "Personale", "Cartelle controllate", "Dati coperti", "Aggiornato", ...(puo ? [""] : [])], profili.map((p) => {
+      const n = fatti_(p), tacche = el("span", "tacche", ...PASSI.map(([, , f]) => el("i", f(p) ? "ok" : ""))); tacche.setAttribute("aria-hidden", "true");
+      return [p.nome, el("div", "", tacche, el("small", "", n === 3 ? "Pronta" : `Manca: ${PASSI.find(([, , f]) => !f(p))[0].toLowerCase()}`)), p.persone ? it(p.persone) : "–", p.esempi ? `${it(p.verificati)} su ${it(p.esempi)}` : "–", p.adattato ? el("span", "unita", `${F.pc(p.prima / 10)} → ${F.pc(p.dopo / 10)}`) : "–", p.aggiornato ? quando(p.aggiornato) : "mai", ...(puo ? [el("div", "azioni", codice(p))] : [])];
+    }), ["", "", "n", "n", "n", "", ""]))];
+}
+async function collegaStruttura(p) {
+  if (p.collegata && !confirm("Il codice di prima smetterà di funzionare. Crearne uno nuovo?")) return;
+  let r; try { r = await chiama("/api/profili", { struttura: p.id }); } catch (err) { alert(err.message); return; }
+  const copia = bottone("Copia il codice", async () => { await navigator.clipboard.writeText(r.codice); copia.lastChild.data = "Copiato"; }, "b pri", "collegamento");
+  $("#finestra").replaceChildren(el("div", "riuscito", el("span", "anello", icona("mira")), el("h1", "", "Codice pronto"), el("p", "nota", `Nell’app Clin di ${p.nome}: Ospedale, poi «Collega al cruscotto». Il codice si vede solo adesso.`), el("code", "invito", r.codice), el("div", "piede", bottone("Chiudi", () => $("#finestra").close(), "b"), copia)));
+  if (!$("#finestra").open) $("#finestra").showModal();
+  await disegna();
+}
+
 async function sezioneServizio() {
   const s = await chiama("/api/salute");
   const ore = s.acceso_da / 3600, f = el("form");
@@ -400,7 +432,7 @@ async function sezioneServizio() {
 function disegnaFiltri(sezione) {
   const f = $("#filtri"); f.replaceChildren();
   const lista = (nome, voci, valore, cambia) => { const s = el("select", "", ...voci.map(([v, t]) => new Option(t, v, false, String(v) === String(valore ?? "")))); s.setAttribute("aria-label", nome); s.addEventListener("change", () => { cambia(s.value); disegna(); }); f.append(s); };
-  if (tutte() && elenchi.strutture.length && !["strutture", "registro", "servizio"].includes(sezione)) lista("Struttura", [["", "Tutte le strutture"], ...elenchi.strutture.map((s) => [s.id, s.nome])], filtri.struttura, (v) => { filtri.struttura = v; filtri.reparto = ""; });
+  if (tutte() && elenchi.strutture.length && !["strutture", "profili", "registro", "servizio"].includes(sezione)) lista("Struttura", [["", "Tutte le strutture"], ...elenchi.strutture.map((s) => [s.id, s.nome])], filtri.struttura, (v) => { filtri.struttura = v; filtri.reparto = ""; });
   if (SENZA_FILTRI.has(sezione)) return;
   const id = io.struttura?.id || filtri.struttura, rep = elenchi.reparti.filter((r) => r.struttura == id && !r.piccolo);
   if (rep.length) lista("Reparto", [["", "Tutti i reparti"], ...rep.map((r) => [r.id, r.nome])], filtri.reparto, (v) => { filtri.reparto = v; });

@@ -46,6 +46,10 @@ CREATE TABLE IF NOT EXISTS chiamate(
   reparto INTEGER, utente INTEGER, modello TEXT, esito TEXT, gettoni_in INTEGER, gettoni_out INTEGER, durata INTEGER, costo REAL);
 CREATE INDEX IF NOT EXISTS chiamate_s ON chiamate(struttura, giorno);
 CREATE TABLE IF NOT EXISTS registro(id INTEGER PRIMARY KEY, quando INTEGER NOT NULL, chi INTEGER, chi_nome TEXT NOT NULL, struttura INTEGER, azione TEXT NOT NULL, oggetto TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS collegamenti(struttura INTEGER PRIMARY KEY REFERENCES strutture(id), impronta TEXT NOT NULL UNIQUE, creato INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS profili(
+  struttura INTEGER PRIMARY KEY REFERENCES strutture(id), persone INTEGER NOT NULL, sedi INTEGER NOT NULL, campi INTEGER NOT NULL, esempi INTEGER NOT NULL,
+  verificati INTEGER NOT NULL, prima INTEGER NOT NULL, dopo INTEGER NOT NULL, adattato INTEGER NOT NULL, aggiornato INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS impostazioni(chiave TEXT PRIMARY KEY, valore TEXT NOT NULL);
 """
 
@@ -281,6 +285,27 @@ def salva_uso(db, utente: dict, eventi: Any) -> int:
         righe.append((*_momento(quando), utente["struttura"], utente["reparto"], utente["id"], *(e.get(k, 0) if k in NUMERI else e[k] for k in campi)))
     db.executemany(f"INSERT INTO eventi(quando,giorno,ora,struttura,reparto,utente,{','.join(campi)}) VALUES({','.join('?' * (6 + len(campi)))})", righe)
     return len(righe)
+
+
+# personalizzazione di Clin su una struttura: solo quanti, mai quali. «prima» e «dopo» sono dati coperti ogni mille
+PROFILO = {"persone": 1_000_000, "sedi": 10_000, "campi": 10_000, "esempi": 10_000, "verificati": 10_000, "prima": 1000, "dopo": 1000, "adattato": 1}
+
+
+def nuovo_collegamento(db, struttura: int) -> str:
+    """Codice con cui il computer dell'ospedale manda i numeri del suo profilo. Uno per struttura: il nuovo annulla il vecchio."""
+    segreto = secrets.token_urlsafe(24)
+    db.execute("INSERT INTO collegamenti VALUES(?,?,?) ON CONFLICT(struttura) DO UPDATE SET impronta=excluded.impronta, creato=excluded.creato", (struttura, impronta(segreto), adesso()))
+    return segreto
+
+
+def salva_profilo(db, segreto: str, corpo: dict) -> None:
+    r = db.execute("SELECT c.struttura FROM collegamenti c JOIN strutture s ON s.id=c.struttura WHERE c.impronta=? AND s.stato!='sospesa'", (impronta(segreto),)).fetchone()
+    if not r:
+        raise Errore("Codice di collegamento non valido.", 401)
+    if set(corpo) != set(PROFILO) or any(type(v) is not int or not 0 <= v <= PROFILO[k] for k, v in corpo.items()):
+        raise Errore("Profilo con voci non previste.")
+    db.execute(f"INSERT OR REPLACE INTO profili(struttura,{','.join(PROFILO)},aggiornato) VALUES({','.join('?' * (len(PROFILO) + 2))})",
+               (r["struttura"], *(corpo[k] for k in PROFILO), adesso()))
 
 
 def salva_chiamata(db, utente: dict, modello: str, esito: str, entrati: int, usciti: int, durata: int) -> None:

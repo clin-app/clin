@@ -107,6 +107,34 @@ class TestAccesso(Base):
         self.assertEqual(self.chiama("/api/reparti", {"nome": "X", "struttura": 1}, a, tipo="text/plain")[0], 400)   # modulo da un altro sito
 
 
+class TestProfili(Base):
+    BUONO = {"persone": 2214, "sedi": 3, "campi": 6, "esempi": 180, "verificati": 24, "prima": 742, "dopo": 978, "adattato": 1}
+
+    def test_solo_numeri_e_solo_con_il_codice(self):
+        _, a = self.account("a@clin.test", "admin", None)
+        codice = self.chiama("/api/profili", {"struttura": 1}, a)[1]["codice"]
+        indirizzo, segreto = codice.split("#")
+        self.assertEqual(indirizzo, "https://clin.test")
+        self.assertNotIn(segreto, "".join(self.db.iterdump()))
+        manda = lambda corpo, g=segreto: self.chiama("/v1/profilo", corpo, g, web=False)[0]
+        self.assertEqual(manda(self.BUONO), 200)
+        for male in ({**self.BUONO, "nomi": ["Olmo Vittani"]}, {**self.BUONO, "persone": "Olmo Vittani"}, {**self.BUONO, "dopo": 1001}, {"persone": 1}, {**self.BUONO, "adattato": True}):
+            self.assertEqual(manda(male), 400, male)
+        self.assertEqual(manda(self.BUONO, "sbagliato"), 401)
+        self.assertEqual({p["nome"]: p["persone"] for p in self.chiama("/api/profili", gettone=a)[1]["profili"]}, {"Ospedale A": 2214, "Ospedale B": None})
+        self.chiama("/api/profili", {"struttura": 1}, a)              # il codice nuovo annulla il vecchio
+        self.assertEqual(manda(self.BUONO), 401)
+
+    def test_il_gestore_vede_e_collega_solo_la_sua(self):
+        _, g = self.account("g@clin.test", "gestore", 2, permessi=["abbonamento", "gestione"])
+        _, solo = self.account("s@clin.test", "gestore", 2, permessi=["abbonamento"])
+        self.assertEqual([p["nome"] for p in self.chiama("/api/profili", gettone=g)[1]["profili"]], ["Ospedale B"])
+        self.assertEqual(self.chiama("/api/profili", {"struttura": 1}, solo)[0], 403)
+        segreto = self.chiama("/api/profili", {"struttura": 1}, g)[1]["codice"].split("#")[1]
+        self.assertEqual(self.chiama("/v1/profilo", self.BUONO, segreto, web=False)[0], 200)
+        self.assertEqual([r[0] for r in self.db.execute("SELECT struttura FROM profili")], [2])
+
+
 class TestRuoli(Base):
     def setUp(self):
         super().setUp()

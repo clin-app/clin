@@ -27,6 +27,9 @@ Si apre Claude Code nella cartella dei dati e si scrive `/clin`. Da quel momento
 
 `/clin stato` mostra che cosa è attivo, `/clin off` disattiva la protezione.
 
+Per un ospedale, `~/.clin/bin/clin ospedale personale elenco.xlsx` (nel terminale, non nella chat) fa riconoscere tutto il
+personale; un profilo già preparato si installa con `~/.clin/bin/clin ospedale installa ospedale.clin`.
+
 ## Che cosa fa sul computer
 
 Tutta l'elaborazione avviene in locale. I documenti non vengono mai inviati in rete

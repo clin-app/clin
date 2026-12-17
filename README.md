@@ -574,6 +574,15 @@ Clin gira come servizio nella rete dell'ospedale (`clin servizio`, immagine Dock
 
 Guida completa, API ed esempi di strumenti per il worker: [deploy/README.md](deploy/README.md).
 
+## Su misura per un ospedale
+
+Dalla sezione «Ospedale» dell'app (o con `clin ospedale`) Clin impara l'elenco del personale, i campi dei moduli e, riallenando
+gli ultimi strati di CLINER, il modo di scrivere di quell'ospedale. Tutto resta sul computer; il miglioramento si misura su
+cartelle mai usate per imparare, e un file cifrato porta il profilo sulle altre postazioni. Su un ospedale
+inventato, 40 cartelle mai viste: dati coperti dall'88,1% al 99,2%, parole coperte per sbaglio da 55 a 7
+(`addestramento/prova_ospedale.py`).
+Passi, controlli e limiti: [guida tecnica](https://clin-app.github.io/clin/guida.html#ospedale).
+
 ## Cosa viene riconosciuto
 
 Non c'è una scala di sensibilità: per impostazione predefinita Clin rimuove
@@ -768,7 +777,7 @@ trovare le parole e i loro riquadri, non ricostruire il documento.
 
 | File | Contenuto |
 |---|---|
-| `clin.py` | Comando unico: applicazione, `testo`, `appunti`, `ripristina`, `copie`, `risultati`, `originale`, `impostazioni`, `installa`/`disinstalla`, `attiva`/`disattiva`, `proteggi`, `mcp`, `collega` |
+| `clin.py` | Comando unico: applicazione, `testo`, `appunti`, `ripristina`, `copie`, `risultati`, `originale`, `impostazioni`, `ospedale`, `installa`/`disinstalla`, `attiva`/`disattiva`, `proteggi`, `mcp`, `collega` |
 | `clin_guard.py` | Guardia (hook) per Claude Code, Codex e Antigravity |
 | `clin_results.py` | Risultati dell'agente ricondotti ai dati reali |
 | `clin_settings.py` | Impostazioni per l'uso con gli agenti |
@@ -776,6 +785,9 @@ trovare le parole e i loro riquadri, non ricostruire il documento.
 | `anonymize_engine.py` | Motore di riconoscimento e redazione PDF |
 | `clin_llm.py` | Riconoscimento contestuale con modello locale (CLINER o Ollama), solo localhost |
 | `clin_ner.py` | Servizio del modello CLINER (socket Unix, ambiente separato in `~/.clin/ner`) |
+| `clin_ospedale.py` | Profilo di un ospedale: personale, sedi, campi dei moduli, cartelle di esempio, file cifrato, numeri per il cruscotto |
+| `clin_adatta.py` | Adattamento di CLINER in locale (ambiente separato in `~/.clin/adatta`) |
+| `gui_ospedale.py` | Sezione «Ospedale» dell'app desktop |
 | `clin_anonimato.py` | Verifica dei tre criteri delle Linee guida EDPB 02/2026 su una tabella e generalizzazione |
 | `tabular_engine.py` | Motore per CSV, TSV ed Excel |
 | `clin_text.py` | Testo con segnaposto per le IA (PDF, DOCX, XLSX, CSV, TXT) |

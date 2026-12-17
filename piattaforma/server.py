@@ -141,6 +141,23 @@ def strutture(db, u: dict, q: dict) -> dict:
         FROM strutture s {dove} ORDER BY s.nome""", [da, da, *v])]}
 
 
+def profili(db, u: dict, q: dict) -> dict:
+    """A che punto e' la personalizzazione di ogni struttura. Solo conteggi: l'elenco del personale resta sui computer dell'ospedale."""
+    serve(u, "abbonamento")
+    dove, v = ("WHERE s.id=?", [u["struttura"]]) if u["struttura"] else ("WHERE s.tipo!='singolo' OR p.struttura IS NOT NULL", [])
+    return {"profili": [dict(r) for r in db.execute(f"""SELECT s.id, s.nome, c.creato AS collegata, p.{', p.'.join(ar.PROFILO)}, p.aggiornato
+        FROM strutture s LEFT JOIN profili p ON p.struttura=s.id LEFT JOIN collegamenti c ON c.struttura=s.id {dove} ORDER BY s.nome""", v)]}
+
+
+def collega_profilo(db, u: dict, c: dict) -> dict:
+    serve(u, "abbonamento", "gestione")
+    s = db.execute("SELECT id, nome FROM strutture WHERE id=?", (u["struttura"] or (c.get("struttura") if type(c.get("struttura")) is int else -1),)).fetchone()
+    if not s:
+        raise Errore("Struttura non trovata.", 404)
+    ar.scrivi_registro(db, u, "codice di collegamento creato", s["nome"], s["id"])
+    return {"codice": f"{INDIRIZZO()}#{ar.nuovo_collegamento(db, s['id'])}"}
+
+
 def reparti(db, u: dict, q: dict) -> dict:
     serve(u, "reparti")
     dove, v = ("WHERE r.struttura=?", [u["struttura"]]) if u["struttura"] else ("", [])
@@ -320,11 +337,11 @@ def salva_impostazioni(db, u: dict, c: dict) -> dict:
     return {}
 
 
-LETTURE = {"/api/dati": dati, "/api/strutture": strutture, "/api/reparti": reparti, "/api/utenti": utenti, "/api/registro": registro, "/api/salute": salute,
+LETTURE = {"/api/dati": dati, "/api/strutture": strutture, "/api/profili": profili, "/api/reparti": reparti, "/api/utenti": utenti, "/api/registro": registro, "/api/salute": salute,
            "/api/avvisi": lambda db, u, q: {"avvisi": ar.avvisi(db, u)},
            "/api/coorti": lambda db, u, q: (serve(u, "utilizzo"), {"coorti": ar.coorti(db, u)})[1],
            "/api/io": lambda db, u, q: profilo(db, u)}
-MODIFICHE = {"/api/strutture": salva_struttura, "/api/reparti": salva_reparto, "/api/utenti": salva_utente, "/api/utenti/azione": azione_utente, "/api/impostazioni": salva_impostazioni}
+MODIFICHE = {"/api/strutture": salva_struttura, "/api/profili": collega_profilo, "/api/reparti": salva_reparto, "/api/utenti": salva_utente, "/api/utenti/azione": azione_utente, "/api/impostazioni": salva_impostazioni}
 
 
 class Piattaforma(BaseHTTPRequestHandler):
@@ -441,6 +458,8 @@ class Piattaforma(BaseHTTPRequestHandler):
         with archivio() as db:
             if p == "/v1/uso":
                 esito = {"salvati": ar.salva_uso(db, self._clin(db), c.get("eventi"))}
+            elif p == "/v1/profilo":
+                ar.salva_profilo(db, self.headers.get("Authorization", "").removeprefix("Bearer ").strip(), c)
             elif p == "/v1/esci":
                 db.execute("DELETE FROM sessioni WHERE impronta=?", (ar.impronta(self.headers.get("Authorization", "").removeprefix("Bearer ").strip()),))
             elif p == "/api/esci":
