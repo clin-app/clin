@@ -138,6 +138,19 @@ def cliner_decode(text: str, words, scores, count, threshold: float = THRESHOLD)
     return sorted(out, key=lambda e: e[1])
 
 
+def hospital_layers(model_file: Path) -> dict:
+    """Strati riaddestrati sulle cartelle dell'ospedale (clin_adatta.py); vuoto se non ci sono o se nascono da un altro CLINER."""
+    import numpy as np
+    path = data_dir() / "modelli" / "cliner-ospedale.npz"
+    if not path.exists():
+        return {}
+    with np.load(path, allow_pickle=False) as z:
+        if int(z["base"]) != model_file.stat().st_size:
+            print("Adattamento dell'ospedale fatto su un altro CLINER: non usato. Rimedio: rifarlo.", flush=True)
+            return {}
+        return {k: z[k].astype(np.float32) for k in z.files if k != "base"}
+
+
 def env_python() -> Path:
     return data_dir() / "ner" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
@@ -156,7 +169,11 @@ def serve() -> None:
         try:
             import onnxruntime
             from tokenizers import Tokenizer
-            session = onnxruntime.InferenceSession(str(cliner / "model.onnx"), providers=["CPUExecutionProvider"])
+            options = onnxruntime.SessionOptions()
+            layers = {k: onnxruntime.OrtValue.ortvalue_from_numpy(v) for k, v in hospital_layers(cliner / "model.onnx").items()}
+            for k, v in layers.items():         # prendono il posto di quelli con lo stesso nome nel file
+                options.add_initializer(k, v)
+            session = onnxruntime.InferenceSession(str(cliner / "model.onnx"), options, providers=["CPUExecutionProvider"])
             tokenizer = Tokenizer.from_file(str(cliner / "tokenizer.json"))
         except Exception as exc:    # pacchetto mancante o file rovinato: meglio il modello di prima che nessuno
             print(f"CLINER non caricato ({exc.__class__.__name__}: {exc}): uso {MODEL}. Rimedio: clin.py ner installa", flush=True)
@@ -206,7 +223,7 @@ def serve() -> None:
                         threading.Thread(target=server.shutdown, daemon=True).start()
                         res = {"ok": True}
                     elif req.get("ping"):
-                        res = {"ok": True, "modello": "cliner" if cliner else "gliner"}
+                        res = {"ok": True, "modello": "cliner" if cliner else "gliner", "ospedale": bool(cliner and layers)}
                     else:
                         res = {"entita": predict(str(req.get("testo", "")))}
             except Exception as exc:  # una richiesta malformata non ferma il servizio

@@ -17,6 +17,7 @@ Clin - comando unico per l'uso con le IA.
     python3 clin.py installa             installazione una tantum: MCP, /clin, guardia dormiente
     python3 clin.py avvia [CARTELLA]     protegge la cartella e crea le copie pseudonimizzate (lo fa /clin)
     python3 clin.py stato [CARTELLA]     diagnosi: agenti collegati, protezione, motori
+    python3 clin.py ospedale AZIONE [X]  Clin su misura: personale, cartelle di esempio, adattamento di CLINER
     python3 clin.py escludi [PERCORSO]   file o cartelle senza dati di pazienti (articoli, linee guida)
     python3 clin.py attiva|disattiva     accende/spegne la guardia su una cartella
     python3 clin.py proteggi [CARTELLA]  guardia solo per un progetto (anche --agente tutti)
@@ -641,6 +642,58 @@ def cmd_verifica(a) -> int:
     return 1 if total else 0
 
 
+def cmd_ospedale(a) -> int:
+    """Le stesse azioni della sezione «Ospedale» dell'app, per chi amministra da terminale o da uno script."""
+    import getpass
+    import clin_ospedale as osp
+    x = a.argomento
+    if a.azione in ("personale", "sede", "campo", "esempi", "esporta", "installa") and not x:
+        raise ValueError(f"Manca l'argomento: clin ospedale {a.azione} …")
+    password = lambda: os.environ.get("CLIN_PROFILO_PASSWORD") or getpass.getpass("Password del profilo (almeno 12 caratteri): ")  # noqa: E731
+    avanza = lambda fase, quota=0.0: print(f"\r  {fase} {100 * quota:.0f}%   ", end="", file=sys.stderr, flush=True)  # noqa: E731
+    if a.azione == "personale":
+        letto = osp.leggi_file_elenco(Path(x).expanduser())
+        persone = osp.scambia(letto["persone"]) if a.scambia else letto["persone"]
+        if not persone:
+            raise ValueError("Nessun nome trovato: serve una colonna «Cognome» e una «Nome», oppure una «Cognome e nome».")
+        print(f"{osp.aggiungi_persone(persone, a.sostituisci)} persone aggiunte, {letto['scartate']} righe saltate.")
+        if not letto["certo"] and not a.scambia:
+            print("Cognome e nome potrebbero essere invertiti: controllare nell'app, o ripetere con --sostituisci --scambia.", file=sys.stderr)
+    elif a.azione == "sede":
+        osp.aggiungi_sede(x)
+    elif a.azione == "campo":
+        osp.aggiungi_campo(x, a.tipo)
+    elif a.azione == "esempi":
+        r = osp.raccogli_esempi(Path(x), lambda i, n: avanza("lettura", i / max(1, n)))
+        print(f"\n{r['letti']} cartelle lette, {r['saltati']} saltate. Controllarne almeno {osp.MIN_VERIFICATI} nell'app, alla voce «Ospedale».")
+    elif a.azione == "prepara":
+        import clin_adatta
+        clin_adatta.prepara(lambda riga: print(riga, file=sys.stderr))
+    elif a.azione == "adatta":
+        e = osp.adatta(avanza)
+        quota = lambda m: f"{100 * m['coperti'] / max(1, m['dati']):.1f}%"  # noqa: E731
+        print(f"\nDati coperti su {e['dopo']['cartelle']} cartelle mai usate per imparare: {quota(e['iniziale'])} appena installato, {quota(e['dopo'])} adesso."
+              + ("" if e["tenuto"] else " Il modello adattato non era migliore: resta quello di partenza."))
+    elif a.azione == "esporta":
+        print(f"Profilo salvato in {osp.esporta(Path(x), password())}: contiene i nomi del personale, comunicare la password a parte.")
+    elif a.azione == "installa":
+        osp.installa(Path(x), password())
+    elif a.azione == "collega":
+        osp.collega(x or getpass.getpass("Codice del cruscotto: "))
+    elif a.azione == "scollega":
+        osp.scollega()
+    elif a.azione == "svuota":
+        if not a.conferma:
+            raise ValueError("Cancella personale, campi, cartelle di esempio e modello adattato, senza ritorno: ripetere con --conferma.")
+        osp.svuota()
+    if a.azione not in ("collega", "scollega", "stato"):
+        osp.aggiorna_cruscotto()
+    s = osp.stato()
+    print(f"Personale: {s['persone']} persone, {s['sedi']} sedi. Campi dei moduli: {s['campi']}. Cartelle: {s['verificati']} controllate su {s['esempi']}. "
+          f"CLINER adattato: {osp.modello_adattato() or 'no'}.")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="clin", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -665,6 +718,15 @@ def main(argv=None) -> int:
     p = sub.add_parser("ner", help="modello locale CLINER per i dati senza etichetta (installa | stato)")
     p.add_argument("azione", choices=["installa", "stato"])
     p.set_defaults(fn=cmd_ner)
+    p = sub.add_parser("ospedale", help="Clin su misura di un ospedale: personale, cartelle di esempio, adattamento di CLINER")
+    p.add_argument("azione", nargs="?", default="stato", choices=["stato", "personale", "sede", "campo", "esempi", "prepara", "adatta", "esporta", "installa",
+                                                                  "collega", "scollega", "svuota"])
+    p.add_argument("argomento", nargs="?", help="file, cartella, nome della sede o etichetta del campo, secondo l'azione")
+    p.add_argument("--sostituisci", action="store_true", help="personale: il file prende il posto dell'elenco che c'e'")
+    p.add_argument("--scambia", action="store_true", help="personale: nel file il nome viene prima del cognome")
+    p.add_argument("--tipo", default="Numero di cartella o codice interno", help="campo: che dato segue l'etichetta")
+    p.add_argument("--conferma", action="store_true", help="svuota: conferma la cancellazione")
+    p.set_defaults(fn=cmd_ospedale)
     p = sub.add_parser("originale", help="valore originale di uno pseudonimo dei fogli (es. PAZ-0147), in locale")
     p.add_argument("codice")
     p.set_defaults(fn=cmd_originale)

@@ -40,6 +40,7 @@ import clin_ocr
 from clin_formati import TEXT_ONLY_SUFFIXES
 
 import clin_llm
+import clin_ospedale
 
 __all__ = [
     "Detection",
@@ -1093,6 +1094,10 @@ def find_matches(
                     add(start, end, "Persone", min_len)  # "la moglie, sig.ra Bianchi": familiare
                     continue
                 add(start, end, category, min_len)
+
+    # --- Profilo dell'ospedale: personale, sedi, campi dei suoi moduli -----
+    for start, end, category in clin_ospedale.trova(text):
+        add(start, end, category, 2)
 
     # --- Modello linguistico locale: nomi e indirizzi senza etichetta -----
     for value, kind in clin_llm.entities(text):
