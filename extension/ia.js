@@ -59,7 +59,7 @@ const haStile = (giri) => giri.some((m) => /^### Documento \d+ \(esempio di stil
 
 // La risposta divisa nelle sue parti. Un'IA che non segue il formato non fa perdere la bozza: vale tutto il testo.
 export function dividi(risposta) {
-  const pulito = (t) => t.replace(/^[ \t]*```.*$/gm, "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#{1,6}[ \t]+/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+  const pulito = (t) => t.replace(/^[ \t]*```.*$/gm, "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#{1,6}[ \t]+/gm, "").replace(/^([ \t]*)[*•][ \t]+/gm, "$1- ").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
   const [, dopo] = risposta.split(/=== *DOCUMENTO *===/), [corpo, coda] = (dopo ?? risposta).split(/=== *FINE *===/);
   const [testo, note = ""] = corpo.split(/=== *DA CONTROLLARE *===/);
   return { testo: pulito(testo), note: pulito(note).split("\n").map((r) => r.replace(/^\s*[-•*–]\s*/, "").trim()).filter(Boolean),

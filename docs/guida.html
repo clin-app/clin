@@ -162,6 +162,9 @@
           <tr><td>Medici e operatori</td><td>Titolo o etichetta: «Dott.», «Medico curante», «In carico med.», «In carico inf.», «Operatore», «Referto firmato da»</td></tr>
         </tbody>
       </table>
+      <p>Etichetta e valore possono stare sulla stessa riga o su quella sotto («In carico med.» e il nome a capo), come nelle intestazioni dei gestionali. I verbi più comuni delle richieste («Riassumi», «Scrivi») sono esclusi dai nomi proposti dal modello.</p>
+      <h3 id="barra-testo">Come appare il testo letto</h3>
+      <p>Il testo nella barra è quello che riceve l’IA, ordinato come la pagina: una riga per ogni blocco, una riga vuota prima di ogni titolo, «Etichetta: valore» quando l’etichetta sta da sola in una casella, elenchi con il trattino, celle delle tabelle separate da una tabulazione (a video compatta). Gli spazi e le righe vuote che servono solo all’impaginazione della pagina si tolgono.</p>
       <p>Il ruolo vale per il documento in cui compare: chi era paziente in un documento precedente e qui firma come medico riceve un codice da medico.</p>
       <p>I due ruoli partono in testa alla richiesta, già coperti da codici: così l’IA sa chi è il paziente in tutto il testo. Se gli indizi valgono per più persone, come in un elenco di reparto, Clin non sceglie e chiede di scrivere il nome. Lo stesso succede se le pagine raccolte sono di pazienti diversi. Una schermata insolita può ingannarlo: il nome nella barra va controllato.</p>
       <h3 id="completa-con">«Completa con»: una chat del browser</h3>
@@ -383,6 +386,7 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
         <li>All’accesso la piattaforma rilascia un gettone e una licenza: struttura, persona, scadenza. La firma è ECDSA P-256; la chiave pubblica è nel programma (<code>accesso.json</code>), quella privata solo sul servizio.</li>
         <li>La licenza vale 14 giorni e si rinnova da sola ogni giorno. Se il servizio non risponde vale fino alla scadenza; se risponde che l’account è sospeso o l’abbonamento finito, viene tolta subito: al rinnovo o al primo conteggio inviato.</li>
       </ol>
+      <p>Dopo l’accesso dall’estensione la pagina porta subito dove si lavora: ChatGPT, Claude, Gemini e l’app web; per il gestionale basta l’icona di Clin. Dal sito porta all’app web, all’estensione e all’app sul computer.</p>
       <h3 id="account-personale">Account personale</h3>
       <p>Quando l’iscrizione è aperta (<code>CLIN_LIBERA=1</code>) chiunque sceglie «Crea un account», scrive la propria email, riceve il collegamento e sceglie la password. L’account finisce nella struttura «Clin gratuito». Se più tardi un ospedale lo abilita, passa a quell’ospedale. Chi non completa l’iscrizione entro 14 giorni viene cancellato.</p>
       <p>L’amministratore può mandare un avviso a tutti gli account, per esempio quando servirà una licenza: compare una volta in estensione, app nel browser, app desktop e <code>clin stato</code>, e se vuole anche per email.</p>

@@ -72,6 +72,11 @@ async def main():
         await entra.fill("#password", PASSWORD); await entra.click("#vai")
         await chat.bring_to_front(); await chat.locator(".it").first.wait_for(timeout=20000); await chat.wait_for_function(FERMO); assert await conto() == "Medico di prova"
         await barra.wait_for_selector("main[data-s=raccogli]:not([hidden])"); print("dopo l'accesso: revisione e barra ripartono da sole")
+        # la pagina dell'accesso non resta una semplice conferma: porta alle chat e all'app web
+        await entra.bring_to_front(); await entra.wait_for_selector("#azioni:not([hidden]) a"); await entra.wait_for_timeout(300); await entra.screenshot(path=str(FUORI / "e3_pronto.png"))
+        mete = await entra.eval_on_selector_all("#azioni a", "(l) => l.map((a) => a.href)")
+        assert mete[:3] == ["https://chatgpt.com/", "https://claude.ai/new", "https://gemini.google.com/app"] and mete[3].endswith("/clin/app/"), mete
+        assert await entra.evaluate("document.documentElement.scrollWidth <= innerWidth"), "pagina dopo l'accesso piu' larga dello schermo"
         # 4. due parole coperte, una annullata; un dato rimesso in chiaro: il cruscotto deve dire 1 e 1
         voci = await chat.locator(".it").count()
         for parola in ("cardiopalmo", "Dispnea"):

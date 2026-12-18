@@ -282,7 +282,7 @@ Siti: chatgpt.com, claude.ai, gemini.google.com, copilot.microsoft.com, chat.mis
 ### Barra laterale: scrivere un documento
 
 Fuori dalle chat, l'icona apre una barra a destra (`extension/lato.html`), che resta aperta; «Leggi questa pagina» legge la scheda in vista fino in
-fondo (`extension/pagina.js`), le altre parti della cartella scelte dal medico, altre schede dello stesso sito, i PDF mostrati nella pagina e i file aggiunti; ricava dalla schermata chi è il paziente e chi il personale (il nome si corregge nella barra); copre i dati sul computer; mostra il testo che partirà; dopo
+fondo (`extension/pagina.js`), le altre parti della cartella scelte dal medico, altre schede dello stesso sito, i PDF mostrati nella pagina e i file aggiunti, in testo ordinato (titoli, «Etichetta: valore», elenchi, tabelle); ricava dalla schermata chi è il paziente e chi il personale (il nome si corregge nella barra); copre i dati sul computer; mostra il testo che partirà; dopo
 l'approvazione lo manda all'IA scelta e rimette i nomi nella bozza, segnalando numeri e codici che non tornano.
 Con «Completa con» scrive in una chat aperta nel browser (ChatGPT, Gemini, Claude, Copilot, Mistral), con la barra sempre a
 fianco. In alternativa l'IA collegata può essere Claude, una compatibile con OpenAI (Azure, Mistral, quella dell'ospedale), Ollama sul computer o il
@@ -292,7 +292,7 @@ servizio Clin con Gemini in UE. L'IT può imporre la scelta con i criteri di Chr
 
 Le copie distribuite di Clin chiedono un account, della propria struttura o personale, in ogni versione (`accesso.json`, `clin_accesso.py`,
 `web/accesso.js`): una licenza firmata, verificata sul computer, valida 14 giorni anche senza rete. Con `accesso.json` vuoto,
-com'è in questo repository, l'account non è richiesto.
+com'è in questo repository, l'account non è richiesto. Dopo l'accesso la pagina porta subito alle chat, all'app web e, dal sito, all'estensione e all'app sul computer.
 
 `piattaforma/` è il servizio delle strutture: elenchi di persone abilitate, inviti e secondo fattore, licenze, abbonamenti,
 permessi voce per voce e misura per misura, avviso a tutti gli account, cruscotto dei conteggi d'uso (mai testi, nomi di file o conversazioni) e tramite verso Gemini in UE.

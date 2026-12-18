@@ -390,6 +390,13 @@ _GENERIC_PLACE = {w for w in """ospedale ospedaliera ospedaliero azienda clinica
     centro salud urgencias servicio hospitalario university universitario universitaria emergency department ward""".split()}
 
 
+# verbi con cui comincia una richiesta: a inizio frase il modello li scambia per un nome («Riassumi il ricovero»)
+_RICHIESTA = frozenset("""riassumi riassuma sintetizza sintetizzi scrivi scriva prepara prepari redigi rediga compila compili elenca elenchi
+    controlla controlli verifica verifichi traduci traduca spiega spieghi descrivi descriva analizza analizzi valuta valuti confronta confronti
+    correggi corregga rivedi riveda aggiorna aggiorni crea crei genera generi calcola calcoli indica indichi trova trovi riporta riporti
+    estrai estragga ordina ordini riscrivi riscriva completa completi summarize summarise write draft prepare list translate explain""".split())
+
+
 def _verified(items, text: str) -> List[Tuple[str, str]]:
     """Le proposte del modello passano gli stessi controlli, qualunque sia il motore."""
     out = []
@@ -400,6 +407,8 @@ def _verified(items, text: str) -> List[Tuple[str, str]]:
     for value, kind in items:
         value = value.strip()
         if kind == "PERSONA":
+            if value.casefold() in _RICHIESTA:
+                continue
             if (value.islower() or value.isupper()) and plausible_person(case_normalized(value)) \
                     and not _role_words(value):
                 pass  # "paola de santis", "ГЛЕБ ЗАЙЦЕВ": controllato nella forma con le maiuscole

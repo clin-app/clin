@@ -66,12 +66,15 @@ export async function leggiPagina(op = "leggi", arg = null) {
   const testo = () => {
     let out = "", ultimo = null, etichetta = false;      // etichetta: appena scritta un'etichetta, il testo dopo e' il suo valore
     const eEtichetta = (n) => n.matches("label, dt, [class*=label i], [class*=etichetta i], [class*=caption i]") && !/^(checkbox|radio)$/.test(n.control?.type || "") && !n.querySelector("input, select, textarea, label, dt")
-      && /^[^\d:]{2,40}:?$/.test(n.textContent.trim());
+      && /^[^\d:]{2,40}:?$/.test(n.textContent.trim())
+      || BLOCCO.test(getComputedStyle(n).display) && !n.querySelector("input, select, textarea") && /^[^\d:\n]{2,40}:$/.test(n.textContent.trim());      // «Allergie:» in una casella a se'
+    const titolo = (n) => /^H[1-6]$/.test(n.tagName) || n.getAttribute("role") === "heading";
     const valore = () => { if (etichetta) { out = out.replace(/[\s:]+$/, "") + ": "; etichetta = false; } };
     const riga = () => { if (out && !out.endsWith("\n")) out += "\n"; };
     const visita = (n) => {
       if (n.nodeType === 3) {
         const t = n.data.replace(/\s+/g, " ");
+        if (!t.trim() && (!out || out.endsWith("\n"))) return;   // a capo fra due blocchi: altrimenti a video restano righe vuote a caso
         if (t.trim()) valore();
         // «<b>Operatore</b><span>Rossi</span>»: a video sono staccate, senza spazio il nome non si riconoscerebbe. «N<b>STEMI</b>» e «H<sub>2</sub>O» restano unite
         if (/[A-Za-zÀ-ÿ]{3}$/.test(out) && /^([A-ZÀ-Þ][a-zà-ÿ]|[A-ZÀ-Þ]{2}|\d)/.test(t) && (/[a-zà-ÿ]$/.test(out) || distanti(ultimo, n))) out += " ";
@@ -92,6 +95,8 @@ export async function leggiPagina(op = "leggi", arg = null) {
       const blocco = BLOCCO.test(st.display), eti = eEtichetta(n);
       if (eti) etichetta = false;                          // due etichette di fila: la prima non ha valore
       if (blocco) riga();
+      if (st.display === "list-item") { etichetta = false; out += "- "; }      // gli elenchi restano elenchi
+      if (titolo(n) && out && !out.endsWith("\n\n")) out += "\n";      // una riga vuota prima di ogni titolo: le parti si vedono
       for (const c of n.tagName === "SLOT" ? n.assignedNodes({ flatten: true }) : (radice(n) || n).childNodes) visita(c);
       if (blocco) riga();
       else if (st.display === "table-cell") out += "\t";
@@ -151,7 +156,7 @@ export async function leggiPagina(op = "leggi", arg = null) {
     if (cognome && proprio && !PAROLE.test(`${cognome} ${proprio}`)) segna(`${cognome} ${proprio}`, 7, 0);
     // cognome e nome su una o due righe, poi data di nascita ed eta': l'intestazione tipica dei gestionali
     const DATA = "\\d{1,2}[/.-]\\d{1,2}[/.-](?:19|20)\\d\\d", ANNI = "\\d{1,3} ?(?:anni|anno|mesi|mese|giorni|aa)", TRA = "[\\s,()\\-–]+(?:[MF][\\s,()]+)?";
-    const teste = [...tutto.matchAll(new RegExp(`(?:^|\\n)(?:(${P}(?: ${P}){0,2})\\n)?(${P}(?: ${P}){0,3})${TRA}(?:${DATA}${TRA}${ANNI}|${ANNI}${TRA}${DATA})`, "g"))]
+    const teste = [...tutto.matchAll(new RegExp(`(?:^|\\n)(?:(${P}(?: ${P}){0,2})\\n)?(${P}(?: ${P}){0,3})${TRA}(?:(?:[Nn]at[oa](?: il)?|NAT[OA](?: IL)?|[Dd]ata di nascita|DATA DI NASCITA)[:\\s]+)?(?:${DATA}${TRA}${ANNI}|${ANNI}${TRA}${DATA})`, "g"))]
       .map(([, a, b]) => (b.includes(" ") && (!a || PAROLE.test(a) || a.includes(" ")) ? b : a && `${a} ${b}`)).filter((x) => x && !PAROLE.test(x));
     for (const x of new Set(teste)) segna(x, 8, 0);
     // un solo nome in cima alla pagina, senza altri indizi, prima del paziente: e' di chi ha fatto l'accesso

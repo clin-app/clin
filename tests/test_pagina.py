@@ -65,6 +65,22 @@ class TestPagina(unittest.TestCase):
         testo = pagina.evaluate(self.leggi, ["leggi", None])["testo"]
         for atteso in ("Operatore Sartori Anna", "OPERATORE VERDI", "NSTEMI, H2O, SpO2, emoglobina"): self.assertIn(atteso, testo)
 
+    def test_testo_ordinato(self):
+        """Niente righe vuote dell'impaginazione; titoli staccati, «Etichetta: valore», elenchi col trattino, celle con la tabulazione."""
+        pagina = self.browser.new_page(); self.addCleanup(pagina.close)
+        pagina.set_content("""<div style="display:flex;gap:20px">
+              <div style="display:flex;flex-direction:column"><b>SARTORI</b>
+                 <span>LUCIA</span></div>
+              <div style="display:flex;flex-direction:column"><span>Nata il</span>   <span>14/02/1951 (75 anni)</span></div></div>
+            <h3>Parametri</h3>
+            <table><tr><th>PA</th><th>FC</th></tr>
+              <tr><td>135/80</td><td>88</td></tr></table>
+            <h3>Anamnesi</h3><div style="display:grid;grid-template-columns:120px 1fr"><div>Allergie:</div><div>  Nessuna nota  </div>
+              <div>Terapia:</div><div><ul><li>Ramipril 5 mg</li><li>Metformina 1000 mg</li></ul></div></div>""")
+        r = pagina.evaluate(self.leggi, ["leggi", None])
+        self.assertEqual(r["testo"], "SARTORI\nLUCIA\nNata il\n14/02/1951 (75 anni)\n\nParametri\nPA\tFC\n135/80\t88\n\nAnamnesi\nAllergie: Nessuna nota\nTerapia:\n- Ramipril 5 mg\n- Metformina 1000 mg")
+        self.assertEqual(r["chi"]["paziente"], "SARTORI LUCIA")
+
     # (schermata, titolo della scheda, paziente, chi usa il programma): nomi inventati
     SCHERMATE = [
         # medico collegato in grande, in alto; paziente in un riquadro

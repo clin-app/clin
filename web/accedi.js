@@ -26,12 +26,35 @@ function fine({ stato, titolo, testo, chi, dove, altro, avanti }) {
   $("fatto-stato").textContent = stato; $("fatto-titolo").textContent = titolo; $("fatto-testo").textContent = testo;
   $("chi").textContent = chi; $("dove").textContent = dove; $("altro").textContent = altro; $("avanti").hidden = !avanti;
 }
-const daCapo = () => { $("fatto").hidden = true; $("entra").hidden = false; $("password").value = $("codice").value = ""; scegli("password"); };
+const daCapo = () => { $("azioni").hidden = true; $("fatto").hidden = true; $("entra").hidden = false; $("password").value = $("codice").value = ""; scegli("password"); };
+// subito dopo l'accesso: le cose da aprire, non solo una conferma
+const SITO = "https://clin-app.github.io/clin/";
+const ICONE = { chat: '<path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V15h0A2 2 0 0 1 5 13z"/>',
+  app: '<rect x="3.5" y="5" width="17" height="12" rx="2"/><path d="M9 20h6M12 17v3"/>', pezzo: '<path d="M9 4.5h3.5v2a1.75 1.75 0 1 0 3.5 0v-2H19.5V9h-2a1.75 1.75 0 1 0 0 3.5h2V19.5H15v-2a1.75 1.75 0 1 0-3.5 0v2H4.5V15h2a1.75 1.75 0 1 0 0-3.5h-2V4.5z"/>',
+  pagina: '<path d="M14 3.5H7.5A1.5 1.5 0 0 0 6 5v14a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7.5z"/><path d="M14 3.5v4h4M9 12h6M9 15.5h4"/>' };
+const svg = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+function azioni(voci, nota) {
+  $("azioni").replaceChildren(...voci.map(([titolo, sotto, icona, url, qui]) => {
+    const a = document.createElement("a");
+    a.className = "scelta-r"; a.href = url; if (!qui) { a.target = "_blank"; a.rel = "noopener"; }
+    a.innerHTML = `<span class="tondo">${svg(ICONE[icona])}</span><div><b></b><span class="nota"></span></div>${svg('<path d="M10 7l5 5-5 5"/>')}`;
+    a.querySelector("b").textContent = titolo; a.querySelector(".nota").textContent = sotto;
+    return a;
+  }), ...(nota ? [Object.assign(document.createElement("p"), { className: "nota", textContent: nota })] : []));
+  $("azioni").hidden = false;
+}
 async function pronto() {
   const l = await clinAccesso.licenza(false);
   fine({ stato: "Accesso fatto", titolo: "Tutto pronto", chi: l.nome, dove: l.struttura, altro: "Esci dall’account", avanti: !ESTENSIONE,
-    testo: ESTENSIONE ? "Aprire ChatGPT, Claude o Gemini e incollare o allegare come sempre: Clin copre i dati prima. Per scrivere un documento, aprire la barra dall’icona di Clin: poi resta aperta."
+    testo: ESTENSIONE ? "Si incolla o si allega come sempre: Clin copre i dati dei pazienti prima che arrivino all’IA."
       : "Clin copre i dati dei pazienti su questo dispositivo, prima che arrivino all’IA." });
+  if (ESTENSIONE) azioni([["ChatGPT", "chatgpt.com", "chat", "https://chatgpt.com/", true],
+    ["Claude", "claude.ai", "chat", "https://claude.ai/new", true],
+    ["Gemini", "gemini.google.com", "chat", "https://gemini.google.com/app", true],
+    ["App web di Clin", "Per i file sul computer: PDF, Word, Excel, foto", "pagina", SITO + "app/"]],
+    "Per una pagina del gestionale: aprirla e premere l’icona di Clin in alto a destra.");
+  else azioni([["Estensione per Chrome", "Clin dentro ChatGPT, Claude, Gemini e il gestionale", "pezzo", SITO + "#via-estensione"],
+    ["App sul computer", "Per Mac e Windows, anche senza internet", "app", SITO + "#desktop"]]);
   $("altro").onclick = async () => { await clinAccesso.esci(); daCapo(); };
 }
 async function manda() {      // account nuovo o password dimenticata: lo stesso messaggio

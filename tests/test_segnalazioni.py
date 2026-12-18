@@ -94,6 +94,15 @@ class EtichetteAttaccate(unittest.TestCase):
         for nome in ("Moretti", "Chiara", "CARBONE", "MATTEO", "Sartori", "Fabbri", "14/02/2009"): self.assertNotIn(nome, coperto)
         for resta in ("Linee Guida", "Configurazione", "17 anni", "Codice Colore\tVerde", "Esame Obiettivo"): self.assertIn(resta, coperto)
 
+        # etichetta e valore su due righe; il verbo della richiesta non e' un nome, nemmeno per il modello
+        coperto = clin_text.anonymize_text("SARTORI\nLUCIA\nNata il\n14/02/1951 (75 anni)\nIn carico med.\nFERRI PAOLO").text
+        self.assertEqual(coperto, "[PAZIENTE_1]\n[PAZIENTE_1]\nNata il\n[DATA_NASCITA_1] (75 anni)\nIn carico med.\n[MEDICO_1]")
+        with mock.patch("clin_llm.engine", lambda: "esterno"), mock.patch("clin_llm._external", [("Riassumi", "PERSONA"), ("SARTORI LUCIA", "PERSONA")]):
+            import clin_llm; clin_llm._cache.clear()
+            coperto = clin_text.anonymize_text("Paziente: SARTORI LUCIA\n\nRiassumi il ricovero").text
+            clin_llm._cache.clear()
+        self.assertEqual(coperto, "Paziente: [PAZIENTE_1]\n\nRiassumi il ricovero")
+
         # paziente in un documento di prima, medico in questo: vale il ruolo di adesso, e il vecchio codice si ripristina ancora
         prima = clin_text.anonymize_text("Paziente: Verdi Carla, nata il 04/05/1941.").mapping
         dopo = clin_text.anonymize_text("Paziente: Rossi Mario\nRefertato da Dott. Verdi Carla. Verdi Carla conferma.", previous=prima)

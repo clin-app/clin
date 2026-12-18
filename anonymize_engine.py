@@ -144,12 +144,12 @@ OFFICIAL_ID_PATTERNS = [
 
 # 2. Etichette con nominativo del paziente (IT, EN, FR, ES, DE)
 PATIENT_LABEL_PATTERNS = [
-    r'(?i)\b(?:Paziente|Patient|Nominativo|Assistito|Cognome\s*(?:e|[*/])?\s*Nome|Nome\s*(?:e|[*/])?\s*Cognome|Patient\s*Name|Nom\s*et\s*prénom|Nombre\s*y\s*apellido|Name\s*of\s*patient|Nom\s*du\s*patient|Nom\s*de\s*la\s*patiente|Patient(?:e)?|Name\s*des\s*Patienten|Name\s*der\s*Patientin|Patientenname|Nombre\s*del\s*paciente|Paciente|Nome\s*do\s*(?:doente|utente|paciente)|Doente|Utente|Naam\s*pati[ëe]nt|Pati[ëe]ntnaam|Pati[ëe]nt|Imi[ęe]\s*i\s*nazwisko(?:\s*pacjent(?:a|ki))?|Pacjent(?:ka)?|Numele\s*(?:[șs]i\s*prenumele\s*)?pacientului|Pacient(?:a|ul)?)\s*[:]\s*(?P<v>[A-Za-zÀ-ÖØ-öø-ɏȘșȚțḀ-ỿ\s\'\-*/]{2,})',
+    r'(?i)\b(?:Paziente|Patient|Nominativo|Assistito|Cognome\s*(?:e|[*/])?\s*Nome|Nome\s*(?:e|[*/])?\s*Cognome|Patient\s*Name|Nom\s*et\s*prénom|Nombre\s*y\s*apellido|Name\s*of\s*patient|Nom\s*du\s*patient|Nom\s*de\s*la\s*patiente|Patient(?:e)?|Name\s*des\s*Patienten|Name\s*der\s*Patientin|Patientenname|Nombre\s*del\s*paciente|Paciente|Nome\s*do\s*(?:doente|utente|paciente)|Doente|Utente|Naam\s*pati[ëe]nt|Pati[ëe]ntnaam|Pati[ëe]nt|Imi[ęe]\s*i\s*nazwisko(?:\s*pacjent(?:a|ki))?|Pacjent(?:ka)?|Numele\s*(?:[șs]i\s*prenumele\s*)?pacientului|Pacient(?:a|ul)?)\s*[:]\s*(?P<v>[A-Za-zÀ-ÖØ-öø-ɏȘșȚțḀ-ỿ \t\'\-*/]{2,})',
     # senza due punti solo le etichette italiane: "Patient Education Material" non e' un nome
     r'(?i)\b(?:Paziente|Nominativo|Assistito|Cognome\s*(?:e|[*/])?\s*Nome|Nome\s*(?:e|[*/])?\s*Cognome|Patient\s*Name|Nom\s*et\s*prénom|Nombre\s*y\s*apellido)\s+(?P<v>' + _CAP_NAME_SEP + r')',
-    r'(?i)\b(?:Cognome|Surname|Nom|Apellido|Nachname)\s*[:]\s*(?P<v>[A-Za-zÀ-ÖØ-öø-ɏȘșȚțḀ-ỿ\s\'\-]{2,})',
+    r'(?i)\b(?:Cognome|Surname|Nom|Apellido|Nachname)\s*[:]\s*(?P<v>[A-Za-zÀ-ÖØ-öø-ɏȘșȚțḀ-ỿ \t\'\-]{2,})',
     r'(?i)\b(?:Cognome|Surname|Nom|Apellido|Nachname)\s+(?P<v>' + _CAP_NAME_CS + r')',
-    r'(?i)\b(?:Nome|First\s*name|Prénom|Nombre|Vorname)\s*[:]\s*(?P<v>[A-Za-zÀ-ÖØ-öø-ɏȘșȚțḀ-ỿ\s\'\-]{2,})',
+    r'(?i)\b(?:Nome|First\s*name|Prénom|Nombre|Vorname)\s*[:]\s*(?P<v>[A-Za-zÀ-ÖØ-öø-ɏȘșȚțḀ-ỿ \t\'\-]{2,})',
     r'(?i)\b(?:Nome|First\s*name|Prénom|Nombre|Vorname)\s+(?P<v>' + _CAP_NAME_CS + r')',
     # Titoli di cortesia: il valore comprende solo parole con iniziale maiuscola,
     # cosi' "Sig. Rossi ha riferito" oscura "Rossi" e non l'intera frase.
@@ -322,7 +322,7 @@ ORIGIN_PATTERNS = [
 # 7. Medici refertatori e firme
 DOCTOR_PATTERNS = [
     # gestionali di pronto soccorso: "In carico med.  Rossi Anna", "Medico in carico: Rossi Anna"
-    r'(?i)\b(?:(?:medico\s+)?in\s+carico|preso\s+in\s+carico\s+da)(?:\s+(?:al?\s+)?med(?:ic[oi])?\b)?\.?[: \t]+(?:dott\.?(?:\s?ssa)?\s+)?(?P<v>(?-i:[A-ZÀ-ÖØ-Þ][^\W\d_]+[ \t]+[A-ZÀ-ÖØ-Þ])[^\n\r,;\t]*)',
+    r'(?i)\b(?:(?:medico\s+)?in\s+carico|preso\s+in\s+carico\s+da)(?:\s+(?:al?\s+)?med(?:ic[oi])?\b)?\.?(?:[: \t]+|[: \t]*\n[ \t]*)(?:dott\.?(?:\s?ssa)?\s+)?(?P<v>(?-i:[A-ZÀ-ÖØ-Þ][^\W\d_]+[ \t]+[A-ZÀ-ÖØ-Þ])[^\n\r,;\t]*)',
     # chi firma in chiusura, senza titolo: "Distinti saluti\n\nPaolo Neri", "In fede\nMaria Bianchi"
     r'(?i:distinti\s+saluti|cordiali\s+saluti|saluti\s+cordiali|i\s+migliori\s+saluti|in\s+fede)[.,!]?[ \t]*\n'
     r'(?:[ \t]*\n){0,2}[ \t]*(?P<v>' + _CAP_NAME + r')[ \t]*(?=\n|$)',
@@ -348,7 +348,7 @@ DOCTOR_PATTERNS = [
 # 8. Personale sanitario e destinatari
 PERSONNEL_PATTERNS = [
     r'\b(?i:Inf\.)\s+(?P<v>' + _CAP_NAME + r')',
-    r'(?i)\b(?:infermier[ea]\s+in\s+carico|in\s+carico\s+(?:all?[ \'’]?\s*)?inf(?:ermier[ea])?\b)\.?[: \t]+(?P<v>(?-i:[A-ZÀ-ÖØ-Þ][^\W\d_]+[ \t]+[A-ZÀ-ÖØ-Þ])[^\n\r,;\t]*)',
+    r'(?i)\b(?:infermier[ea]\s+in\s+carico|in\s+carico\s+(?:all?[ \'’]?\s*)?inf(?:ermier[ea])?\b)\.?(?:[: \t]+|[: \t]*\n[ \t]*)(?P<v>(?-i:[A-ZÀ-ÖØ-Þ][^\W\d_]+[ \t]+[A-ZÀ-ÖØ-Þ])[^\n\r,;\t]*)',
     r'(?i)\b(?:Richiedente|Richiesto\s*da|Validato\s*da|Compilato\s*da|Eseguito\s*da|Operatore|Utente|Infermier[aeio]|Ostetrica|Fisioterapista|Logopedista|Tecnico(?:\s*di\s*radiologia)?|TSRM|OSS|Coordinat(?:ore|rice)|Caposala|Assistente\s*sociale|Psicolog[oa]|Dietista|Supervisore|Medico\s*Curante|Spett\.le|Spettabile|Alla\s*c\.a\.|C\.a\.|Operator|Requested\s*by|Validated\s*by)[:\s]+(?P<v>[^\n\r,;\t]{2,})',
 ]
 
@@ -1047,7 +1047,7 @@ _ANNI = r"(?:\(?\d{1,3}[ \t]*(?:ann[oi]|mes[ei]|giorn[oi]|aa|years?|months?|ans|
 # Intestazione della cartella copiata dal gestionale: cognome e nome su una o due righe, poi data di nascita ed eta' (in qualunque ordine)
 _INTESTAZIONE = re.compile(
     rf"(?m)^[ \t]*(?P<a>{_MAIUSCOLA}(?:[ \t]+{_MAIUSCOLA}){{0,3}})[ \t]*(?:\n[ \t]*(?P<b>{_MAIUSCOLA}(?:[ \t]+{_MAIUSCOLA}){{0,2}})[ \t]*)?"
-    rf"(?:[\n\t ,(\-–]+(?:[MF]|[Mm]aschio|[Ff]emmina)\b)?[\n\t ,(\-–]+(?:{_NATO}[)\n\t ,(\-–]+(?:[MF][\n\t ,(]+)?{_ANNI}|{_ANNI}[)\n\t ,(\-–]+(?:[MF][\n\t ,(]+)?(?:nat[oa] il )?{_NATO})")
+    rf"(?:[\n\t ,(\-–]+(?:[MF]|[Mm]aschio|[Ff]emmina)\b)?[\n\t ,(\-–]+(?:(?:[Nn]at[oa]|NAT[OA])(?:[ \t]+(?:il|IL))?|[Dd]ata[ \t]+di[ \t]+nascita|DATA DI NASCITA)?[:\t ]*\n?[ \t]*(?:{_NATO}[)\n\t ,(\-–]+(?:[MF][\n\t ,(]+)?{_ANNI}|{_ANNI}[)\n\t ,(\-–]+(?:[MF][\n\t ,(]+)?(?:nat[oa] il )?{_NATO})")
 _CASELLA = re.compile(rf"(?m)(?:^|(?<=\t))[ ]*(?P<v>{_MAIUSCOLA}(?:[ ]+{_MAIUSCOLA}){{1,3}})[ ]*(?=\t|$)")
 
 
