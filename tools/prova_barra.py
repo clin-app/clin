@@ -45,6 +45,17 @@ VERA = sys.argv[sys.argv.index("--ia") + 1:][:2] if "--ia" in sys.argv else None
     f"<tr><td>{n}<br>{e}</td><td>Attesa</td><td>{m}</td><td>17/12/2026 19:{20 + i}</td><td>TRIAGE</td></tr>" for i, (n, e, m) in enumerate([("ROSSI MARIO", "44 anni", "Dolore addominale"),
     ("GALLI CARLA", "4 anni", "Febbre e otalgia"), ("NERI PAOLO", "71 anni", "Dispnea"), ("FERRI ANNA", "1 anno", "Tremori"), ("CONTI LUCA", "33 anni", "Trauma alla mano")])) + "</table>", encoding="utf-8")
 
+# PDF dentro le pagine: visore incorporato, riquadro con un blob, scheda che e' il PDF stesso (dati inventati)
+import pymupdf
+_d = pymupdf.open(); _d.new_page().insert_text((60, 80), "ECOCARDIOGRAMMA\nPaziente: Rossi Mario, nato il 12/03/1958\nFrazione di eiezione 45%, ipocinesia apicale.\nRefertato da Dott. Verdi Carla", fontsize=12)
+(SP / "site" / "eco.pdf").write_bytes(_d.tobytes())
+(SP / "site" / "visore.html").write_text("""<!doctype html><meta charset="utf-8"><title>Referti</title><h1>Referti</h1><p>Ultimo referto disponibile.</p>
+<embed src="eco.pdf" type="application/pdf" title="Ecocardiogramma" width="600" height="400">""", encoding="utf-8")
+(SP / "site" / "blob.html").write_text("""<!doctype html><meta charset="utf-8"><title>Visualizza documento</title><h1>Documento</h1><iframe id=v width="600" height="400"></iframe>
+<script>fetch("eco.pdf").then((r) => r.blob()).then((b) => { const f = document.getElementById("v"); f.src = URL.createObjectURL(new Blob([b], { type: "application/pdf" })); f.type = "application/pdf"; });</script>""", encoding="utf-8")
+LUNGO = "\n".join(f"Giorno {i}: parametri stabili, pressione 125/80, frequenza 72, saturazione 97%, diuresi conservata." for i in range(1, 301)) + "\nFINE DEL DIARIO"
+(SP / "diario.txt").write_text(LUNGO, encoding="utf-8")
+
 RICEVUTI = []
 BOZZA = ("```\n=== DOCUMENTO ===\nGentile collega,\nsi dimette [PERSONA_1], ricoverato per NSTEMI trattato con angioplastica su IVA. Troponina 1240 ng/L.\n"
          "Terapia: cardioaspirina 100 mg, ticagrelor 90 mg, bisoprololo 25 mg.\n[DA COMPLETARE: data del controllo]\n\n=== DA CONTROLLARE ===\n"
@@ -212,7 +223,7 @@ async def main():
         # un elenco di pazienti non parte senza un sì, e una bozza vuota non e' una «bozza pronta»
         await pg.evaluate("chrome.storage.local.set({ lingua: 'it' })")
         el = await ctx.new_page(); await el.goto("http://localhost:8798/elenco.html"); await sw.evaluate(clic, "elenco")
-        await pg.wait_for_selector("#fonti li"); await attendi(pg, pulita); assert await pg.input_value("#paziente") == "" and "Non ho capito" in await pg.inner_text("#chi-nota"); await foto("e_chi")
+        await pg.wait_for_selector("#fonti li"); await attendi(pg, pulita); assert await pg.input_value("#paziente") == "" and "Non l’ho trovato" in await pg.inner_text("#chi-nota"); await foto("e_chi")
         await pg.click("#avanti"); await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(1500); await foto("e_elenco")
         print("ELENCO", (await pg.inner_text("#testo"))[:300]); assert await pg.is_visible("#molti") and await pg.is_disabled("#scrivi"), await pg.inner_text("#testo")
         assert "5 pazienti" in await pg.inner_text("#molti-t"); await pg.click("#molti-ok"); await pg.click("#scrivi")
@@ -242,6 +253,37 @@ async def main():
             assert "esempio" not in scritto.split("CONTENUTO")[0] and "Ora scrivi" in scritto, scritto[:600]
             await pg.click("#nuova")
         assert "esempio di stile" not in json.dumps(RICEVUTI.pop(), ensure_ascii=False)
+
+        # PDF nelle pagine: incorporato, in un riquadro blob, scheda che e' un PDF
+        for nome, quanti in (("visore", 2), ("blob", 1), ("eco.pdf", 1)):
+            t = await ctx.new_page(); await t.goto(f"http://localhost:8798/{nome}" + ("" if "." in nome else ".html")); await t.wait_for_timeout(800)
+            via = time.time(); await sw.evaluate("""async (n) => { const [t] = await chrome.tabs.query({ url: `http://localhost/${n}*` });
+              await chrome.storage.session.set({ scheda: { id: t.id, url: t.url, title: t.title, t: Date.now() } }); }""", nome)
+            try: await attendi(pg, f"document.querySelectorAll('#fonti li').length >= {quanti} && document.querySelector('#leggo').hidden", 30000)
+            except TimeoutError: print("NON LETTO", nome, await pg.locator("#fonti li").all_inner_texts(), await pg.inner_text("#avviso"), await t.evaluate("[...document.querySelectorAll('iframe,embed')].map(n => [n.src, (() => { try { return n.contentDocument?.contentType } catch (e) { return String(e) } })()])")); raise
+            voci = await pg.locator("#fonti li").all_inner_texts(); print(f"PDF {nome}: {time.time() - via:.1f} s", [v.replace(chr(10), ' ') for v in voci])
+            assert not any(re.search(r"[0-9a-f]{8}-", v) for v in voci) and len(voci) == quanti and not await pg.is_visible("#avviso"), (voci, await pg.inner_text("#avviso"))
+            await foto(f"p_{nome.split('.')[0]}")
+            if nome != "eco.pdf": await t.close(); await pg.evaluate("document.querySelectorAll('#fonti li button[title=Togli]').forEach((b) => b.click())")
+        await pg.click("#avanti"); await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=90000); await pg.wait_for_timeout(800)
+        coperto = await pg.inner_text("#testo"); print("PDF COPERTO", coperto[:400].replace(chr(10), " | "))
+        assert "Refertato da Dott. [MEDICO_" in coperto and "Paziente: [PAZIENTE_" in coperto and "ipocinesia apicale" in coperto and "Rossi" not in coperto and "12/03/1958" not in coperto and "Verdi" not in coperto
+        await pg.click("#indietro"); await pg.evaluate("document.querySelectorAll('#fonti li button[title=Togli]').forEach((b) => b.click())"); await t.close()
+
+        # materiale lungo: va tutto nel messaggio, senza allegati
+        pagina = CHAT_FINTA.replace("TESTO", json.dumps(BOZZA.replace("```", "").strip())).replace("RESTA", "false")
+        await ctx.route("https://chatgpt.com/**", (lambda p: lambda r: r.fulfill(content_type="text/html", body=p))(pagina))
+        await pg.set_input_files("#file", str(SP / "diario.txt")); await pg.wait_for_selector("#fonti li")
+        await pg.fill("#richiesta", "Sintesi del ricovero di Mario Rossi"); await pg.click("#avanti")
+        await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=90000); await pg.wait_for_timeout(800)
+        await pg.click("#motori label:has([value=chatgpt])"); via = time.time(); await pg.click("#scrivi")
+        while not any("chatgpt.com" in x.url for x in ctx.pages): await asyncio.sleep(0.2)
+        await next(x for x in ctx.pages if "chatgpt.com" in x.url).goto("https://chatgpt.com/")
+        await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=120000)
+        chat = next(x for x in ctx.pages if "chatgpt.com" in x.url); scritto = await chat.inner_text("[data-message-role=user]"); await chat.close()
+        print(f"materiale lungo ({len(LUNGO)} caratteri): {time.time() - via:.0f} s, messaggio di {len(scritto)} caratteri")
+        assert "FINE DEL DIARIO" in scritto and "Giorno 150:" in scritto and "allegato" not in scritto
+        await pg.click("#nuova")
         await pg.evaluate("chrome.storage.local.set({ lingua: 'de' })")
         await pg.emulate_media(color_scheme="dark"); await pg.wait_for_timeout(500); await foto("b_scuro_de"); await pg.emulate_media(color_scheme="light")
 

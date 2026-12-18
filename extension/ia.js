@@ -166,7 +166,6 @@ const NO = {
   "serve-accesso-chat": "La chat non era pronta e non è stato inviato nulla. Fare l’accesso nella sua scheda, poi riprovare.",
   "campo-occupato": "Nella chat c’è già un testo non inviato: cancellarlo, poi riprovare.",
   "testo-diverso": "La chat ha cambiato il testo: non è stato inviato. Controllarlo nella scheda della chat.",
-  "allegato-rifiutato": "La chat non accetta allegati: togliere qualche pagina oppure scegliere un’altra IA.",
   "invio-non-trovato": "Il testo è nella chat ma non è partito: premere Invio lì. La risposta con i nomi veri compare dal pulsante di Clin nella chat.",
   "nessuna-risposta": "La chat non ha risposto. Guardare la sua scheda, poi riprovare.",
 };

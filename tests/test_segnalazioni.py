@@ -94,6 +94,11 @@ class EtichetteAttaccate(unittest.TestCase):
         for nome in ("Moretti", "Chiara", "CARBONE", "MATTEO", "Sartori", "Fabbri", "14/02/2009"): self.assertNotIn(nome, coperto)
         for resta in ("Linee Guida", "Configurazione", "17 anni", "Codice Colore\tVerde", "Esame Obiettivo"): self.assertIn(resta, coperto)
 
+        # paziente in un documento di prima, medico in questo: vale il ruolo di adesso, e il vecchio codice si ripristina ancora
+        prima = clin_text.anonymize_text("Paziente: Verdi Carla, nata il 04/05/1941.").mapping
+        dopo = clin_text.anonymize_text("Paziente: Rossi Mario\nRefertato da Dott. Verdi Carla. Verdi Carla conferma.", previous=prima)
+        self.assertIn("Paziente: [PAZIENTE_2]", dopo.text); self.assertEqual(dopo.text.count("[MEDICO_1]"), 2, dopo.text)
+        self.assertEqual(clin_text.restore_text("[PAZIENTE_1] e [MEDICO_1]", {**prima, **dopo.mapping}), "Verdi Carla e Verdi Carla")
         # il nome del personale finisce col punto, e vale ovunque ricompaia
         coperto = clin_text.anonymize_text("Operatore: Sartori Anna. Troponina 1240 ng/L.\nMedico: Neri Paolo. Emocromo nella norma.\nSartori Anna conferma: Troponina e Emocromo.").text
         self.assertEqual(coperto.count("Troponina") + coperto.count("Emocromo"), 4, coperto); self.assertNotIn("Sartori", coperto)

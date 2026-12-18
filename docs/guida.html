@@ -131,7 +131,7 @@
       <p class="intro">L’estensione ha una barra a destra, che si apre dall’icona e resta aperta mentre si passa da una pagina all’altra. Il pulsante «Leggi questa pagina» raccoglie i dati dalla scheda in vista; Clin li copre sul computer, li fa approvare al medico e chiede a un’IA di scrivere il documento.</p>
       <h3 id="barra-passi">Che cosa succede, passo per passo</h3>
       <ol>
-        <li><b>Raccolta</b>: testo della pagina in primo piano, valori dei moduli e riquadri interni; le password restano fuori. Se c’è una selezione, solo quella. Anche altre schede dello stesso sito, se si scelgono; PDF, Word, foto, email e CSV come file. Excel non è accettato qui. <a href="#barra-lettura">Come legge una cartella intera</a>.</li>
+        <li><b>Raccolta</b>: testo della pagina in primo piano, valori dei moduli e riquadri interni; le password restano fuori. Se c’è una selezione, solo quella. Anche altre schede dello stesso sito, se si scelgono; PDF, Word, foto, email e CSV come file. I PDF mostrati dentro la pagina (visore incorporato, riquadro) o aperti in una scheda si prendono da soli, con la sessione già aperta. Excel non è accettato qui. <a href="#barra-lettura">Come legge una cartella intera</a>.</li>
         <li><b>Chi è il paziente</b>: Clin lo ricava dalla schermata e lo scrive nella barra, dove si corregge. <a href="#barra-persone">Come distingue paziente e personale</a>.</li>
         <li><b>Copertura</b>: lo stesso motore e lo stesso modello dell’estensione. Anche la richiesta del medico viene coperta. Alla domanda «Hai un esempio di stile?» si può rispondere Sì e dare una lettera già scritta, coperta anch’essa; con No l’IA non riceve né l’esempio né istruzioni che lo nominano.</li>
         <li><b>Controllo</b>: si vede il testo esatto che partirà. Selezionare una parola la copre, un clic su un codice lo lascia in chiaro. Se i dati sono di tre o più pazienti (l’elenco del reparto o del pronto soccorso invece di una cartella) l’invio resta fermo finché il medico non conferma che servono tutti; un elenco con i soli nomi, senza età, data di nascita o codice fiscale, non viene riconosciuto.</li>
@@ -162,12 +162,13 @@
           <tr><td>Medici e operatori</td><td>Titolo o etichetta: «Dott.», «Medico curante», «In carico med.», «In carico inf.», «Operatore», «Referto firmato da»</td></tr>
         </tbody>
       </table>
+      <p>Il ruolo vale per il documento in cui compare: chi era paziente in un documento precedente e qui firma come medico riceve un codice da medico.</p>
       <p>I due ruoli partono in testa alla richiesta, già coperti da codici: così l’IA sa chi è il paziente in tutto il testo. Se gli indizi valgono per più persone, come in un elenco di reparto, Clin non sceglie e chiede di scrivere il nome. Lo stesso succede se le pagine raccolte sono di pazienti diversi. Una schermata insolita può ingannarlo: il nome nella barra va controllato.</p>
       <h3 id="completa-con">«Completa con»: una chat del browser</h3>
       <p>Al momento dell’ok si sceglie dove far scrivere il documento: ChatGPT, Gemini, Claude, Copilot o Mistral, oppure l’IA collegata qui sotto. Con una chat, Clin apre il sito in una nuova scheda con l’account del medico, scrive il testo approvato nel campo, verifica che sia identico e lo invia; la barra resta a destra, legge la risposta, fa gli stessi controlli e rimette i nomi. I nomi veri compaiono solo nella barra, mai nella chat.</p>
       <ul>
         <li>Le modifiche proseguono nella stessa conversazione, sempre dopo un nuovo controllo del medico; se la conversazione è cambiata se ne apre un’altra con tutto il materiale approvato.</li>
-        <li>Oltre 12.000 caratteri il materiale parte come allegato di testo, con lo stesso contenuto approvato.</li>
+        <li>Il materiale parte sempre dentro il messaggio, mai come allegato: Clin aspetta che il campo contenga tutto e lo confronta parola per parola prima di premere Invia. Provato con ChatGPT, Gemini e Claude fino a circa 100.000 caratteri; oltre i limiti del proprio piano la chat può rifiutarlo.</li>
         <li>Se nel campo c’è già qualcosa, o la chat modifica il testo, Clin non invia nulla e lo dice.</li>
         <li>Le chat cambiano spesso aspetto: se il pulsante d’invio non si trova, il testo resta pronto e il medico preme Invio.</li>
       </ul>

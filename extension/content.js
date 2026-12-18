@@ -680,7 +680,7 @@
     if (blocks.length) return withoutSources(blocks.map((b) => b.innerText.trim()).join("\n\n"));
     return withoutSources(el.innerText.replace(/^\s*\S+ (ha detto|ha risposto|said|says):?\s*\n/i, ""));
   }
-  const isUser = (el) => el.closest("[data-message-author-role='user'],[data-message-role='user'],[data-testid='user-message'],user-query");
+  const isUser = (el) => el.closest("[data-user-message-bubble],[data-message-author-role='user'],[data-message-role='user'],[data-testid='user-message'],user-query");
   function lastAnswer() {
     for (const sel of ANSWERS) {
       const all = [...document.querySelectorAll(sel)].filter((e) => !isUser(e));
@@ -712,7 +712,6 @@
   // nient'altro; poi si aspetta la risposta e la si restituisce alla barra, che rimette i nomi.
   const INVIA = "button[data-testid='send-button'], #composer-submit-button, button.send-button, button[aria-label^='Invia' i], button[aria-label^='Send' i], button[aria-label^='Envoyer' i], button[aria-label$='senden' i]";
   const STOP = "button[data-testid='stop-button'], button.stop, button[aria-label*='nterrompi' i], button[aria-label*='top gener' i], button[aria-label*='top respon' i], button[aria-label*='top stream' i], button[aria-label*='nterromp' i]";
-  const LUNGO = 12000;       // oltre, il materiale va come allegato di testo: i campi delle chat lo taglierebbero
   let smetti = false;
   const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const aspetta = async (cosa, ms, passo = 200) => {
@@ -740,8 +739,8 @@
     smetti = false;
     const el = await aspetta(campo, 25000);
     if (!el) throw new Error("serve-accesso-chat");
-    const allega = testo.length > LUNGO;
-    const messaggio = [istruzioni, allega ? "Il materiale è nel file allegato «materiale.txt»." : testo, chiusura].filter(Boolean).join("\n\n").replace(/\n{3,}/g, "\n\n");
+    // tutto nel messaggio, mai come allegato: un file caricato a meta' partiva vuoto, e qui sotto si controlla parola per parola
+    const messaggio = [istruzioni, testo, chiusura].filter(Boolean).join("\n\n").replace(/\n{3,}/g, "\n\n");
     // ChatGPT rimette nel campo l'ultimo testo, anche se gia' inviato: se l'ha scritto Clin si toglie, se l'ha scritto il medico no
     const unito = (t) => t.replace(/\s+/g, ""), resto = scritto(el);
     if (resto && ((istruzioni && resto.startsWith(unito(istruzioni).slice(0, 60))) || resto.endsWith(unito(chiusura)))) {
@@ -750,13 +749,14 @@
       await pausa(300);
     }
     if (scritto(campo() || el)) throw new Error("campo-occupato");
-    if (allega && !(await deliver([new File([testo], "materiale.txt", { type: "text/plain" })], { kind: "paste" }))) throw new Error("allegato-rifiutato");
-    if (allega) await pausa(1500);
     insert(campo() || el, el.isContentEditable ? messaggio.replace(/\n\n/g, "\n") : messaggio);
+    // i campi lunghi si aggiornano a pezzi: si aspetta che il testo sia tutto, poi lo si confronta
+    const atteso = messaggio.replace(/\s+/g, "");
+    await aspetta(() => scritto(campo() || el).length >= atteso.length, 8000 + messaggio.length / 20, 300);
     await pausa(400);
-    if (scritto(campo() || el) !== messaggio.replace(/\s+/g, "")) throw new Error("testo-diverso");
+    if (scritto(campo() || el) !== atteso) throw new Error("testo-diverso");
     const prima = risposte(), ultimaPrima = prima.at(-1), quante = prima.length;
-    const tasto = await aspetta(tastoInvio, allega ? 90000 : 8000);
+    const tasto = await aspetta(tastoInvio, 8000 + messaggio.length / 10);
     if (!tasto) throw new Error("invio-non-trovato");
     tasto.click();
     const nuova = () => { const l = risposte(), u = l.at(-1); return u && (l.length > quante || u !== ultimaPrima) ? answerText(u) : ""; };

@@ -207,6 +207,7 @@ class _Registry:
     def from_mapping(cls, mapping: Dict[str, str]) -> "_Registry":
         """Riprende una tabella salvata, continuando la numerazione."""
         reg = cls([])
+        reg.seeded = set()      # codici delle letture precedenti: il loro ruolo non vale per il documento nuovo
         for ph, original in mapping.items():
             kind, _, num = ph.strip("[]").rpartition("_")
             if not num.isdigit():
@@ -216,7 +217,22 @@ class _Registry:
             reg.counters[kind] = max(reg.counters.get(kind, 0), int(num))
             if kind in _PERSON_KINDS:
                 reg._register(ph, [original])
+                reg.seeded.add(ph)
         return reg
+
+    def _new_role(self, old: str, kind: str, original: str) -> str:
+        """La persona di una lettura precedente prende un codice nuovo con il ruolo che ha in questo documento;
+        il vecchio resta nella tabella, cosi' le risposte di prima si ripristinano ancora."""
+        names = {k for k, v in self.person_of.items() if v == old}
+        for tok in self.people.pop(old, frozenset()):
+            if self.token_of.get(tok) == old:
+                del self.token_of[tok]
+        for k in names:
+            del self.person_of[k]
+        self.seeded.discard(old)
+        ph = self._new(kind, self.mapping[old] if len(self.mapping[old]) >= len(original) else original)
+        self._register(ph, [original, *names])
+        return ph
 
     def _new(self, kind: str, original: str) -> str:
         self.counters[kind] = self.counters.get(kind, 0) + 1
@@ -359,7 +375,10 @@ class _Registry:
                     if key in full.split() and sum(key in f.split() for f in self.isolated) == 1 \
                             and key not in self.token_of:
                         return ph
-            return self._person(kind, original)
+            ph = self._person(kind, original)
+            if ph in getattr(self, "seeded", ()) and kind != "PERSONA" and self._kind_of(ph) != kind:
+                ph = self._new_role(ph, kind, original)       # paziente in un documento di prima, qui firma come medico
+            return ph
         if (kind, key) in self.by_value:
             return self.by_value[(kind, key)]
         return self._new(kind, original)

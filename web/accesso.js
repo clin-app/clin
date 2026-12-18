@@ -2,7 +2,7 @@
 // La firma della licenza si controlla qui, quindi Clin lavora anche senza rete per 14 giorni e si rinnova una volta al giorno.
 // Al servizio vanno email e password all'ingresso, poi il solo gettone. Con accesso.json vuoto l'accesso non e' richiesto.
 globalThis.clinAccesso = (() => {
-  const VERSIONE = "3.0.1";      // la stessa di extension/manifest.json
+  const VERSIONE = "3.0.2";      // la stessa di extension/manifest.json
   const ESTENSIONE = Boolean(globalThis.chrome?.runtime?.id && chrome.storage?.local);
   const leggiConto = async () => (ESTENSIONE ? (await chrome.storage.local.get("conto")).conto : JSON.parse(localStorage.getItem("clin.conto") || "null")) || null;
   const salvaConto = async (c) => {

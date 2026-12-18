@@ -23,7 +23,9 @@ let schermo = "raccogli", prima = "raccogli";
 function mostra(s, passo = PASSO[s]) {
   if (s === "ia" && schermo !== "ia") prima = schermo;
   schermo = s;
-  for (const m of document.querySelectorAll("main")) m.hidden = m.dataset.s !== s;
+  // il cambio di schermata si anima; la prima no, perche' all'apertura si muove solo il riquadro di Chrome
+  for (const m of document.querySelectorAll("main")) { const era = m.hidden; m.hidden = m.dataset.s !== s; if (era && !m.hidden && document.body.dataset.via) m.animate([{ opacity: 0, transform: "translateY(6px)" }, {}], { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300, easing: "cubic-bezier(.2,.8,.2,1)" }); }
+  document.body.dataset.via = 1;
   $(".passi").style.visibility = $("#apri-ia").style.visibility = s === "accesso" ? "hidden" : "";
   if (passo) for (const li of document.querySelectorAll(".passi li")) {
     li.classList.toggle("ok", li.dataset.p < passo); li.classList.toggle("qui", li.dataset.p == passo);
@@ -32,14 +34,12 @@ function mostra(s, passo = PASSO[s]) {
   $("#copri-sel").hidden = true;
   avvisa("");
 }
-setTimeout(() => document.body.classList.remove("apre"), 900);
-// chiude con garbo; se c'e' del lavoro avverte una volta, perche' chiudendo si cancella
+// chiude come la X di Chrome; se c'e' del lavoro avverte una volta, perche' chiudendo si cancella
 let avvertito = 0;
 $("#chiudi").addEventListener("click", () => {
   if ((messaggi.length || fonti.length > 1 || $("#richiesta").value.trim()) && Date.now() - avvertito > 6000) { avvertito = Date.now(); avvisa("Chiudendo si cancellano pagine, richiesta e bozza. Per chiudere, premere di nuovo."); return; }
   if (leggendo) $("#leggo-ferma").click();
-  document.body.classList.remove("apre"); document.body.classList.add("chiude");
-  setTimeout(() => window.close(), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 240);
+  window.close();
 });
 function avvisa(msg) { $("#avviso").textContent = msg; $("#avviso").hidden = !msg; }
 function attesa(titolo, sotto, scrive) {
@@ -119,11 +119,11 @@ function disegnaPaziente() {
   if (!pazienteMio) campo.value = nomi.length === 1 ? nomi[0] : "";
   $("#chi").hidden = !fonti.some((f) => f.sito);
   $("#persone").replaceChildren(...[...new Set([...nomi, ...fonti.flatMap((f) => f.persone || [])])].map((n) => { const o = el("option"); o.value = n; return o; }));
-  $("#chi").classList.toggle("dubbio", nomi.length > 1 || !campo.value);
+  $("#chi").classList.toggle("dubbio", nomi.length > 1);      // arancione solo se c'e' davvero un problema
   $("#chi-nota").textContent = nomi.length > 1 ? `Attenzione, pagine di pazienti diversi: ${nomi.join(" · ")}`
-    : campo.value ? (pazienteMio ? "Scritto a mano." : "Letto dalla pagina. Se è sbagliato, correggerlo.") : "Non ho capito di chi è questa pagina: scrivere il nome del paziente.";
+    : campo.value ? (pazienteMio ? "Scritto a mano." : "Letto dalla pagina. Se è sbagliato, correggerlo.") : "Non l’ho trovato nella pagina. Scriverlo aiuta l’IA a non confondere paziente e medici.";
 }
-$("#paziente").addEventListener("input", () => { pazienteMio = Boolean($("#paziente").value.trim()); $("#chi").classList.toggle("dubbio", !pazienteMio); });
+$("#paziente").addEventListener("input", () => { pazienteMio = Boolean($("#paziente").value.trim()); });
 $("#paziente").addEventListener("change", disegnaPaziente);
 
 async function unaPagina(tab) {
@@ -143,6 +143,7 @@ async function fonte(tab, nome = "") {
     return l.filter(Boolean);
   };
   let letti = await prendi();
+  const pdf = new Map();
   const voci = letti.flatMap((r) => (r.voci || []).map((v) => ({ ...v, frame: r.frame, capo: v.scheda ? r.capo : "" })));
   const scheda = await chrome.tabs.get(tab);
   f.sito = scheda.url || ""; f.selezione = Boolean(letti[0]?.selezione);
@@ -158,6 +159,7 @@ async function fonte(tab, nome = "") {
     if (pagina > 1 && uguali === nuove.length) { f.manca.add("Le pagine successive non si sono aperte."); break; }
     text += (text && "\n") + nuove.slice(uguali).join("\n"); righe = nuove;
     const origini = new Set(letti.map((r) => r.origine));
+    for (const r of letti) for (const p of r.pdf || []) if (!pdf.has(p.url)) pdf.set(p.url, { ...p, frame: r.frame });      // il nome dato dalla pagina vale piu' di quello del file
     for (const r of letti) {
       if (r.interrotta) f.manca.add("Lettura interrotta prima della fine: il testo è incompleto.");
       if (r.dietro) { f.dietro = true; f.manca.add(nome ? "Letta in secondo piano: se manca qualcosa, rileggerla con la scheda in vista." : "Letta in secondo piano: quando la scheda torna in vista Clin controlla che ci sia tutto."); }
@@ -170,7 +172,26 @@ async function fonte(tab, nome = "") {
     letti = await prendi();
   }
   f.text = text.trim();
+  await pdfDentro(tab, [...pdf.values()]); f.pdf = pdf.size;
   return { f, voci };
+}
+// PDF che la pagina mostra: dalla pagina stessa (blob e sessione), altrimenti dall'estensione con i cookie del sito
+async function pdfDentro(tab, lista) {
+  for (const p of lista) {
+    if (leggendo?.ferma || fonti.some((x) => x.da_url === p.url)) continue;
+    leggo(p.nome);
+    const data = await esegui(tab, [p.frame ?? 0], "pdf", p.url).catch(() => null) || await pdfDaQui(p.url);
+    if (data) fonti.push({ kind: "PDF", titolo: p.nome, name: `${p.nome}.pdf`, type: "application/pdf", data, da_url: p.url });
+    else avvisa(`PDF nella pagina non scaricabile: ${p.nome}. Aggiungerlo come file.`);
+  }
+  if (lista.length) disegnaFonti();
+}
+async function pdfDaQui(url) {
+  if (!/^https?:/.test(url)) return null;
+  try {
+    const r = await fetch(url, { credentials: "include" }), b = await r.blob();
+    return r.ok && b.size <= MAX_FILE && (await b.slice(0, 5).text()) === "%PDF-" ? await base64(b) : null;
+  } catch (_) { return null; }
 }
 function tieni(f) {
   const righe = (x) => new Set(x.text.split("\n").filter((r) => r.length > 3)), nuove = righe(f);
@@ -208,6 +229,8 @@ async function lettura(tab, lavoro) {
   const riposo = (si) => chrome.tabs.update(tab, { autoDiscardable: si }).catch(() => {});
   try { await riposo(false); leggo((await chrome.tabs.get(tab)).title || ""); await lavoro(); } catch (err) {
     if (leggendo.ferma) { avvisa("Lettura fermata."); return; }
+    const sch = await chrome.tabs.get(tab).catch(() => null), prima = fonti.length;      // una scheda che e' un PDF: il visore di Chrome non si legge, il file si'
+    if (sch?.url) { await pdfDentro(tab, [{ url: sch.url, nome: sch.title || "PDF", frame: -1 }]); if (fonti.length > prima) { avvisa(""); return; } }
     console.error("[Clin]", err);
     avvisa("Questa pagina non si può leggere: è un PDF, una pagina del browser, oppure non risponde. Aggiungere il documento come file.");
   } finally {
@@ -235,6 +258,7 @@ const leggi = (scheda) => lettura(scheda.id, async () => {
   if ((await chrome.tabs.get(scheda.id)).discarded) { await chrome.tabs.reload(scheda.id); await dorme(500); await schedaPronta(scheda.id); }      // messa a riposo dal browser
   let { f, voci } = await fonte(scheda.id);
   if (f.text.length < 20 && f.manca.size) { await schedaPronta(scheda.id); ({ f, voci } = await fonte(scheda.id)); }      // pagina cambiata: si legge quella aperta ora
+  if (f.text.length < 20 && f.pdf) return;      // la pagina e' solo il visore di un PDF, gia' preso
   if (f.text.length < 20) { avvisa(leggendo.ferma ? "Lettura fermata." : "In questa pagina non c’è testo da leggere. Se è un PDF, aggiungerlo come file."); return; }
   tieni(f); if (leggendo.ferma) avvisa("Lettura fermata.");
   if (f.selezione) return;

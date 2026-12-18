@@ -283,13 +283,25 @@ export async function leggiPagina(op = "leggi", arg = null) {
   const elenco = voci(), attive = elenco.filter((v) => v.qui), qui = attive.map((v) => v.nome);
   // cio' che non e' testo e non si puo' leggere da qui: va detto, non saltato
   const grandi = (sel) => tutti(sel).filter((n) => n.clientWidth > 200 && n.clientHeight > 60 && visibile(n));
+  // PDF mostrati nella pagina (visore incorporato, riquadro, blob): si prendono come file, con la sessione gia' aperta
+  const pdfDi = (n) => {
+    const src = n.src || n.data || "";
+    if (!src || /^(about|javascript|data):/i.test(src)) return "";
+    let pdf = n.type === "application/pdf" || /\.pdf($|[?#])/i.test(src);
+    if (!pdf && n.tagName === "IFRAME") try { pdf = n.contentDocument?.contentType === "application/pdf"; } catch (_) {}
+    return pdf ? new URL(src, location.href).href : "";
+  };
+  const nomePdf = (n, url) => (n?.title || n?.getAttribute("aria-label") || (/^blob:/.test(url) ? document.title : decodeURIComponent(new URL(url).pathname.split("/").pop() || "").replace(/\.pdf$/i, "")) || "PDF nella pagina").slice(0, 80);      // un blob ha per nome un codice a caso
+  const conPdf = tutti("embed, object, iframe").filter((n) => visibile(n) && pdfDi(n));
+  const pdf = [...(document.contentType === "application/pdf" ? [{ url: location.href, nome: nomePdf(null, location.href) }] : []), ...conPdf.map((n) => ({ url: pdfDi(n), nome: nomePdf(n, pdfDi(n)) }))];
   return {
+    pdf,
     testo: righe.join("\n").replace(/\n{3,}/g, "\n\n").trim(), selezione: false, interrotta, dietro, chi,
     capo: attive.filter((v) => !v.scheda).map((v) => v.nome).join(" · "),       // la sezione, senza le schede interne
     sezione: qui.join(" · ") || nome(tutti("h1, h2").find(visibile) || document.createElement("i")).slice(0, 70),
     dopo: Boolean(dopo()), origine: location.origin,
     voci: elenco.filter((v) => !v.qui).map(({ n, ...v }) => v),
     riquadri: grandi("iframe").map((n) => { try { return new URL(n.src, location.href).origin; } catch (_) { return ""; } }).filter((o) => /^https?:/.test(o) && o !== location.origin),
-    immagini: grandi("canvas, embed, object").length,
+    immagini: grandi("canvas, embed, object").filter((n) => !conPdf.includes(n)).length,
   };
 }
