@@ -225,7 +225,7 @@
           <tr><td>Senza WebGPU</td><td>Whisper base</td><td>frasi come dette</td><td>circa 80 MB</td></tr>
         </tbody>
       </table>
-      <p>Il pulsante «Prepara l’app» dice quanto sta per scaricare e, mentre scarica, quanto è già arrivato sul totale. La scelta è automatica e si può cambiare in Impostazioni («Qualità»). Voce e note non stanno in memoria insieme: finita la trascrizione il primo modello viene liberato. MedGemma 2 non è usato: la versione più piccola pesa 4,7 GB e non entra nel browser di un telefono.</p>
+      <p>Il pulsante «Prepara l’app» dice quanto sta per scaricare e, mentre scarica, quanto è già arrivato sul totale. Se il telefono non regge una parte (arriva intera e non parte, o non riesce per la terza volta) l’app scende da sola di un gradino invece di riscaricare: prima rinuncia alla riscrittura delle note, poi passa alla voce essenziale; «Libera spazio» o un cambio di «Qualità» fanno ripartire da capo. La scelta è automatica e si può cambiare in Impostazioni («Qualità»). Voce e note non stanno in memoria insieme: finita la trascrizione il primo modello viene liberato. MedGemma 2 non è usato: la versione più piccola pesa 4,7 GB e non entra nel browser di un telefono.</p>
       <h3 id="consegne-dati">Dove stanno i dati</h3>
       <ul>
         <li><b>Sul dispositivo</b>: consegne, trascrizioni e audio nell’archivio del browser (IndexedDB). L’audio (16 kHz, mono, 16 bit: circa 115 MB per ora) resta insieme alle note e si riascolta da «Registrazione audio», in fondo alle note. Non viene mai eliminato da solo: «Elimina queste consegne» chiede se eliminare note e audio oppure solo le note; nel secondo caso le consegne restano in elenco come «solo audio».</li>
