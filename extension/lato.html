@@ -15,6 +15,7 @@
   <ol class="passi">
     <li data-p="1"><span>Raccogli</span></li><li data-p="2"><span>Controlla</span></li><li data-p="3"><span>Scrivi</span></li>
   </ol>
+  <button class="nuovo" id="nuovo-paziente" type="button">Nuovo paziente</button>
   <button class="ib" id="apri-ia" type="button" title="IA che scrive" aria-label="IA che scrive"><svg viewBox="0 0 24 24" class="i"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
   <button class="ib" id="chiudi" type="button" title="Chiudi" aria-label="Chiudi"><svg viewBox="0 0 24 24" class="i"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
 </header>
@@ -72,6 +73,7 @@
     <div class="idee">
       <button type="button">Lettera di dimissione</button><button type="button">Relazione per il medico curante</button><button type="button">Sintesi del ricovero</button>
     </div>
+    <button class="badge-ia" id="motore-qui" type="button" title="Cambia chi scrive"><span class="logo"></span><span class="nome"></span><svg viewBox="0 0 24 24" class="i" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></button>
     <div class="compositore">
       <textarea id="richiesta" rows="1" aria-label="Che cosa devo scrivere?" placeholder="Che cosa devo scrivere?"></textarea>
       <button class="invia" id="avanti" type="button" aria-label="Copri i dati e controlla" title="Copri i dati e controlla"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
@@ -133,7 +135,7 @@
   <footer>
     <p id="lavora" role="status" hidden><span class="logo"></span><span class="scritta"></span></p>
     <form id="modifica"><input id="cambia" aria-label="Chiedi una modifica" placeholder="Chiedi una modifica: più breve, aggiungi la terapia…"><button class="b" type="submit">Invia</button></form>
-    <div class="riga"><button class="b" id="nuova" type="button">Nuovo documento</button><button class="b" id="aggiungi-doc" type="button">Aggiungi documenti</button><button class="b pri largo" id="copia" type="button">Copia</button></div>
+    <div class="riga"><button class="b" id="nuova" type="button" hidden>Nuovo documento</button><button class="b" id="aggiungi-doc" type="button">Aggiungi documenti</button><button class="b pri largo" id="copia" type="button">Copia</button></div>
     <p class="nota centro">Va letta, corretta e firmata dal medico. Chiudendo la barra il testo si cancella.</p>
   </footer>
 </main>
@@ -143,7 +145,6 @@
   <div class="corpo">
   <form id="ia">
     <h1>Chi scrive il documento?</h1>
-    <p class="nota">Riceve solo il testo con i dati coperti, dopo il controllo del medico.</p>
     <p class="nota forte" id="ia-gestita" hidden>Scelta dalla struttura: non si può cambiare.</p>
     <fieldset id="ia-campi">
       <div class="scelte" id="ia-tipo" role="radiogroup" aria-label="IA">
@@ -164,7 +165,7 @@
     </fieldset>
     <p class="esito" id="ia-esito" role="status" hidden></p>
     <div class="riga"><button class="b" id="ia-chiudi" type="button">Indietro</button><button class="b pri largo" id="ia-salva" type="submit">Prova e salva</button></div>
-    <p class="nota centro">La prova non invia alcun testo.</p>
+    <p class="nota centro" id="ia-prova">La prova non invia alcun testo.</p>
   </form>
   <label class="chat-riga lingua">Lingua<select id="lingua" aria-label="Lingua" translate="no"><option value="it">Italiano</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option></select></label>
   <details id="conto">

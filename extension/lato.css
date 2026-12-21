@@ -245,3 +245,15 @@ fieldset { display: grid; gap: 12px; min-width: 0; margin: 6px 0; padding: 0; bo
 @keyframes scorre { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 @keyframes pulsa { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.82); opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { #lavora .logo, #lavora .scritta { animation: none; } #lavora .scritta { color: var(--ink2); } }
+/* in testa, accanto alle impostazioni: si ricomincia con un altro paziente */
+header .nuovo { height: 38px; padding: 0 13px; border: 0; border-radius: 9px; background: var(--bg); color: var(--ink2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+header .nuovo:hover { color: var(--ink); }
+/* sopra la richiesta: chi scrivera', come un piccolo segno che si tocca per cambiarlo */
+#motore-qui { display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin: 0 0 0 4px; height: 28px; padding: 0 8px 0 5px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--bg); color: var(--ink2); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+#motore-qui[hidden] { display: none; }
+#motore-qui:hover { color: var(--ink); border-color: var(--ink3); }
+#motore-qui .logo { display: grid; place-items: center; width: 18px; height: 18px; }
+#motore-qui .logo svg { width: 16px; height: 16px; }
+#motore-qui > .i { width: 14px; height: 14px; }
+#motore-qui.vuoto { color: #8a5a00; border-color: #f0d9a8; background: #fdf6e7; }

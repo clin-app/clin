@@ -142,6 +142,7 @@ async def main():
           await chrome.storage.session.set({ scheda: { id: t.id, url: t.url, title: t.title, t: Date.now() } }); }"""
         await sw.evaluate(clic, "cartella")
         pg = await ctx.new_page(); errori = []
+        dialoghi = []; pg.on("dialog", lambda d: (dialoghi.append(d.message), asyncio.ensure_future(d.accept())))      # «Nuovo paziente?» si conferma
         pg.on("console", lambda x: errori.append(x.text) if x.type == "error" else None)
         pg.on("pageerror", lambda e: errori.append(str(e)))
         await pg.goto(base + "/lato.html")
@@ -235,7 +236,7 @@ async def main():
             await pg.evaluate("(l) => chrome.storage.local.set({ lingua: l })", lingua)
             await pg.wait_for_timeout(200); await foto(f"a_{lingua}")
             largo = await pg.evaluate("document.documentElement.scrollWidth"); assert largo <= 400, (lingua, largo)
-        await pg.click("#nuova"); assert await pg.input_value("#richiesta") == "" and await pg.locator("#fonti li").count() == 0
+        await pg.click("#nuovo-paziente"); assert await pg.input_value("#richiesta") == "" and await pg.locator("#fonti li").count() == 0 and dialoghi[-1].startswith("Nuovo paziente?")
         # un elenco di pazienti non parte senza un sì, e una bozza vuota non e' una «bozza pronta»
         await pg.evaluate("chrome.storage.local.set({ lingua: 'it' })")
         el = await ctx.new_page(); await el.goto("http://localhost:8798/elenco.html"); await sw.evaluate(clic, "elenco")
@@ -257,7 +258,7 @@ async def main():
         dentro.append(1); await next(x for x in ctx.pages if "claude.ai" in x.url).goto("https://claude.ai/new")
         await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=60000); print("Claude: accesso fatto, prosegue da solo")
         assert (await pg.evaluate("stati"))[-1] == "minimized", await pg.evaluate("stati")                                    # e poi di nuovo via
-        await next(x for x in ctx.pages if "claude.ai" in x.url).close(); await pg.click("#nuova")
+        await next(x for x in ctx.pages if "claude.ai" in x.url).close(); await pg.click("#nuovo-paziente")
         # la chat lavora in una finestra ridotta a icona; le modifiche vanno nella stessa conversazione, un documento nuovo
         # ne apre un'altra nella stessa finestra. Nella chat solo codici, i nomi veri restano nella barra
         tab0 = None
@@ -304,7 +305,7 @@ async def main():
             else:
                 assert w[0] == tab0 and await chat.locator("[data-message-role=user]").count() == 1      # documento nuovo: conversazione nuova, stessa finestra
                 await chat.close()
-            await pg.click("#nuova")
+            await pg.click("#nuovo-paziente")
         # il sito e' cambiato: la risposta non si riconosce. Messaggio chiaro e la chat si puo' guardare
         pagina = CHAT_FINTA.replace("TESTO", json.dumps("Ecco la lettera, ma senza il formato chiesto.")).replace("RESTA", "false").replace("false /*SORDO*/", "true")
         await ctx.route("https://chatgpt.com/**", (lambda p: lambda r: r.fulfill(content_type="text/html", body=p))(pagina))
@@ -356,7 +357,7 @@ async def main():
         assert scritto.count("CARTELLA AMBULATORIALE") == 1 and "Pag. 3/3" in scritto and scritto.count("Febbre assente") == 2, scritto[-1500:]
         assert "  " not in scritto.split("Prepari la bozza")[0], "spazi multipli nel materiale"
         assert "Bianchi" not in scritto and "04/05/2019" not in scritto
-        await pg.click("#nuova")
+        await pg.click("#nuovo-paziente")
         await pg.evaluate("chrome.storage.local.set({ lingua: 'de' })")
         await pg.emulate_media(color_scheme="dark"); await pg.wait_for_timeout(500); await foto("b_scuro_de"); await pg.emulate_media(color_scheme="light")
 
@@ -392,7 +393,7 @@ async def main():
         errori = [x for x in errori if "401" not in x]
         # chiusura: avverte se c'e' del lavoro, poi si anima e si chiude
         await pg.click("#ia-chiudi")
-        await pg.click("#nuova")
+        await pg.click("#nuovo-paziente")
         await pg.fill("#richiesta", "Sintesi"); await pg.click("#chiudi"); assert "premere di nuovo" in await pg.inner_text("#avviso")
         async with pg.expect_event("close", timeout=3000): await pg.click("#chiudi")
         await asyncio.sleep(1); assert not any("chatgpt.com" in x.url for x in ctx.pages), "la finestra della chat resta aperta"

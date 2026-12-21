@@ -23,10 +23,11 @@ let schermo = "raccogli", prima = "raccogli";
 function mostra(s, passo = PASSO[s]) {
   if (s === "ia" && schermo !== "ia") prima = schermo;
   schermo = s;
+  if (s === "raccogli") motoreQui();
   // il cambio di schermata si anima; la prima no, perche' all'apertura si muove solo il riquadro di Chrome
   for (const m of document.querySelectorAll("main")) { const era = m.hidden; m.hidden = m.dataset.s !== s; if (era && !m.hidden && document.body.dataset.via) m.animate([{ opacity: 0, transform: "translateY(6px)" }, {}], { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300, easing: "cubic-bezier(.2,.8,.2,1)" }); }
   document.body.dataset.via = 1;
-  $(".passi").style.visibility = $("#apri-ia").style.visibility = s === "accesso" ? "hidden" : "";
+  $(".passi").style.visibility = $("#apri-ia").style.visibility = $("#nuovo-paziente").style.visibility = s === "accesso" ? "hidden" : "";
   if (passo) for (const li of document.querySelectorAll(".passi li")) {
     li.classList.toggle("ok", li.dataset.p < passo); li.classList.toggle("qui", li.dataset.p == passo);
     if (li.dataset.p == passo) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
@@ -621,6 +622,15 @@ function inCorso(si, chi = "") {
   l.querySelector(".scritta").textContent = chi ? `Clin sta usando ${chi}` : "Clin copre i dati personali";
   l.querySelector(".logo").innerHTML = chi && LOGO[motore] ? LOGO[motore] : "";
 }
+// sopra la richiesta, un piccolo segno: chi scrivera' il documento (scelto nelle impostazioni); cliccandolo si cambia
+const TONDO = '<svg viewBox="0 0 24 24" class="i"><path d="M12 4.5l1.9 5.6 5.6 1.9-5.6 1.9L12 19.5l-1.9-5.6L4.5 12l5.6-1.9z"/></svg>';
+function motoreQui() {
+  const nome = inChat() ? CHAT[motore].nome : pronta() ? nomeIA() : "", b = $("#motore-qui");
+  b.querySelector(".nome").textContent = nome ? `Scrive ${nome}` : "Scegli chi scrive";
+  b.querySelector(".logo").innerHTML = inChat() ? LOGO[motore] : TONDO;
+  b.classList.toggle("vuoto", !nome); b.hidden = gestita;
+}
+$("#motore-qui").addEventListener("click", () => $("#apri-ia").click());
 $("#scrivi").addEventListener("click", () => invia(false));
 async function invia(inLettera) {
   const qui = inChat();
@@ -745,6 +755,11 @@ $("#copia").addEventListener("click", async () => {
   $("#copia").textContent = "Copiato";
   setTimeout(() => { $("#copia").textContent = "Copia"; }, 1600);
 });
+// nuovo paziente: si dimentica tutto di questo (documenti, dati coperti, bozza, conversazione), dopo una conferma
+$("#nuovo-paziente").addEventListener("click", () => {
+  if (fonti.length || messaggi.length || bozza) { if (!confirm("Nuovo paziente? Clin dimentica tutto di questo: documenti, dati coperti e bozza.")) return; }
+  $("#nuova").click();
+});
 $("#nuova").addEventListener("click", () => {
   fonti = []; pazienteMio = false; parti = []; messaggi = []; bozza = null; lascia(); $("#torna-lettera").hidden = true;
   $("#lettera").replaceChildren(); $("#testo").replaceChildren(); $("#dati").replaceChildren();
@@ -829,6 +844,7 @@ griglia.append(...Object.entries(CHAT).map(([k, v]) => {
   l.append(i, s, el("b", "", v.nome)); return l;
 }));
 $("#ia-tipo").prepend(el("p", "sotto", "Una chat nel browser, con il tuo account"), griglia);
+griglia.after($("#ia-r-chat"));      // lo stato dell'accesso subito sotto i segni delle chat
 let schedaChat = null, guardiaChat = null;
 async function statoChat(k, apri) {
   const nome = CHAT[k].nome, stato = $("#ia-chat-stato");
@@ -852,6 +868,10 @@ function disegnaIA(tipo, cambio) {
   const chat = tipo.startsWith("chat-") && tipo.slice(5);
   $(`#ia-tipo [value=${tipo}]`).checked = true;
   $("#ia-r-chat").hidden = !chat; $("#ia-salva").textContent = chat ? `Usa ${CHAT[chat].nome}` : "Prova e salva";
+  // con una chat tutto sta sotto i suoi segni: stato, «Apri», «Indietro» e «Usa»; con le altre IA i tasti tornano in fondo
+  const tasti = $("#ia-salva").parentElement, prova = $("#ia-prova");
+  if (chat) $("#ia-r-chat").append(tasti); else $("#ia-esito").after(tasti, prova);
+  prova.hidden = Boolean(chat);
   if (chat) {
     $("#ia-nota").textContent = "Clin scrive nella chat in una finestra ridotta a icona e mostra qui la risposta. La conversazione resta, pseudonimizzata, nella cronologia dell’account.";
     for (const s of ["url", "chiave", "ricorda", "modello", "dpa"]) $(`#ia-r-${s}`).hidden = true;
