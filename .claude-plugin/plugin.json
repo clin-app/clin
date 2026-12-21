@@ -1,6 +1,6 @@
 {
   "name": "clin",
-  "version": "3.0.75",
+  "version": "3.1.76",
   "description": "Pseudonimizza in locale documenti sanitari e dati di ricerca prima che l'agente li legga: Skill /clin, guardia sugli originali, risultati ricondotti ai dati reali.",
   "author": {
     "name": "Clin",
