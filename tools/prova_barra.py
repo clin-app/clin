@@ -49,6 +49,11 @@ VERA = sys.argv[sys.argv.index("--ia") + 1:][:2] if "--ia" in sys.argv else None
 import pymupdf
 _d = pymupdf.open(); _d.new_page().insert_text((60, 80), "ECOCARDIOGRAMMA\nPaziente: Rossi Mario, nato il 12/03/1958\nFrazione di eiezione 45%, ipocinesia apicale.\nRefertato da Dott. Verdi Carla", fontsize=12)
 (SP / "site" / "eco.pdf").write_bytes(_d.tobytes())
+# referto ambulatoriale di tre pagine con intestazione e pie' di pagina uguali su ognuna (dati inventati)
+_a = pymupdf.open()
+for _n, _corpo in enumerate(["Motivo della visita: controllo della gastrostomia.\nFebbre assente.", "Terapia in corso: lansoprazolo 15 mg al giorno.\nFebbre assente.", "Diagnosi: granuloma peristomale.\nControllo tra un mese."], 1):
+    _a.new_page().insert_text((60, 80), f"CARTELLA AMBULATORIALE SPECIALISTICA\nPAZIENTE: Bianchi Lucia   DATA NASCITA: 04/05/2019\n\n{_corpo}\n\nData stampa: 10/12/2026   Pag. {_n}/3", fontsize=11)
+(SP / "ambulatorio.pdf").write_bytes(_a.tobytes())
 (SP / "site" / "visore.html").write_text("""<!doctype html><meta charset="utf-8"><title>Referti</title><h1>Referti</h1><p>Ultimo referto disponibile.</p>
 <embed src="eco.pdf" type="application/pdf" title="Ecocardiogramma" width="600" height="400">""", encoding="utf-8")
 (SP / "site" / "blob.html").write_text("""<!doctype html><meta charset="utf-8"><title>Visualizza documento</title><h1>Documento</h1><iframe id=v width="600" height="400"></iframe>
@@ -67,9 +72,9 @@ CHAT_FINTA = """<!doctype html><meta charset="utf-8"><title>ChatGPT</title><main
 <button type="button" aria-label="Invia messaggio">Su</button></form></main><script>
 const campo = document.querySelector("textarea"), lista = document.querySelector("ol"), tasto = document.querySelector("button"), riga = (chi, dentro) => { const li = document.createElement("li"); li.dataset.messageRole = chi; li.append(dentro); lista.append(li); };
 const manda = () => { const ruolo = campo.value.includes("[PAZIENTE_1]"), p = document.createElement("p"); p.textContent = campo.value; riga("user", p); campo.value = ""; history.pushState(0, "", "/uc/prova"); tasto.ariaLabel = "Interrompi generazione";
-  const b = document.createElement("div"), c = document.createElement("code"), pre = document.createElement("pre"); b.dataset.assistantMarkdownRoot = ""; pre.append(c); b.append(pre); riga("assistant", b);
+  const b = document.createElement("div"), c = document.createElement("code"), pre = document.createElement(false /*SORDO*/ ? "div" : "pre"); b.dataset.assistantMarkdownRoot = ""; pre.className = "code-block"; pre.append(c); b.append(pre); riga(false /*SORDO*/ ? "modello" : "assistant", b);
   const t = ruolo ? TESTO.replaceAll("[PERSONA_1]", "[PAZIENTE_1]") : TESTO; let i = 0; const g = setInterval(() => { c.textContent = t.slice(0, i += 12); if (i >= t.length) { clearInterval(g); if (!RESTA) tasto.ariaLabel = "Invia messaggio"; } }, 30); };
-// «sordo» come Gemini a volte: il clic sul tasto non parte, Invio si'
+// «sordo» come Gemini: il clic sul tasto non parte (Invio si'), la risposta non sta in contenitori noti e il codice non e' in <pre>
 tasto.onclick = () => false /*SORDO*/ || manda(); campo.addEventListener("keydown", (e) => e.key === "Enter" && !e.shiftKey && manda());
 </script>"""
 
@@ -275,8 +280,8 @@ async def main():
         # materiale lungo: va tutto nel messaggio, senza allegati; la chat ignora il clic sul tasto e parte con Invio
         pagina = CHAT_FINTA.replace("TESTO", json.dumps(BOZZA.replace("```", "").strip())).replace("RESTA", "false").replace("false /*SORDO*/", "true")
         await ctx.route("https://chatgpt.com/**", (lambda p: lambda r: r.fulfill(content_type="text/html", body=p))(pagina))
-        await pg.set_input_files("#file", str(SP / "diario.txt")); await pg.wait_for_selector("#fonti li")
-        await pg.fill("#richiesta", "Sintesi del ricovero di Mario Rossi"); await pg.click("#avanti")
+        await pg.set_input_files("#file", [str(SP / "diario.txt"), str(SP / "ambulatorio.pdf")]); await attendi(pg, "document.querySelectorAll('#fonti li').length === 2", 30000)
+        await pg.fill("#richiesta", "Sintesi del ricovero di Mario Rossi"); await foto("1b_due_file"); await pg.click("#avanti")
         await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=90000); await pg.wait_for_timeout(800)
         await pg.click("#motori label:has([value=chatgpt])"); via = time.time(); await pg.click("#scrivi")
         while not any("chatgpt.com" in x.url for x in ctx.pages): await asyncio.sleep(0.2)
@@ -285,6 +290,12 @@ async def main():
         chat = next(x for x in ctx.pages if "chatgpt.com" in x.url); scritto = await chat.inner_text("[data-message-role=user]"); await chat.close()
         print(f"materiale lungo ({len(LUNGO)} caratteri): {time.time() - via:.0f} s, messaggio di {len(scritto)} caratteri")
         assert "FINE DEL DIARIO" in scritto and "Giorno 150:" in scritto and "allegato" not in scritto
+        (SP / "messaggio_chat.txt").write_text(scritto, encoding="utf-8")
+        # in ordine: prima la richiesta, intestazione ripetuta una volta sola, niente spazi doppi, righe ripetute nel testo tenute
+        assert scritto.lstrip().startswith("### Documento 1 (richiesta del medico)"), scritto[:200]
+        assert scritto.count("CARTELLA AMBULATORIALE") == 1 and "Pag. 3/3" in scritto and scritto.count("Febbre assente") == 2, scritto[-1500:]
+        assert "  " not in scritto.split("Prepari la bozza")[0], "spazi multipli nel materiale"
+        assert "Bianchi" not in scritto and "04/05/2019" not in scritto
         await pg.click("#nuova")
         await pg.evaluate("chrome.storage.local.set({ lingua: 'de' })")
         await pg.emulate_media(color_scheme="dark"); await pg.wait_for_timeout(500); await foto("b_scuro_de"); await pg.emulate_media(color_scheme="light")

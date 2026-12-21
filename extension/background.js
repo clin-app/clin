@@ -10,7 +10,10 @@ const MAP_KEY = "map";
 // account: senza licenza il motore non parte. Rimettere i nomi (restore) funziona sempre.
 const apriAccesso = (come) => chrome.tabs.create({ url: chrome.runtime.getURL("accedi.html") + (come === "crea" || come === "accedi" ? "#" + come : "") });
 const CON_ACCESSO = new Set(["anonymize", "redact", "ner"]);
+// la pausa vale fino alla chiusura del browser o al prossimo aggiornamento: non resta accesa per sbaglio per giorni
+chrome.runtime.onStartup.addListener(() => chrome.storage.local.remove("attivo"));
 chrome.runtime.onInstalled.addListener(async () => {
+  chrome.storage.local.remove("attivo");
   // le schede dell'app web gia' aperte non hanno ancora il ponte (o hanno quello della versione precedente, che non risponde piu')
   const [{ matches, js }] = chrome.runtime.getManifest().content_scripts.filter((c) => c.js.includes("ponte.js"));
   for (const t of await chrome.tabs.query({ url: matches })) chrome.scripting.executeScript({ target: { tabId: t.id }, files: js }).catch(() => {});

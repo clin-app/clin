@@ -198,6 +198,22 @@ export async function scriviInChat(chat, giri, signal, passo = () => {}) {
 }
 
 // nome dell'IA nei conteggi d'uso
+// Testo coperto in ordine prima di mostrarlo e mandarlo: i PDF danno piu' spazi tra le parole, e intestazione e pie' di
+// pagina tornano uguali su ogni pagina. Si toglie solo cio' che e' su TUTTE le pagine di un documento, lo stesso numero
+// di volte: se ne tiene la prima. Le righe che si ripetono solo su alcune pagine (diari, parametri) restano tutte.
+export function ordina(testo) {
+  return testo.split(/(?=^### Documento )/m).map((doc) => {
+    const righe = doc.split("\n").map((r) => r.replace(/[ \t\u00a0]{2,}/g, " ").trim());
+    const pagine = [];
+    for (const r of righe) if (/^\(pagina \d+\)$/.test(r)) pagine.push([]); else pagine.at(-1)?.push(r);
+    if (pagine.length < 2) return righe.join("\n");
+    // fissa: lo stesso numero di volte (intestazione, pie' di pagina) su ogni pagina
+    const quante = (p, r) => p.filter((x) => x === r).length;
+    const fisse = [...new Set(pagine[0])].filter((r) => r.length > 3 && pagine.every((p) => quante(p, r) === quante(pagine[0], r))), viste = new Set();
+    return righe.filter((r) => !fisse.includes(r) || (!viste.has(r) && viste.add(r))).join("\n");
+  }).join("");
+}
+
 export function sistema(conf) {
   if (conf.tipo !== "compatibile") return { clin: "gemini_ue", claude: "claude", locale: "locale" }[conf.tipo];
   const sito = new URL(conf.url).hostname;

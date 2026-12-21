@@ -562,8 +562,12 @@
   const scritto = (n) => (n.value ?? n.textContent ?? "").replace(/[\s\u200b\ufeff]+/g, "");
   const risposte = () => { for (const s of ANSWERS) { const l = [...document.querySelectorAll(s)].filter((e) => !isUser(e)); if (l.length) return l; }
     // il sito ha cambiato pagina: si riconosce il blocco con il formato chiesto da Clin, fuori dal campo e dai messaggi del medico
-    return [...document.querySelectorAll("pre")].filter((e) => e.textContent.includes("=== DOCUMENTO ===") && !isUser(e) && !e.closest("[contenteditable='true']"));
+    return blocchi();
   };
+  // il blocco con il formato chiesto da Clin, comunque il sito disegni il codice (Gemini non sempre usa <pre>)
+  const CODICI = "pre, code, code-block, .code-block";
+  const blocchi = () => [...document.querySelectorAll(CODICI)].filter((e) => e.textContent.includes("=== DOCUMENTO ===") && !isUser(e)
+    && !e.closest("[contenteditable='true'], textarea") && !e.parentElement?.closest(CODICI));
   // quello piu' vicino al campo: altrove un «Invia» puo' essere un feedback o altro
   const tastoInvio = () => {
     for (let n = campo()?.parentElement; n && n !== document.body; n = n.parentElement) {
@@ -578,7 +582,8 @@
     const el = await aspetta(campo, 25000);
     if (!el) throw new Error("serve-accesso-chat");
     // tutto nel messaggio, mai come allegato: un file caricato a meta' partiva vuoto, e qui sotto si controlla parola per parola
-    const messaggio = [istruzioni, testo, chiusura].filter(Boolean).join("\n\n").replace(/\n{3,}/g, "\n\n");
+    // prima la richiesta e il materiale, poi le istruzioni: nella chat il messaggio si apre con cio' che ha chiesto il medico
+    const messaggio = [testo, istruzioni, chiusura].filter(Boolean).join("\n\n").replace(/\n{3,}/g, "\n\n");
     // ChatGPT rimette nel campo l'ultimo testo, anche se gia' inviato: se l'ha scritto Clin si toglie, se l'ha scritto il medico no
     const unito = (t) => t.replace(/\s+/g, ""), resto = scritto(el);
     if (resto && ((istruzioni && resto.startsWith(unito(istruzioni).slice(0, 60))) || resto.endsWith(unito(chiusura)))) {
@@ -593,7 +598,7 @@
     await aspetta(() => scritto(campo() || el).length >= atteso.length, 8000 + messaggio.length / 20, 300);
     await pausa(400);
     if (scritto(campo() || el) !== atteso) throw new Error("testo-diverso");
-    const prima = risposte(), ultimaPrima = prima.at(-1), quante = prima.length;
+    const prima = risposte(), ultimaPrima = prima.at(-1), quante = prima.length, blocchiPrima = blocchi().length;
     const tasto = await aspetta(tastoInvio, 8000 + messaggio.length / 10);
     tasto?.click();
     // partito davvero? il campo si svuota o la chat inizia a rispondere. Gemini a volte ignora il clic: si prova con Invio,
@@ -608,7 +613,13 @@
         if (!ok) throw new Error("invio-non-trovato");
       }
     }
-    const nuova = () => { const l = risposte(), u = l.at(-1); return u && (l.length > quante || u !== ultimaPrima) ? answerText(u) : ""; };
+    // se i contenitori delle risposte non danno nulla (il sito li ha cambiati), basta il blocco nuovo con il formato di Clin
+    const nuova = () => {
+      const l = risposte(), u = l.at(-1), t = u && (l.length > quante || u !== ultimaPrima) ? answerText(u) : "";
+      if (t) return t;
+      const b = blocchi();
+      return b.length > blocchiPrima ? b.at(-1).innerText.trim() : "";
+    };
     let testoR = "", fermo = Date.now();
     const finita = await aspetta(() => {
       const ora = nuova();
@@ -617,7 +628,7 @@
       // scritta fino in fondo e ferma: si prende anche se un tasto «Interrompi» resta in vista
       return ora && quieta > (chiusa ? 600 : 3000) && (quieta > (chiusa ? 4000 : 30000) || ![...document.querySelectorAll(STOP)].some(inVista));
     }, 360000, 400);
-    if (!testoR) throw new Error("nessuna-risposta");
+    if (!testoR) { console.warn("[Clin] nessuna risposta riconosciuta:", ANSWERS.map((s) => `${s} ${document.querySelectorAll(s).length}`).join(" · "), "· blocchi", blocchi().length); throw new Error("nessuna-risposta"); }
     remember({ title: "Testo dalla barra di Clin", pages: [], text: testo, file: null, count: new Set(testo.match(/\[[A-Z_]+_\d+\]/g)).size, time: nowTime() });
     return { testo: testoR, finita: Boolean(finita) };
   }

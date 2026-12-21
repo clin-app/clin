@@ -1,7 +1,7 @@
 // Clin - barra laterale: raccoglie i dati dalle pagine aperte, li copre sul computer, li fa controllare al medico,
 // manda all'IA scelta il solo testo approvato e rimette i nomi nella bozza. Testi e nomi stanno solo nella memoria
 // di questa pagina: chiudendo la barra si cancellano.
-import { CHAT, TIPI, controlla, dividi, indirizzo, inLocale, modelli, permesso, quantiPazienti, scrivi, scriviInChat, sistema } from "./ia.js";
+import { CHAT, TIPI, controlla, dividi, indirizzo, inLocale, modelli, ordina, permesso, quantiPazienti, scrivi, scriviInChat, sistema } from "./ia.js";
 import { leggiPagina } from "./pagina.js";
 
 const $ = (s) => document.querySelector(s);
@@ -336,6 +336,7 @@ async function mostraChat(tab) {
   const chat = tab && suChat(tab.url) ? tab.id : null;
   if (chat !== tabChat) { tabChat = chat; $("#chat-out").hidden = true; }
   $("#chat").hidden = !chat;
+  $("#piu-pagina").hidden = Boolean(chat);      // una chat non e' la cartella del paziente: da li' non si legge
   if (chat) disegnaChat((await chrome.storage.local.get("attivo")).attivo !== false);
 }
 const disegnaChat = (on) => { $("#chat-on").checked = on; $("#chat-stato").textContent = on ? "Copre testi e file prima dell’invio" : "In pausa: testi e file passano in chiaro"; };
@@ -475,7 +476,7 @@ async function ricopri() {
     porta();
     return;
   }
-  v.r = r;
+  r.text = ordina(r.text); v.r = r;
   if (v.prima) v.ms = Date.now() - inizio;
   if (v.prima) mostra("controlla");
   disegnaControllo();
