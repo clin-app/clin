@@ -50,7 +50,7 @@ Clin legge la risposta da solo, quindi la forma è fissa: un unico blocco di cod
 === DA CONTROLLARE ===
 (qui le righe, ognuna con un trattino davanti; se non c'è nulla, lascia vuoto)
 === FINE ===
-Dentro, niente Markdown né grassetti: titoli, righe vuote ed elenchi con il trattino come in un documento scritto a mano. Rispondi nel messaggio: niente canvas, artefatti, file allegati, ricerche o strumenti. Scrivi nella lingua della richiesta; le tre righe fisse non si traducono.`;
+Dentro, niente Markdown né grassetti: titoli, righe vuote ed elenchi con il trattino come in un documento scritto a mano. Se la richiesta chiede una tabella (per esempio per Excel), il documento è solo la tabella: prima riga con i nomi delle colonne, poi una riga per paziente, esame o data, celle separate da « | », cella vuota se il dato manca. Rispondi nel messaggio: niente canvas, artefatti, file allegati, ricerche o strumenti. Scrivi nella lingua della richiesta; le tre righe fisse non si traducono.`;
 
 // Chiude ogni messaggio: dopo pagine di materiale il formato va ricordato
 const FORMATO = "Ora scrivi. Un unico blocco di codice, con le righe === DOCUMENTO ===, === DA CONTROLLARE === e === FINE ===.";
@@ -87,6 +87,13 @@ export function indirizzo(url) {
     throw new Error("Serve un indirizzo https: i dati sanitari non viaggiano in chiaro.");
   }
   return u.href.replace(/\/+$/, "");
+}
+// una tabella scritta dall'IA (celle separate da «|») diventa un CSV per Excel in italiano: punto e virgola, UTF-8 con BOM
+export function csv(testo) {
+  const righe = testo.split("\n").map((x) => x.trim()).filter(Boolean);
+  if (righe.length < 2 || !righe.every((x) => x.includes("|"))) return null;
+  return "\ufeff" + righe.filter((r) => !/^[\s|:-]+$/.test(r))      // le righe di soli trattini sotto l'intestazione
+    .map((r) => r.replace(/^\||\|$/g, "").split("|").map((c) => `"${c.trim().replace(/"/g, '""')}"`).join(";")).join("\r\n");
 }
 export const permesso = (url) => { const u = new URL(url); return `${u.protocol}//${u.hostname}/*`; };
 

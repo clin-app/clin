@@ -39,25 +39,25 @@
       <button class="b" id="chat-risposta" type="button">Risposta con i nomi veri</button>
       <div id="chat-out" hidden><div class="chat-testo" translate="no"></div><div class="riga"><button class="b pri largo" id="chat-copia" type="button">Copia</button><button class="b" id="chat-dimentica" type="button">Dimentica</button></div></div>
     </section>
-    <h1>Da dove prendo i dati?</h1>
-    <p class="nota" id="fonti-vuote">Aprire la cartella del paziente e leggerla da qui.</p>
-    <div class="tessere">
-      <button class="tessera" id="piu-pagina" type="button"><svg viewBox="0 0 24 24" class="i"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 9.5h16"/></svg><b>Leggi questa pagina</b><small id="pagina-ora" translate="no"></small></button>
-      <button class="tessera" id="piu-schede" type="button" hidden><svg viewBox="0 0 24 24" class="i"><rect x="4" y="8" width="12" height="11" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v8"/></svg><b>Altre schede</b></button>
-      <button class="tessera" id="piu-file" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M14 3.5H7.5A1.5 1.5 0 0 0 6 5v14a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7.5z"/><path d="M14 3.5v4h4"/></svg><b>File</b></button>
-      <button class="tessera" id="piu-stile" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M5 19c3-1 4-3 4-6l7-7a2 2 0 0 1 3 3l-7 7c-3 0-5 1-6 4"/></svg><b>Esempio di stile</b></button>
-      <input id="file" type="file" multiple hidden accept=".pdf,.docx,.pptx,.txt,.md,.eml,.msg,.doc,.rtf,.csv,.tsv,.jpg,.jpeg,.png,.heic,.webp">
-    </div>
-    <ul id="fonti"></ul>
-    <ul id="schede" hidden></ul>
-    <div id="chi" hidden><label for="paziente">Paziente</label><input id="paziente" list="persone" autocomplete="off" translate="no" placeholder="Cognome e nome"><datalist id="persone"></datalist><p class="nota" id="chi-nota"></p></div>
+    <h1>Materiale del paziente</h1>
+    <p class="nota" id="fonti-vuote">Pagine della cartella, indirizzi e file: Clin li legge qui, sul computer.</p>
+    <ul class="aggiungi">
+      <li><button class="voce" id="piu-pagina" type="button"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 9.5h16"/></svg></span><span><b>Questa pagina</b><small id="pagina-ora" translate="no"></small></span><span class="piu" aria-hidden="true"><svg viewBox="0 0 24 24" class="i"><path d="M12 6v12M6 12h12"/></svg></span></button></li>
+      <li id="schede" hidden></li>
+      <li><label class="voce campo"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><input id="indirizzo" autocomplete="off" aria-label="Incolla un indirizzo o un testo" placeholder="Incolla un indirizzo o un testo"></label></li>
+      <li><button class="voce" id="piu-file" type="button"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><path d="M14 3.5H7.5A1.5 1.5 0 0 0 6 5v14a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7.5z"/><path d="M14 3.5v4h4"/></svg></span><span><b>File</b><small>PDF, Word, foto: o trascinarli qui</small></span><span class="piu" aria-hidden="true"><svg viewBox="0 0 24 24" class="i"><path d="M12 6v12M6 12h12"/></svg></span></button></li>
+      <li><button class="voce" id="piu-stile" type="button"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><path d="M5 19c3-1 4-3 4-6l7-7a2 2 0 0 1 3 3l-7 7c-3 0-5 1-6 4"/></svg></span><span><b>Esempio di stile</b><small>Facoltativo: un documento già scritto</small></span><span class="piu" aria-hidden="true"><svg viewBox="0 0 24 24" class="i"><path d="M12 6v12M6 12h12"/></svg></span></button></li>
+    </ul>
+    <input id="file" type="file" multiple hidden accept=".pdf,.docx,.pptx,.txt,.md,.eml,.msg,.doc,.rtf,.csv,.tsv,.jpg,.jpeg,.png,.heic,.webp">
     <div id="leggo" role="status" hidden><span class="giro" aria-hidden="true"></span><p><b id="leggo-t"></b><span id="leggo-s">Intanto si possono usare altre schede.</span></p><button class="b" id="leggo-ferma" type="button">Ferma</button></div>
+    <ul id="fonti"></ul>
     <div id="sezioni" hidden>
-      <h2>Altre parti della cartella</h2>
-      <p class="nota">Clin apre in questa scheda le parti scelte e le legge fino in fondo. Non preme mai comandi che salvano, firmano o cancellano.</p>
+      <h2>Nella cartella ci sono anche</h2>
       <ul></ul>
-      <button class="b" id="leggi-sezioni" type="button">Leggi le parti scelte</button>
+      <button class="b" id="leggi-sezioni" type="button">Leggi anche queste</button>
+      <p class="nota">Clin le apre e le legge. Non preme mai comandi che salvano, firmano o cancellano.</p>
     </div>
+    <div id="chi" hidden><label for="paziente">Paziente</label><input id="paziente" list="persone" autocomplete="off" translate="no" placeholder="Cognome e nome"><datalist id="persone"></datalist><p class="nota" id="chi-nota"></p></div>
     <fieldset class="scelta" id="stile" hidden><legend>Hai un esempio di stile?</legend>
       <label><input type="radio" name="stile" value="si"><span>Sì</span></label><label><input type="radio" name="stile" value="no" checked><span>No</span></label>
     </fieldset>
@@ -69,7 +69,7 @@
   </div>
   <footer>
     <div class="idee">
-      <button type="button">Lettera di dimissione</button><button type="button">Relazione per il medico curante</button><button type="button">Sintesi del ricovero</button>
+      <button type="button">Lettera di dimissione</button><button type="button">Sintesi del ricovero</button><button type="button">Relazione per il medico curante</button><button type="button" data-segue=": ">Tabella per Excel</button>
     </div>
     <div class="compositore">
       <textarea id="richiesta" rows="1" aria-label="Che cosa devo scrivere?" placeholder="Che cosa devo scrivere?"></textarea>
@@ -128,7 +128,7 @@
   <div class="corpo vista"><div id="punti" hidden><p class="nota"></p><ul></ul></div><div id="lettera" translate="no" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Bozza"></div></div>
   <footer>
     <form id="modifica"><input id="cambia" aria-label="Chiedi una modifica" placeholder="Chiedi una modifica: più breve, aggiungi la terapia…"><button class="b" type="submit">Invia</button></form>
-    <div class="riga"><button class="b" id="nuova" type="button">Nuovo documento</button><button class="b pri largo" id="copia" type="button">Copia</button></div>
+    <div class="riga"><button class="b" id="nuova" type="button">Nuovo documento</button><button class="b" id="excel" type="button" hidden>Scarica per Excel</button><button class="b pri largo" id="copia" type="button">Copia</button></div>
     <p class="nota centro">Va letta, corretta e firmata dal medico. Chiudendo la barra il testo si cancella.</p>
   </footer>
 </main>

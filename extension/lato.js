@@ -1,7 +1,7 @@
 // Clin - barra laterale: raccoglie i dati dalle pagine aperte, li copre sul computer, li fa controllare al medico,
 // manda all'IA scelta il solo testo approvato e rimette i nomi nella bozza. Testi e nomi stanno solo nella memoria
 // di questa pagina: chiudendo la barra si cancellano.
-import { CHAT, TIPI, controlla, dividi, indirizzo, inLocale, modelli, ordina, permesso, quantiPazienti, scrivi, scriviInChat, sistema } from "./ia.js";
+import { CHAT, TIPI, controlla, csv, dividi, indirizzo, inLocale, modelli, ordina, permesso, quantiPazienti, scrivi, scriviInChat, sistema } from "./ia.js";
 import { leggiPagina } from "./pagina.js";
 
 const $ = (s) => document.querySelector(s);
@@ -56,22 +56,24 @@ function tappa(n, nomi) {
 }
 
 // ---------------------------------------------------------------- 1. raccogli
+const disegnate = new WeakSet();       // fonti gia' sullo schermo: solo le nuove entrano con l'animazione
 function disegnaFonti() {
   $("#fonti").replaceChildren(...fonti.map((f) => {
-    const li = el("li"), box = el("div"), b = el("b", "", f.titolo), x = el("button", "ib"), segno = el("span", "tondo");
-    segno.append($(f.sito ? "#piu-pagina svg" : "#piu-file svg").cloneNode(true));
+    const li = el("li", disegnate.has(f) ? "" : "nuova"), box = el("div"), b = el("b", "", f.titolo), x = el("button", "ib"), segno = el("span", "tondo");
+    if (f.incollato) segno.innerHTML = '<svg viewBox="0 0 24 24" class="i"><path d="M5 7h14M5 12h14M5 17h9"/></svg>';      // testo incollato: righe, non un link
+    else segno.append($(f.sito ? "#piu-pagina svg" : "#piu-file svg").cloneNode(true));
+    disegnate.add(f);
     b.translate = false; b.title = f.da || "";
     box.append(b, el("span", "", f.selezione ? "Solo il testo selezionato" : f.text ? `${f.text.length.toLocaleString()} caratteri` : "File"));
     x.type = "button"; x.title = "Togli"; x.setAttribute("aria-label", "Togli");
     x.innerHTML = '<svg viewBox="0 0 24 24" class="i"><path d="M7 7l10 10M17 7L7 17"/></svg>';
-    x.addEventListener("click", () => { fonti = fonti.filter((y) => y !== f); disegnaFonti(); });
+    x.addEventListener("click", () => { fonti = fonti.filter((y) => y !== f); li.classList.add("via"); setTimeout(disegnaFonti, 180); });      // tolta subito: «Avanti» non la manda piu'
     for (const m of [...(f.manca || []), ...[...(f.siti || [])].map((o) => `Riquadro di un altro sito non letto: ${new URL(o).hostname}`)]) box.append(el("small", "manca", m));
     li.append(segno, box, x);
     return li;
   }));
   $("#fonti-vuote").hidden = fonti.length > 0;
-  disegnaPaziente();
-  $("#piu-schede").hidden = !fonti.some((f) => f.sito);
+  disegnaPaziente(); disegnaSchede(); inVista().then(segnaPagina, () => {});
 }
 
 // ---- lettura della pagina: fino in fondo, pagina dopo pagina, e poi le altre parti della cartella scelte dal medico
@@ -216,7 +218,7 @@ function disegnaParti() {
     l.append(c, n); li.append(l);
     return li;
   }));
-  const bottone = () => { $("#leggi-sezioni").disabled = !parti.some((p) => p.on); };
+  const bottone = () => { const n = parti.filter((p) => p.on).length; $("#leggi-sezioni").disabled = !n; $("#leggi-sezioni").textContent = n ? `${t("Leggi anche queste")} (${n})` : t("Leggi anche queste"); };
   bottone();
 }
 async function lettura(tab, lavoro) {
@@ -317,9 +319,13 @@ async function leggiQuesta() {
 $("#piu-pagina").addEventListener("click", leggiQuesta);
 // il pulsante dice quale pagina leggera': segue la scheda in vista, senza leggerla
 // alcuni siti caricano le righe solo se la scheda e' in vista: una pagina letta in secondo piano si completa appena ci si torna
+function segnaPagina(tab) {
+  const letta = Boolean(tab && fonti.some((f) => f.tab === tab.id && f.sito === tab.url));
+  $("#pagina-ora").textContent = letta ? t("Già letta: toccare per rileggerla") : tab?.title || ""; $("#piu-pagina").classList.toggle("fatta", letta);
+}
 const aggiornaVista = async () => {
   const tab = await inVista().catch(() => null);
-  $("#pagina-ora").textContent = tab?.title || "";
+  segnaPagina(tab);
   mostraChat(tab);
   if (tab && !leggendo && schermo === "raccogli" && fonti.some((f) => f.dietro && !f.parte && f.tab === tab.id && f.sito === tab.url)) leggi(tab);
 };
@@ -336,7 +342,7 @@ async function mostraChat(tab) {
   const chat = tab && suChat(tab.url) ? tab.id : null;
   if (chat !== tabChat) { tabChat = chat; $("#chat-out").hidden = true; }
   $("#chat").hidden = !chat;
-  $("#piu-pagina").hidden = Boolean(chat);      // una chat non e' la cartella del paziente: da li' non si legge
+  $("#piu-pagina").parentElement.hidden = Boolean(chat);      // una chat non e' la cartella del paziente: da li' non si legge
   if (chat) disegnaChat((await chrome.storage.local.get("attivo")).attivo !== false);
 }
 const disegnaChat = (on) => { $("#chat-on").checked = on; $("#chat-stato").textContent = on ? "Copre testi e file prima dell’invio" : "In pausa: testi e file passano in chiaro"; };
@@ -358,20 +364,47 @@ $("#chat-dimentica").addEventListener("click", async () => {
   $("#chat-out").hidden = true; avvisa("Segnaposto dimenticati.");
 });
 
-// altre schede dello stesso sito
-$("#piu-schede").addEventListener("click", async () => {
-  const siti = [...new Set(fonti.filter((f) => f.sito).map((f) => permesso(f.sito)))];
-  if (!(await chrome.permissions.request({ origins: siti }).catch(() => false))) return;
-  const prese = new Set(fonti.map((f) => f.tab));
-  const tabs = (await chrome.tabs.query({ url: siti })).filter((x) => !prese.has(x.id));
-  $("#schede").hidden = false;
-  $("#schede").replaceChildren(...(tabs.length ? tabs.map((tab) => {
-    const li = el("li"), b = el("button"), n = el("b", "", tab.title);
-    n.translate = false; b.type = "button"; b.append(n);
-    b.addEventListener("click", async () => { li.remove(); await leggi(tab); });
-    li.append(b);
-    return li;
-  }) : [el("li", "nota", "Nessun’altra scheda aperta di questo sito.")]));
+// altre schede aperte dello stesso sito: proposte da sole, una riga ciascuna
+async function disegnaSchede() {
+  const siti = [...new Set(fonti.filter((f) => f.sito).map((f) => permesso(f.sito)))], prese = new Set(fonti.map((f) => f.tab));
+  const tabs = siti.length ? (await chrome.tabs.query({ url: siti }).catch(() => [])).filter((x) => !prese.has(x.id)).slice(0, 4) : [];
+  $("#schede").hidden = !tabs.length;
+  $("#schede").replaceChildren(...tabs.map((tab) => {
+    const b = el("button", "voce"), n = el("b", "", tab.title || tab.url), testo = el("span");
+    n.translate = false; b.type = "button"; testo.append(el("small", "", t("Altra scheda aperta")), n);
+    b.append($("#piu-pagina .tondo").cloneNode(true), testo, $("#piu-pagina .piu").cloneNode(true));
+    b.addEventListener("click", async () => { b.disabled = true; await leggi(tab); });
+    return b;
+  }));
+}
+
+// indirizzi o testo incollati: gli indirizzi si aprono in una scheda dietro e si leggono uno dopo l'altro, il testo e' una fonte
+const INDIRIZZO = /^https?:\/\/\S+$/i;
+async function incolla(testo, permessoChiesto) {
+  const parti = testo.trim().split(/\s+/), indirizzi = parti.every((x) => INDIRIZZO.test(x)) ? parti : [];
+  if (!indirizzi.length) {
+    if (testo.trim().length < 20) { avvisa("Incollare un indirizzo che comincia con https:// oppure un testo più lungo."); return; }
+    avvisa(""); fonti.push({ kind: "testo", incollato: true, titolo: testo.trim().split("\n")[0].slice(0, 70), text: testo.trim() }); disegnaFonti();
+    return;
+  }
+  if (!(await permessoChiesto)) { avvisa("Senza il permesso del browser Clin non può leggere la pagina."); return; }
+  for (const url of indirizzi) {
+    while (leggendo) await dorme(300);
+    const tab = await chrome.tabs.create({ url, active: false }).catch(() => null);
+    if (!tab) { avvisa(`Indirizzo non valido: ${url}`); continue; }
+    await schedaPronta(tab.id); await leggi(await chrome.tabs.get(tab.id));
+  }
+}
+// la richiesta del permesso parte subito, durante il gesto: se c'e' gia', Chrome risponde si' e basta
+const chiediPagine = () => chrome.permissions.request(PAGINE).catch(() => chrome.permissions.contains(PAGINE));
+$("#indirizzo").addEventListener("paste", (e) => {
+  const testo = e.clipboardData.getData("text"), dentro = $("#indirizzo").value;
+  if (dentro.trim() || !testo.trim()) return;      // si sta scrivendo a mano: decide Invio
+  e.preventDefault(); incolla(testo, chiediPagine());
+});
+$("#indirizzo").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing || !$("#indirizzo").value.trim()) return;
+  e.preventDefault(); const testo = $("#indirizzo").value; $("#indirizzo").value = ""; incolla(testo, chiediPagine());
 });
 
 function tipoFile(f) {
@@ -402,9 +435,11 @@ addEventListener("dragover", (e) => { e.preventDefault(); document.body.classLis
 addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("trascina"); });
 addEventListener("drop", (e) => {
   e.preventDefault(); document.body.classList.remove("trascina");
-  if (schermo === "raccogli" && e.dataTransfer.files.length) aggiungiFile([...e.dataTransfer.files]);
+  if (schermo !== "raccogli") return;
+  if (e.dataTransfer.files.length) aggiungiFile([...e.dataTransfer.files]);
+  else if (e.dataTransfer.getData("text/uri-list")) incolla(e.dataTransfer.getData("text/uri-list").split("\n").filter((r) => r && !r.startsWith("#")).join("\n"), chiediPagine());      // un link trascinato da un'altra scheda
 });
-for (const b of document.querySelectorAll(".idee button")) b.addEventListener("click", () => { $("#richiesta").value = b.textContent; $("#richiesta").focus(); });
+for (const b of document.querySelectorAll(".idee button")) b.addEventListener("click", () => { $("#richiesta").value = b.textContent + (b.dataset.segue || ""); $("#richiesta").focus(); });
 
 let esempioFile = null;    // esempio di stile scelto da un file
 const conEsempio = () => $("#stile [value=si]").checked;
@@ -688,7 +723,7 @@ function disegnaLettera(testo, codici, voci, esito, avviso, punti) {
   }
   box.append(testo.slice(da));
   box.parentElement.scrollTop = 0;
-  bozza = box.innerText; resta();
+  bozza = box.innerText; resta(); $("#excel").hidden = !csv(testo);
   const righe = [];
   if (avviso) righe.push(avviso);
   if (esito.esempio.length) righe.push("Attenzione: contiene dati del paziente dell’esempio.");
@@ -704,6 +739,12 @@ $("#modifica").addEventListener("submit", (e) => {
   $("#cambia").value = "";
   // se il medico ha corretto la bozza, la versione corretta torna all'IA (di nuovo coperta e controllata)
   copri([{ kind: "richiesta del medico", text: testo }, ...(ora !== bozza ? [{ kind: "bozza corretta dal medico", text: ora }] : [])]);
+});
+$("#excel").addEventListener("click", () => {
+  const dati = csv($("#lettera").innerText);
+  if (!dati) { avvisa("Il testo non è più una tabella: righe con le colonne separate da «|»."); return; }
+  const a = el("a"); a.href = URL.createObjectURL(new Blob([dati], { type: "text/csv" })); a.download = "clin-tabella.csv"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 });
 $("#copia").addEventListener("click", async () => {
   await navigator.clipboard.writeText($("#lettera").innerText);

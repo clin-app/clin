@@ -159,7 +159,14 @@ async def main():
         await dura.goto("http://localhost:8798/bloccata.html"); await sw.evaluate(clic, "bloccata"); await pg.wait_for_selector("#leggo:visible"); await pg.wait_for_timeout(2500)
         via = time.time(); await pg.click("#leggo-ferma"); await attendi(pg, pulita, 5000); print(f"pagina bloccata: «Ferma» in {time.time() - via:.1f} s"); assert "fermata" in await pg.inner_text("#avviso")
         chiusa = asyncio.create_task(dura.close()); await asyncio.wait([chiusa], timeout=2)
-        await pg.click("#piu-schede"); await pg.click("#schede button:has-text('Terapia')")
+        await pg.click("#schede button:has-text('Terapia')")
+        await attendi(pg, "document.querySelectorAll('#fonti li').length === 2")
+        # un indirizzo incollato si apre dietro e si legge; un testo incollato e' una fonte
+        await pg.fill("#indirizzo", "http://localhost:8798/terapia.html?da=indirizzo"); await pg.press("#indirizzo", "Enter")
+        await attendi(pg, "document.querySelectorAll('#fonti li').length === 3 && document.querySelector('#leggo').hidden", 30000)
+        await pg.fill("#indirizzo", "Diario infermieristico: notte tranquilla, parametri stabili, nessun evento."); await pg.press("#indirizzo", "Enter")
+        await attendi(pg, "document.querySelectorAll('#fonti li').length === 4"); await pg.wait_for_timeout(1500); await foto("1a_incollati")
+        for _ in range(2): await pg.locator("#fonti li").last.locator("button[title=Togli]").click(); await pg.wait_for_timeout(400)
         await attendi(pg, "document.querySelectorAll('#fonti li').length === 2")
         await pg.fill("#richiesta", "Scrivimi la lettera di dimissione di Mario Rossi")
         await pg.click("#piu-stile"); await pg.click("#avanti"); assert "oppure toglierlo" in await pg.inner_text("#avviso")      # esempio chiesto ma vuoto: lo chiede
@@ -168,6 +175,10 @@ async def main():
         assert await pg.input_value("#paziente") == "Mario Rossi", await pg.inner_text("#chi")      # letto dall'intestazione della cartella
         assert await pg.is_hidden("#avviso"); await pg.evaluate("document.activeElement.blur()"); await pg.locator("main[data-s=raccogli] h1, main[data-s=raccogli] h2").first.scroll_into_view_if_needed(); await pg.wait_for_timeout(700)
         await foto("1_raccogli")
+        await pg.emulate_media(color_scheme="dark"); await pg.wait_for_timeout(300); await foto("1_raccogli_scuro"); await pg.emulate_media(color_scheme="light")
+        await pg.evaluate("chrome.storage.local.set({ lingua: 'de' })"); await pg.wait_for_timeout(300); await foto("1_raccogli_de")
+        assert await pg.evaluate("document.documentElement.scrollWidth") <= 400
+        await pg.evaluate("chrome.storage.local.set({ lingua: 'it' })"); await pg.wait_for_timeout(300)
 
         await pg.click("#avanti"); await pg.wait_for_timeout(500); await foto("2_attesa")
         await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=180000)
