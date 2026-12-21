@@ -147,8 +147,7 @@ def cmd_accedi(a) -> int:
         a.registrami = input("Email: ").strip()
         return cmd_accedi(a)
     email, password = input("Email: "), getpass.getpass("Password: ")
-    if not clin_accesso.entra(email, password):
-        clin_accesso.entra(email, password, input("Codice di verifica: "))
+    clin_accesso.entra(email, password)
     d = clin_accesso.licenza()
     print(f"Benvenuto in Clin: {d['nome']}, {d['struttura']}. Licenza valida fino al {d['fino']}, si rinnova da sola.")
     return 0

@@ -97,7 +97,7 @@ class TestDocumentazione(unittest.TestCase):
             self.assertIn(f"`{v}`", deploy)
         for comando in ("admin", "copia", "verifica", "chiave"):
             self.assertIn(f"piattaforma/server.py {comando}", deploy)
-        self.assertEqual(len(re.findall(r'^    "\w+": "', re.sub(r', "', ',\n    "', read("piattaforma/archivio.py").split("PERMESSI = {")[1].split("}")[0]), re.M)), 10, "permesso nuovo: aggiornare guida e cruscotto")
+        self.assertEqual(len(re.findall(r'^    "\w+": "', re.sub(r', "', ',\n    "', read("piattaforma/archivio.py").split("PERMESSI = {")[1].split("}")[0]), re.M)), 11, "permesso nuovo: aggiornare guida e cruscotto")
         for doc in ("docs/privacy.html", "docs/index.html", GUIDA, "extension/lato.html"):
             self.assertRegex(read(doc), r"(?i)mai (testi|che cosa)|testi, nomi dei file e conversazioni non|un testo, un nome di file", doc)
         self.assertIn("barra laterale", guida.lower())

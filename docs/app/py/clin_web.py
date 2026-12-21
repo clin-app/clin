@@ -277,3 +277,26 @@ def indizi(text):
 def review_end():
     from clin_text import set_review
     set_review((), (), record=False)
+
+
+# --------------------------------------------------------------------------- insegnare un tipo di documento
+def proposta(text):
+    """Cio' che Clin trova gia' in un esempio: [[inizio, fine, tipo]], da correggere a mano."""
+    import clin_ospedale
+    return json.dumps(clin_ospedale.proposta(text))
+
+
+def modello(nome, esempi_json):
+    """Il modello dagli esempi segnati, e che cosa copre in ciascuno: solo etichette e impronte, nessun valore."""
+    import clin_modelli
+    esempi = json.loads(esempi_json)
+    try:
+        m = clin_modelli.crea(nome, esempi)
+    except ValueError as exc:
+        return json.dumps({"errore": str(exc)})
+    prova = [{"riconosciuto": clin_modelli.riconosce(e["testo"], m),
+              "coperti": [[a, b] for a, b, _ in clin_modelli.trova(e["testo"], [m])]} for e in esempi]
+    # per chi insegna, su questo dispositivo: il testo della riga fissa sopra il dato (nel modello c'e' solo la sua impronta)
+    righe = {clin_modelli.impronta(r): " ".join(r.split()) for e in esempi for r in e["testo"].split("\n")}
+    sopra = [righe.get(c.get("dopo"), "") for c in m["campi"]]
+    return json.dumps({"modello": m, "prova": prova, "sopra": sopra})

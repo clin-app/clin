@@ -764,7 +764,7 @@ class HospitalPage(QWidget):
         if osp.leggi()["cruscotto"]:
             osp.scollega()
             self.aggiorna()
-        elif PasswordDialog(self, "Collega al cruscotto", "Incollare il codice creato nel cruscotto, alla voce «Personalizzazione». Arrivano solo conteggi: quante persone, quante cartelle, quanti dati coperti.",
+        elif PasswordDialog(self, "Collega al cruscotto", "Incollare il codice creato nel cruscotto, alla voce «Ottimizzazione». Arrivano solo conteggi: quante persone, quante cartelle, quanti dati coperti.",
                             "Collega", segreto=False, controlla=osp.collega).exec():
             self.cambiato("Computer collegato al cruscotto.")
 

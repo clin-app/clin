@@ -36,6 +36,7 @@ Si apre Claude Code nella cartella dei dati e si scrive `/clin`. Da quel momento
 
 Per un ospedale, `~/.clin/bin/clin ospedale personale elenco.xlsx` (nel terminale, non nella chat) fa riconoscere tutto il
 personale; un profilo già preparato si installa con `~/.clin/bin/clin ospedale installa ospedale.clin`.
+I tipi di documento che la struttura insegna dal cruscotto arrivano da soli con l'account e valgono anche qui.
 
 ## Che cosa fa sul computer
 

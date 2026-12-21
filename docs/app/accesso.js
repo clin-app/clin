@@ -2,7 +2,7 @@
 // La firma della licenza si controlla qui, quindi Clin lavora anche senza rete per 14 giorni e si rinnova una volta al giorno.
 // Al servizio vanno email e password all'ingresso, poi il solo gettone. Con accesso.json vuoto l'accesso non e' richiesto.
 globalThis.clinAccesso = (() => {
-  const VERSIONE = "3.0.3";      // la stessa di extension/manifest.json
+  const VERSIONE = "3.1.0";      // la stessa di extension/manifest.json
   const ESTENSIONE = Boolean(globalThis.chrome?.runtime?.id && chrome.storage?.local);
   const leggiConto = async () => (ESTENSIONE ? (await chrome.storage.local.get("conto")).conto : JSON.parse(localStorage.getItem("clin.conto") || "null")) || null;
   const salvaConto = async (c) => {
@@ -42,19 +42,19 @@ globalThis.clinAccesso = (() => {
     const c = await leggiConto();
     let l = await leggi(c?.licenza || ""), valida = Boolean(l && l.fino >= oggi());
     if (rinnova && c?.gettone && (!valida || (l.dal < oggi() && Date.now() - (c.provato || 0) > 3600e3))) {
-      try { c.licenza = (await chiama("/v1/licenza", {}, c.gettone)).licenza; l = await leggi(c.licenza); valida = Boolean(l && l.fino >= oggi()); }
+      try { const r = await chiama("/v1/licenza", {}, c.gettone); c.licenza = r.licenza; c.modelli = r.modelli || []; l = await leggi(c.licenza); valida = Boolean(l && l.fino >= oggi()); }
       catch (err) { if ([401, 402, 403].includes(err.stato)) { await salvaConto(null); return null; } }      // tolto dalla struttura: vale da subito
       await salvaConto({ ...c, provato: Date.now() });
     }
     return valida ? l : null;
   }
-  async function entra(email, password, codice) {      // falso se serve anche il codice di verifica
-    const r = await chiama("/v1/accesso", { email, password, codice });
-    if (r.serve_codice) return false;
+  async function entra(email, password) {
+    const r = await chiama("/v1/accesso", { email, password });
     if (!(await leggi(r.licenza))) throw new Error("Questa copia di Clin non riconosce la licenza: aggiornarla.");
-    await salvaConto({ url: (await configura()).servizio, gettone: r.gettone, nome: r.nome, struttura: r.struttura?.nome || "", licenza: r.licenza, provato: Date.now() });
+    await salvaConto({ url: (await configura()).servizio, gettone: r.gettone, nome: r.nome, struttura: r.struttura?.nome || "", licenza: r.licenza, modelli: r.modelli || [], provato: Date.now() });
     return true;
   }
+  const modelli = async () => (await leggiConto())?.modelli || [];      // tipi di documento insegnati dalla struttura
   // Conteggi d'uso dell'app web: solo voci di un elenco chiuso e numeri. La pagina che legge i documenti non puo' collegarsi,
   // quindi li mette in coda qui; li spedisce accedi.html#rinnova. L'estensione ha i suoi (background.js).
   const USO = "clin.uso", leggiUso = () => JSON.parse(localStorage.getItem(USO) || "[]");
@@ -74,5 +74,13 @@ globalThis.clinAccesso = (() => {
     if (c?.gettone) await chiama("/v1/esci", {}, c.gettone).catch(() => {});
   }
   const manca = async () => (await serve()) && !(await licenza());      // da chiedere prima di ogni lavoro
-  return { configura, serve, manca, licenza, entra, esci, conta, spedisciUso, registrati: async (email) => Boolean((await chiama("/v1/registrati", { email })).posta) };
+  // insegnare un tipo di documento: solo chi amministra Clin per la struttura (il servizio lo controlla)
+  const conGettone = async (percorso, corpo) => { const c = await leggiConto(); if (!c?.gettone) throw new Error("Fare prima l’accesso."); return chiama(percorso, corpo, c.gettone); };
+  const doveInsegnare = () => conGettone("/v1/modelli", {});
+  async function salvaModello(struttura, modello) {
+    const r = await conGettone("/v1/modelli/salva", { struttura, modello });
+    await licenza(false).then(async () => { const c = await leggiConto(); const l = await chiama("/v1/licenza", {}, c.gettone); await salvaConto({ ...c, licenza: l.licenza, modelli: l.modelli || [] }); }).catch(() => {});
+    return r;
+  }
+  return { configura, serve, manca, licenza, entra, esci, conta, spedisciUso, modelli, doveInsegnare, salvaModello, registrati: async (email) => Boolean((await chiama("/v1/registrati", { email })).posta) };
 })();

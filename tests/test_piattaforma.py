@@ -1,5 +1,4 @@
 """Piattaforma: accesso, ruoli, isolamento fra strutture, conteggi senza testi, scrittura con Gemini. Senza rete esterna."""
-import base64
 import json
 import os
 import sys
@@ -64,35 +63,22 @@ class Base(unittest.TestCase):
 
 
 class TestAccesso(Base):
-    def test_invito_e_secondo_fattore(self):
+    def test_invito_e_solo_password(self):
+        """Per tutti, amministratore compreso: invito, password, accesso. Nessun secondo passaggio."""
         with self.db as db:
             i = ar.crea_utente(db, "Capo@clin.test", "Capo", "admin", None); invito = ar.invita(db, i)
-        _, vecchia = self.chiama("/api/invito", {"invito": invito})
-        _, r = self.chiama("/api/invito", {"invito": invito})                                             # riaperto: chiave nuova
-        self.assertNotEqual(vecchia["totp"], r["totp"])
-        self.assertEqual(self.chiama("/api/invito/accetta", {"invito": invito, "password": PW, "codice": ar.codice_totp(vecchia["totp"], ar.adesso() // 30)})[0], 400)
-        import pymupdf
-        pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.Pixmap(base64.b64decode(r["qr"].split(",")[1])))
-        pix = pymupdf.Pixmap(pix, 0) if pix.alpha else pix
-        letto = pymupdf.mupdf.fz_decode_barcode_from_pixmap2(pix.this, 0)[0]
-        self.assertEqual(letto, f"otpauth://totp/Clin:capo%40clin.test?secret={r['totp']}&issuer=Clin")
-        codice = lambda p=0: ar.codice_totp(r["totp"], ar.adesso() // 30 + p)
-        self.assertEqual(self.chiama("/api/invito/accetta", {"invito": invito, "password": PW, "codice": "000"})[0], 400)
-        self.assertEqual(self.chiama("/api/invito/accetta", {"invito": invito, "password": "corta", "codice": codice()})[0], 400)
-        self.assertEqual(self.chiama("/api/invito/accetta", {"invito": invito, "password": PW, "codice": codice()})[0], 200)
+            db.execute("UPDATE utenti SET totp='JBSWY3DPEHPK3PXP' WHERE id=?", (i,))          # un vecchio secondo fattore non conta piu'
+        _, r = self.chiama("/api/invito", {"invito": invito})
+        self.assertEqual(r, {"nome": "Capo", "email": "capo@clin.test", "ruolo": "admin"})
+        self.assertEqual(self.chiama("/api/invito/accetta", {"invito": invito, "password": "corta"})[0], 400)
+        self.assertEqual(self.chiama("/api/invito/accetta", {"invito": invito, "password": PW})[0], 200)
         self.assertEqual(self.chiama("/api/invito", {"invito": invito})[0], 404)                          # usa e getta
-        dati = {"email": "capo@clin.test", "password": PW}
-        self.assertEqual(self.chiama("/api/entra", dati)[1], {"serve_codice": True})
-        self.assertNotIn("Set-Cookie", self.testate)
-        self.assertEqual(self.chiama("/api/entra", {**dati, "codice": codice()})[0], 401)                  # codice gia' usato
-        stato, io = self.chiama("/api/entra", {**dati, "codice": codice(1)})
+        self.assertEqual(self.chiama("/api/entra", {"email": "capo@clin.test", "password": "sbagliata-sbagliata"})[0], 401)
+        stato, io = self.chiama("/api/entra", {"email": "capo@clin.test", "password": PW})
         self.assertEqual((stato, io["ruolo"]), (200, "admin"))
         for x in ("HttpOnly", "Secure", "SameSite=Strict"): self.assertIn(x, self.testate["Set-Cookie"])
         self.assertNotIn(PW, "".join(self.db.iterdump()))
-
-    def test_senza_secondo_fattore_non_si_entra(self):
-        self.account("g@clin.test", "gestore", permessi=["utilizzo"])
-        self.assertEqual(self.chiama("/api/entra", {"email": "g@clin.test", "password": PW})[0], 403)
+        self.assertEqual(self.chiama("/v1/accesso", {"email": "capo@clin.test", "password": PW})[0], 200)   # anche nelle app
 
     def test_troppi_tentativi(self):
         self.account("m@clin.test")
@@ -142,6 +128,46 @@ class TestProfili(Base):
         segreto = self.chiama("/api/profili", {"struttura": 1}, g)[1]["codice"].split("#")[1]
         self.assertEqual(self.chiama("/v1/profilo", self.BUONO, segreto, web=False)[0], 200)
         self.assertEqual([r[0] for r in self.db.execute("SELECT struttura FROM profili")], [2])
+
+
+class TestModelli(Base):
+    """Tipi di documento insegnati: li salva solo chi amministra la struttura, arrivano a tutti con la licenza."""
+    MODELLO = {"nome": "Verbale di PS", "segni": ["0123456789abcdef", "fedcba9876543210"], "esempi": 2,
+               "campi": [{"tipo": "Persona", "etichetta": "Assistito", "fine": "Nato"}, {"tipo": "Medico o operatore", "dopo": "00112233445566ff", "righe": 1}]}
+
+    def clin(self, email, ruolo="utente", struttura=1, permessi=()):
+        i, _ = self.account(email, ruolo, struttura, permessi=permessi)
+        with self.db as db:
+            return ar.apri_sessione(db, i, "clin", 1)
+
+    def test_solo_chi_amministra_insegna(self):
+        medico, semplice = self.clin("m@clin.test"), self.clin("g@clin.test", "gestore", permessi=["utilizzo"])
+        capo, admin = self.clin("c@clin.test", "gestore", permessi=["ottimizzazione"]), self.clin("a@clin.test", "admin", None)
+        salva = lambda g, **k: self.chiama("/v1/modelli/salva", {"modello": self.MODELLO, **k}, g, web=False)
+        self.assertEqual(salva(medico)[0], 403)
+        self.assertEqual(salva(semplice)[0], 403)
+        self.assertEqual(self.chiama("/v1/modelli", {}, medico, web=False)[1], {"insegna": False, "strutture": []})
+        self.assertEqual(self.chiama("/v1/modelli", {}, capo, web=False)[1], {"insegna": True, "strutture": [{"id": 1, "nome": "Ospedale A"}]})
+        self.assertEqual(salva(capo, struttura=2), (200, {"nome": "Verbale di PS", "struttura": "Ospedale A", "campi": 2}))      # sempre la sua
+        self.assertEqual(salva(admin)[0], 404)                                     # l'amministratore sceglie la struttura
+        self.assertEqual(salva(admin, struttura=2)[0], 200)
+        guasto = {**self.MODELLO, "campi": [{"tipo": "Persona", "etichetta": "Assistito", "valore": "ROSSI MARIO"}]}
+        self.assertEqual(self.chiama("/v1/modelli/salva", {"modello": guasto}, capo, web=False)[0], 400)
+        self.assertNotIn("ROSSI", "".join(self.db.iterdump()))
+        stato, r = self.chiama("/v1/licenza", {}, medico, web=False)
+        self.assertEqual((stato, [m["nome"] for m in r["modelli"]]), (200, ["Verbale di PS"]))
+        self.assertEqual(r["modelli"][0]["campi"], self.MODELLO["campi"])
+        self.assertEqual(self.chiama("/v1/accesso", {"email": "m@clin.test", "password": PW}, web=False)[1]["modelli"][0]["nome"], "Verbale di PS")
+        # cruscotto: chi insegna vede e toglie i modelli della sua struttura soltanto
+        _, web = self.account("w@clin.test", "gestore", permessi=["ottimizzazione"])
+        elenco = self.chiama("/api/modelli", gettone=web)[1]["modelli"]
+        self.assertEqual([(m["di"], m["nome"], m["campi"]) for m in elenco], [("Ospedale A", "Verbale di PS", ["Medico o operatore", "Persona"])])
+        altro = self.db.execute("SELECT id FROM modelli WHERE struttura=2").fetchone()[0]
+        self.assertEqual(self.chiama("/api/modelli/togli", {"id": altro}, web)[0], 404)
+        self.assertEqual(self.chiama("/api/modelli/togli", {"id": elenco[0]["id"]}, web)[0], 200)
+        self.assertEqual(self.chiama("/v1/licenza", {}, medico, web=False)[1]["modelli"], [])
+        _, senza = self.account("x@clin.test", "gestore", permessi=["utilizzo"])
+        self.assertEqual(self.chiama("/api/modelli", gettone=senza)[0], 403)
 
 
 class TestRuoli(Base):

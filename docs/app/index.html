@@ -219,6 +219,48 @@
       </div>
     </div>
   </details>
+  <!-- solo per chi amministra Clin per la struttura (lo controlla accedi.html#insegna): si apre dal cruscotto -->
+  <section id="tab-insegna" class="tab" hidden>
+    <header class="tab-head"><h1>Insegna un tipo di documento</h1><p class="text-2">Segnare una volta i dati da coprire: Clin li coprirà in ogni documento uguale.</p></header>
+    <div class="card card-in in-card">
+      <ol class="in-passi" id="in-passi"><li class="qui">Esempi</li><li>Segna i dati</li><li>Controlla e salva</li></ol>
+      <div id="in-1">
+        <label class="in-nome">Che documento è?<input id="in-nome" type="text" maxlength="60" autocomplete="off" placeholder="Per esempio: verbale di pronto soccorso"></label>
+        <label class="pick" for="in-file" id="in-drop">
+          <span class="pick-ico" aria-hidden="true"></span>
+          <span class="pick-title">Trascinare qui 2 o 3 esempi dello stesso tipo</span>
+          <span class="pick-hint">PDF, Word o testo · <u>scegli</u></span>
+        </label>
+        <input id="in-file" type="file" multiple accept="application/pdf,.pdf,.docx,.doc,.rtf,.txt,.md,.eml,.msg" hidden>
+        <ul class="files" id="in-files" translate="no"></ul>
+        <button class="btn-accent" id="in-avanti" type="button" disabled>Avanti</button>
+      </div>
+      <div id="in-2" hidden>
+        <p class="text-2 in-aiuto">Selezionare ciò che manca. Toccare un dato per cambiarlo.</p>
+        <div class="in-schede" id="in-schede" role="tablist" aria-label="Esempi"></div>
+        <pre id="in-testo" class="in-testo" translate="no"></pre>
+        <div class="in-menu" id="in-menu" role="menu" hidden></div>
+        <div class="row"><button class="btn" id="in-indietro" type="button">Indietro</button><button class="btn-dark" id="in-prova" type="button">Avanti</button></div>
+      </div>
+      <div id="in-3" hidden>
+        <h2 class="in-titolo" id="in-titolo"></h2>
+        <ul class="in-esito" id="in-esito"></ul>
+        <p class="text-2" id="in-nota"></p>
+        <div class="row"><button class="btn" id="in-indietro2" type="button">Indietro</button><button class="btn-dark" id="in-salva" type="button">Salva per la struttura</button></div>
+      </div>
+      <p class="status" id="in-status" aria-live="polite"></p>
+    </div>
+    <div class="side">
+      <div class="card">
+        <p class="eyebrow">Come funziona</p>
+        <ol class="flow">
+          <li><b>Esempi sul dispositivo</b><span>Non lasciano questo computer.</span></li>
+          <li><b>Solo dove stanno i dati</b><span>Mai i dati stessi.</span></li>
+          <li><b>Per tutta la struttura</b><span>Arriva a tutti entro un giorno.</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
 </main>
 </body>
 </html>

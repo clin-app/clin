@@ -176,7 +176,7 @@ docker compose -f deploy/docker-compose.yml exec clin python clin.py ospedale in
 
 L'immagine non contiene CLINER: lì valgono personale, sedi e campi, non il modello adattato. `CLIN_ADATTA_PYTHON` indica un Python
 che ha già PyTorch, al posto di quello creato da `prepara`. Il cruscotto riceve solo otto numeri (`POST /v1/profilo`), con il
-codice creato alla voce «Personalizzazione». Dettagli e punti per il DPO:
+codice creato alla voce «Ottimizzazione». Dettagli e punti per il DPO:
 [guida tecnica](https://clin-app.github.io/clin/guida.html#ospedale).
 
 ## Licenza per il filtro
@@ -210,10 +210,15 @@ docker run -d --name clin --restart unless-stopped -p 127.0.0.1:8080:8080 -v cli
 docker exec clin python piattaforma/server.py admin nome@esempio.it "Nome Cognome"
 ```
 
-L'ultimo comando stampa un collegamento valido 72 ore e una volta sola: da lì l'amministratore sceglie la password e
-collega l'app di verifica inquadrando il codice QR. Strutture e gestori si creano poi dal cruscotto; le persone si abilitano una per una o con un
+L'ultimo comando stampa un collegamento valido 72 ore e una volta sola: da lì l'amministratore sceglie la password. Per
+entrare bastano email e password, per tutti i ruoli. Strutture e gestori si creano poi dal cruscotto; le persone si abilitano una per una o con un
 elenco («Account», «Abilita un elenco»). Gli inviti partono per email se c'è `CLIN_SMTP`, altrimenti si scaricano e si
 consegnano. La piattaforma non incassa pagamenti.
+
+I tipi di documento della struttura (voce «Ottimizzazione», permesso omonimo per i gestori) si salvano con
+`POST /v1/modelli/salva` e arrivano ai computer dentro le risposte di `/v1/accesso` e `/v1/licenza`; il cruscotto li elenca
+con `/api/modelli` e li ritira con `/api/modelli/togli`. Contengono solo impronte delle righe fisse, etichette e tipi, mai
+valori: [guida tecnica](https://clin-app.github.io/clin/guida.html#tipi).
 
 ### Su Cloud Run, in UE
 

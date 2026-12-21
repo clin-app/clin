@@ -5,6 +5,7 @@ import { chiediDonazione } from "./dona.js";
 import { readOriented, boxBack, visualLines } from "./ocr-orient.js";
 import { detectSignatures } from "./firme.js";
 import { initRicerca } from "./ricerca.js";
+import { initInsegna } from "./insegna.js";
 
 const $ = (id) => document.getElementById(id);
 const MAP_KEY = "clin.map";
@@ -92,12 +93,12 @@ async function boot() {
   }
   refreshMapInfo();
   // senza licenza si entra; chi ha una tabella in memoria resta qui, perche' rimettere i nomi funziona sempre
-  if (await senzaLicenza() && !Object.keys(loadMap()).length) { location.replace("accedi.html" + location.search); return; }
+  if (await senzaLicenza() && !Object.keys(loadMap()).length) { location.replace("accedi.html" + location.search + (location.hash === "#insegna" ? "#insegna" : "")); return; }
   if (await senzaLicenza()) chiediAccesso(); else { rinnovaLicenza(); annuncio(); }
   try {
     const { loadPyodide } = await import("./vendor/pyodide/pyodide.mjs");
     const pyodide = await loadPyodide({ indexURL: new URL("vendor/pyodide/", location.href).href });
-    for (const f of ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_anonimato.py", "clin_formati.py", "clin_indizi.py", "clin_ospedale.py", "clin_web.py"]) {
+    for (const f of ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_anonimato.py", "clin_formati.py", "clin_indizi.py", "clin_modelli.py", "clin_ospedale.py", "clin_web.py"]) {
       const src = await (await fetch(`py/${f}`, { cache: "no-cache" })).text();
       pyodide.FS.writeFile(f, src);
     }
@@ -106,7 +107,7 @@ async function boot() {
     window.__clinPyodide = pyodide;
     status(INSTALLED ? "Pronto. Nessun dato lascia il telefono." : "Pronto. Nessun dato lascia questo dispositivo.");
     $("run").disabled = false;
-    ricerca.ready();
+    ricerca.ready(); insegna.ready();
     await consumeShared();
     if (pending) { pending = null; await runAll(); }
     else if (queue.length) status("Documenti pronti: premere «Pseudonimizza».");
@@ -156,6 +157,14 @@ async function readDoc(file) {
   return [await viaFS(file, (p) => py.extract(p))];
 }
 const ricerca = initRicerca({ getPy: () => py, modelEntities, readDoc });
+const insegna = initInsegna({ getPy: () => py, modelEntities, readDoc });
+function apriInsegna() {      // dal cruscotto, passando da accedi.html#insegna che controlla il permesso
+  document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-selected", "false"));
+  for (const t of ["anon", "restore", "study"]) $(`tab-${t}`).hidden = true;
+  $("tab-insegna").hidden = false; document.querySelector("details.help").hidden = true; insegna.apri();
+}
+if (location.hash === "#insegna") apriInsegna();
+addEventListener("hashchange", () => { if (location.hash === "#insegna") apriInsegna(); });
 
 // ------------------------------------------------------------------ revisione sul testo
 // Scelte dell'utente sull'ultimo lavoro: valori da lasciare in chiaro e parole da coprire in piu'.
@@ -428,6 +437,7 @@ async function process() {
   status("Pseudonimizzazione…");
   py.review(JSON.stringify([...keep]), JSON.stringify(added), JSON.stringify(labels));
   py.set_ner(last.ner ? JSON.stringify(last.ner) : "");
+  window.__clinPyodide.pyimport("clin_modelli").imposta(JSON.stringify(await clinAccesso.modelli()));      // tipi di documento della struttura
   try {
     let out = { text: "", summary: "", notes: [] };
     if (items.length) out = apply(py.run_bundle(JSON.stringify(items), level(), JSON.stringify(loadMap())));
@@ -599,6 +609,7 @@ document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("clic
   $("tab-anon").hidden = b.dataset.tab !== "anon";
   $("tab-restore").hidden = b.dataset.tab !== "restore";
   $("tab-study").hidden = b.dataset.tab !== "study";
+  $("tab-insegna").hidden = true; document.querySelector("details.help").hidden = false;
   refreshMapInfo();
 }));
 

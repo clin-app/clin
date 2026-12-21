@@ -51,7 +51,7 @@ const NOMI = {
   testo: "Testo", pagina: "Pagina web", foto: "Foto", tabella: "Tabella", misto: "Più tipi", gemini_ue: "Gemini in UE (Clin)", claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", copilot: "Copilot", mistral: "Mistral", locale: "IA sul computer", ospedale: "IA dell’ospedale", nessuno: "Nessuna IA",
   it: "Italiano", en: "Inglese", fr: "Francese", de: "Tedesco", ok: "Riuscito", errore: "Non riuscito", annullato: "Annullato", admin: "Amministratore", gestore: "Gestore", utente: "Medico",
 };
-const PERMESSI = { utilizzo: "Quanto e quando si usa Clin", reparti: "Confronto fra reparti", sistemi: "IA usate, tempi, errori", qualita: "Correzioni e avvisi", utenti: "Elenco degli account", gestione: "Invitare e sospendere account", abbonamento: "Piano, posti e scadenza", costi: "Costi dell’IA", esporta: "Scaricare i dati", registro: "Registro delle azioni" };
+const PERMESSI = { utilizzo: "Quanto e quando si usa Clin", reparti: "Confronto fra reparti", sistemi: "IA usate, tempi, errori", qualita: "Correzioni e avvisi", utenti: "Elenco degli account", gestione: "Invitare e sospendere account", abbonamento: "Piano, posti e scadenza", costi: "Costi dell’IA", esporta: "Scaricare i dati", registro: "Registro delle azioni", ottimizzazione: "Insegnare a Clin i documenti della struttura" };
 // colore legato alla voce, non alla classifica: un filtro non cambia i colori
 const COLORI = { gemini_ue: 1, chatgpt: 2, claude: 3, ospedale: 4, copertura: 2, scrittura: 1, modifica: 3, ricerca: 4, barra: 1, chat: 2, computer: 3, web: 4 };
 const data = (g, o = { day: "numeric", month: "short" }) => new Date(`${g}T12:00`).toLocaleDateString("it-IT", o);
@@ -217,7 +217,7 @@ const SEZIONI = {
   esplora: ["Esplora", "utilizzo", sezioneEsplora],
   utenti: ["Account", "utenti", sezioneUtenti],
   strutture: ["Strutture", "abbonamento", sezioneStrutture],
-  profili: ["Personalizzazione", "abbonamento", sezioneProfili],
+  profili: ["Ottimizzazione", "abbonamento", sezioneProfili],
   registro: ["Registro", "registro", async () => {
     const { registro } = await chiama("/api/registro");
     return [carta("", el("p", "nota", "Chi ha fatto che cosa nel cruscotto. Le ultime 500 azioni."), tabella(["Quando", "Chi", "Azione", "Su"], registro.map((r) => [quando(r.quando), r.chi_nome, r.azione, r.oggetto])))];
@@ -226,7 +226,7 @@ const SEZIONI = {
 };
 // menu: gruppi, icona, frase sotto il titolo
 const MENU = { Uso: ["panoramica", "avvisi", "utilizzo", "sistemi", "qualita", "reparti", "esplora"], Gestione: ["utenti", "strutture", "profili", "registro", "servizio"] };
-const VOCI = { panoramica: ["panoramica", "Come si usa Clin, in sintesi"], avvisi: ["avvisi", "Ciò che aspetta una decisione"], utilizzo: ["grafico", "Quanto, quando e per che cosa"], sistemi: ["scintille", "Verso quali IA va il testo pseudonimizzato e quanto si aspetta"], qualita: ["scudo", "Quanto correggono i medici"], reparti: ["reparti", "Chi usa Clin e chi non ancora"], esplora: ["filtri", "Qualsiasi misura, divisa come serve"], utenti: ["persone", "Chi può usare Clin e chi vede questi dati"], strutture: ["edificio", "Piani, posti e scadenze"], profili: ["mira", "Clin allenato sul personale e sulle cartelle di ogni ospedale"], registro: ["registro", "Chi ha fatto che cosa in questo cruscotto"], servizio: ["servizio", "Stato del server e impostazioni"] };
+const VOCI = { panoramica: ["panoramica", "Come si usa Clin, in sintesi"], avvisi: ["avvisi", "Ciò che aspetta una decisione"], utilizzo: ["grafico", "Quanto, quando e per che cosa"], sistemi: ["scintille", "Verso quali IA va il testo pseudonimizzato e quanto si aspetta"], qualita: ["scudo", "Quanto correggono i medici"], reparti: ["reparti", "Chi usa Clin e chi non ancora"], esplora: ["filtri", "Qualsiasi misura, divisa come serve"], utenti: ["persone", "Chi può usare Clin e chi vede questi dati"], strutture: ["edificio", "Piani, posti e scadenze"], profili: ["mira", "Clin allenato sui documenti e sul personale di ogni struttura"], registro: ["registro", "Chi ha fatto che cosa in questo cruscotto"], servizio: ["servizio", "Stato del server e impostazioni"] };
 const SENZA_FILTRI = new Set(["avvisi", "reparti", "utenti", "strutture", "profili", "registro", "servizio"]);
 
 // avvisi: elenco a gruppi a sinistra, dettaglio a destra
@@ -453,7 +453,21 @@ const PASSI = [["Elenco del personale", "L’ufficio personale esporta i nomi de
   ["Cartelle controllate", "Clin sceglie 30 documenti tipici, una persona ne controlla almeno 10: più sono, meglio impara.", (p) => p.adattato || p.verificati >= 10, (p) => `${it(p.verificati)} controllate su ${it(p.esempi)}`],
   ["Adattamento", "Clin impara da quelle cartelle, sul computer dell’ospedale, e misura quanto è migliorato.", (p) => p.adattato, (p) => `da ${F.pc(p.prima / 10)} a ${F.pc(p.dopo / 10)} dei dati coperti`]];
 const fatti_ = (p) => PASSI.filter(([, , f]) => f(p)).length;
+// tipi di documento: chi amministra la struttura segna i dati su qualche esempio, nell'app web; qui arrivano nome e tipi di dato
+async function sezioneModelli() {
+  const { modelli } = await chiama("/api/modelli"), insegna = bottone("Insegna un tipo di documento", () => open("https://clin-app.github.io/clin/app/accedi.html#insegna", "_blank", "noopener"), "b pri", "mira");
+  const togli = (m) => bottone("Togli", async () => { if (!confirm(`Togliere «${m.nome}»?`)) return; try { await chiama("/api/modelli/togli", { id: m.id }); } catch (err) { alert(err.message); return; } await disegna(); });
+  return carta("c12", el("div", "testa", el("div", "", el("h2", "", "Tipi di documento"), el("p", "nota", "Segnati una volta su 2 o 3 esempi, coperti sempre. Gli esempi restano sul computer.")), insegna),
+    modelli.length ? tabella([...(tutte() ? ["Struttura"] : []), "Tipo di documento", "Dati coperti", "Aggiornato", ""],
+      modelli.map((m) => [...(tutte() ? [m.di] : []), m.nome, m.campi.join(", "), quando(m.aggiornato), togli(m)]), [...(tutte() ? [""] : []), "", "", "", ""])
+      : el("p", "vuoto", "Ancora nessuno. Cominciare dal modulo più usato."));
+}
 async function sezioneProfili() {
+  const modelli = permesso.has("ottimizzazione") ? await sezioneModelli() : null;
+  if (!permesso.has("abbonamento")) return [modelli];
+  return [modelli, ...await sezioneProfiliStrutture()];
+}
+async function sezioneProfiliStrutture() {
   const { profili } = await chiama("/api/profili"), puo = permesso.has("gestione"), riservato = el("p", "nota", "Elenco del personale, cartelle e modello adattato restano sui computer dell’ospedale. Qui arrivano solo questi numeri.");
   const codice = (p, cls) => puo && bottone(p.collegata ? "Nuovo codice" : "Collega", () => collegaStruttura(p), cls);
   if (!tutte()) {
@@ -517,7 +531,7 @@ function disegnaFiltri(sezione) {
   lista("Periodo", [["7", "Ultimi 7 giorni"], ["30", "Ultimi 30 giorni"], ["90", "Ultimi 90 giorni"], ["365", "Ultimi 12 mesi"], ["altro", "Date scelte"]], periodo, (v) => { if (v === "altro") Object.assign(filtri, intervallo()); periodo = v; });
   if (periodo === "altro") for (const k of ["da", "a"]) { const i = el("input"); i.type = "date"; i.value = filtri[k]; i.setAttribute("aria-label", k === "da" ? "Dal" : "Al"); i.addEventListener("change", () => { if (i.value) { filtri[k] = i.value; disegna(); } }); f.append(i); }
 }
-const concessa = (s) => (s === "avvisi" ? permesso.has("abbonamento") || permesso.has("chiamate_errore") || (permesso.has("reparti") && permesso.has("azioni")) : SEZIONI[s][1] === "admin" ? io.ruolo === "admin" : permesso.has(SEZIONI[s][1]));
+const concessa = (s) => (s === "profili" ? permesso.has("abbonamento") || permesso.has("ottimizzazione") : s === "avvisi" ? permesso.has("abbonamento") || permesso.has("chiamate_errore") || (permesso.has("reparti") && permesso.has("azioni")) : SEZIONI[s][1] === "admin" ? io.ruolo === "admin" : permesso.has(SEZIONI[s][1]));
 function voce(v, qui) {
   const a = el("a", "", icona(VOCI[v][0]), el("span", "", nomeVoce(v))), gravi = elenchi.avvisi.filter((x) => x.grave).length;
   const n = v === "avvisi" ? (gravi ? `${it(gravi)} urgent${gravi === 1 ? "e" : "i"}` : elenchi.avvisi.length) : v === "strutture" && tutte() ? elenchi.strutture.length : v === "reparti" ? elenchi.reparti.length : 0;
@@ -578,7 +592,6 @@ function modulo(f, fai) {
 }
 modulo($("#entra"), async (c) => {
   const r = await chiama("/api/entra", c);
-  if (r.serve_codice) { vai($("#entra"), 1, 2); return; }
   $("#entra").reset(); await inizia(r);
 });
 const invito = /^#invito=([\w-]+)$/.exec(location.hash)?.[1] || sessionStorage.getItem("clin.invito");
@@ -586,15 +599,12 @@ if (invito) {
   sessionStorage.setItem("clin.invito", invito);      // ricaricando la pagina a meta' non si perde; vale per questa scheda soltanto
   history.replaceState(null, "", "/");      // il collegamento non resta nella cronologia
   $("#porta").hidden = false; $("#entra").hidden = true; $("#invito").hidden = false;
-  let quanti = 1;
   try {
     const r = await chiama("/api/invito", { invito });
     $("#invito-chi").textContent = `${r.nome}, ${r.email}`;
-    if (r.totp) { quanti = 2; $("#totp-chiave").textContent = r.totp.match(/.{4}/g).join(" "); $("#totp-apri").href = `otpauth://totp/Clin:${encodeURIComponent(r.email)}?secret=${r.totp}&issuer=Clin`; $("#totp-qr").src = r.qr || ""; $("#totp-qr").hidden = !r.qr; }
-    vai($("#invito"), 0, quanti);
+    vai($("#invito"), 0, 1);
   } catch (err) { sessionStorage.removeItem("clin.invito"); $("#invito-chi").textContent = err.message; for (const x of $("#invito").querySelectorAll("label, button")) x.hidden = true; }
   modulo($("#invito"), async (c) => {
-    if ($("#invito").passo < quanti - 1) { vai($("#invito"), 1, quanti); return; }
     const r = await chiama("/api/invito/accetta", { invito, ...c });
     sessionStorage.removeItem("clin.invito"); $("#invito").hidden = true;
     if (r.ruolo === "utente") $("#fatto").hidden = false; else $("#entra").hidden = false;

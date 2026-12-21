@@ -1,6 +1,6 @@
 """
 Prova del cruscotto in Chromium con i dati inventati di piattaforma/demo.py: tutte le sezioni come amministratore e come
-gestore, su computer e telefono, nuovo account con invito e secondo fattore. Screenshot nella cartella data.
+gestore, su computer e telefono, nuovo account con invito e password. Screenshot nella cartella data.
 
     python3 tools/prova_cruscotto.py CARTELLA
 """
@@ -39,10 +39,9 @@ async def main():
                 await pg.click("dialog label:has([value=gestore])"); await pg.select_option("dialog [name=struttura]", "2"); await pg.screenshot(path=str(FUORI / "z_nuovo.png"))
                 await pg.click("dialog .pri"); link = await pg.inner_text("dialog .invito"); await pg.screenshot(path=str(FUORI / "z_invito.png"))
                 c2 = await b.new_context(viewport={"width": 420, "height": 860}); q = await c2.new_page()
-                await q.goto(link); await q.wait_for_selector("#invito-chi:not(:empty)"); chiave = (await q.text_content("#totp-chiave")).replace(" ", ""); await q.screenshot(path=str(FUORI / "z_password.png"))
-                await q.fill("#invito [name=password]", "una-frase-di-prova"); await q.click("#invito .pri"); await q.screenshot(path=str(FUORI / "z_codice.png")); await q.fill("#invito [name=codice]", ar.codice_totp(chiave, ar.adesso() // 30)); await q.click("#invito .pri")
+                await q.goto(link); await q.wait_for_selector("#invito-chi:not(:empty)"); await q.screenshot(path=str(FUORI / "z_password.png"))
+                await q.fill("#invito [name=password]", "una-frase-di-prova"); await q.click("#invito .pri")
                 await q.wait_for_selector("#entra:not([hidden])"); await q.fill("#entra [name=email]", "nuovo@clin.test"); await q.fill("#entra [name=password]", "una-frase-di-prova"); await q.click("#entra .pri")
-                await q.wait_for_selector("#riga-codice:not([hidden])"); await q.fill("#entra [name=codice]", ar.codice_totp(chiave, ar.adesso() // 30 + 1)); await q.click("#entra .pri")
                 await q.wait_for_selector("#voci a"); assert "Santa Chiara" in await q.inner_text("#dove")
                 # una misura alla volta: l'amministratore lascia solo «Documenti protetti», il gestore vede solo quella
                 await pg.goto(f"http://localhost:{PORTA}/"); await pg.goto(f"http://localhost:{PORTA}/#utenti"); await pg.fill("#vista .ricerca input", "nuovo@clin.test"); await pg.click("#vista button:has-text('Modifica')")

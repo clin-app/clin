@@ -294,7 +294,7 @@ Le copie distribuite di Clin chiedono un account, della propria struttura o pers
 `web/accesso.js`): una licenza firmata, verificata sul computer, valida 14 giorni anche senza rete. Con `accesso.json` vuoto,
 com'è in questo repository, l'account non è richiesto. Dopo l'accesso la pagina porta subito alle chat, all'app web e, dal sito, all'estensione e all'app sul computer.
 
-`piattaforma/` è il servizio delle strutture: elenchi di persone abilitate, inviti e secondo fattore, licenze, abbonamenti,
+`piattaforma/` è il servizio delle strutture: elenchi di persone abilitate, inviti, accesso con email e password, licenze, tipi di documento della struttura, abbonamenti,
 permessi voce per voce e misura per misura, avviso a tutti gli account, cruscotto dei conteggi d'uso (mai testi, nomi di file o conversazioni) e tramite verso Gemini in UE.
 Per spiegarlo a un ospedale: [Clin in ospedale](https://clin-app.github.io/clin/ospedali.html). Per provarlo con dati inventati: `python3 piattaforma/demo.py`. Messa in
 servizio: [deploy/README.md](deploy/README.md#piattaforma-account-cruscotto-gemini-in-ue).
@@ -804,6 +804,7 @@ trovare le parole e i loro riquadri, non ricostruire il documento.
 | `clin_llm.py` | Riconoscimento contestuale con modello locale (CLINER o Ollama), solo localhost |
 | `clin_ner.py` | Servizio del modello CLINER (socket Unix, ambiente separato in `~/.clin/ner`) |
 | `clin_ospedale.py` | Profilo di un ospedale: personale, sedi, campi dei moduli, cartelle di esempio, file cifrato, numeri per il cruscotto |
+| `clin_modelli.py` | Tipi di documento della struttura: impara da 2 o 3 esempi segnati dove stanno i dati (impronte ed etichette, mai valori) e li copre nei documenti con la stessa impaginazione |
 | `clin_adatta.py` | Adattamento di CLINER in locale (ambiente separato in `~/.clin/adatta`) |
 | `gui_ospedale.py` | Sezione «Ospedale» dell'app desktop |
 | `clin_anonimato.py` | Verifica dei tre criteri delle Linee guida EDPB 02/2026 su una tabella e generalizzazione |

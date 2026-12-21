@@ -44,11 +44,6 @@
         <p class="nota" id="riga-scordata"><button class="legame" id="scordata" type="button">Password dimenticata?</button></p>
         <p class="nota" id="riga-privacy"><a class="legame" href="https://clin-app.github.io/clin/privacy.html" target="_blank" rel="noopener">Informativa sulla privacy</a></p>
       </div>
-      <div data-passo="Verifica" hidden>
-        <h1>Codice di verifica</h1>
-        <p class="nota">Le 6 cifre mostrate ora dall’app di verifica.</p>
-        <label>Codice<input id="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
-      </div>
       <p class="male" id="male" role="alert" hidden></p>
     </div>
     <div class="sotto"><button class="b" id="indietro" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7l-5 5 5 5"/></svg>Indietro</button><button class="b pri" id="vai"><span id="vai-testo">Continua</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7l5 5-5 5"/></svg></button></div>
@@ -60,7 +55,8 @@
       <p class="nota" id="fatto-testo"></p>
       <div class="riquadro"><img src="logo.svg" alt="" width="40" height="40"><div><b id="chi" translate="no"></b><span class="nota" id="dove" translate="no"></span></div></div>
       <nav class="azioni" id="azioni" hidden></nav>
-      <div class="piede"><button class="b" id="altro" type="button"></button><a class="b pri" id="avanti" href="./">Comincia<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7l5 5-5 5"/></svg></a></div>
+      <label id="riga-struttura" hidden>Per quale struttura<select id="struttura"></select></label>
+      <div class="piede"><button class="b" id="altro" type="button"></button><button class="b pri" id="salva" type="button" hidden>Salva per la struttura</button><a class="b pri" id="avanti" href="./">Comincia<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7l5 5-5 5"/></svg></a></div>
     </div>
   </div>
 </section>

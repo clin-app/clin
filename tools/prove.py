@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 RADICE = Path(__file__).resolve().parent.parent
-BROWSER = ("prova_accesso", "prova_registrazione", "prova_barra", "prova_estensione", "prova_cruscotto")
+BROWSER = ("prova_accesso", "prova_registrazione", "prova_barra", "prova_estensione", "prova_cruscotto", "prova_insegna")
 
 
 def main(a: list) -> int:

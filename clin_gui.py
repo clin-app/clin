@@ -3035,7 +3035,7 @@ class AccountDialog(QDialog):
         sopra.addWidget(self.puntini, 1)
         sopra.addWidget(aiuto, 0, Qt.AlignTop)
 
-        self.email, self.password, self.codice = QLineEdit(), QLineEdit(), QLineEdit()
+        self.email, self.password = QLineEdit(), QLineEdit()
         self.password.setEchoMode(QLineEdit.Password)
         self.prima = SceltaAccesso("Crea un account", "Scrivo la mia email e scelgo una password", "mail")
         self.ho = SceltaAccesso("Ho già un account", "Accedo con la mia email e la password", "key")
@@ -3051,7 +3051,6 @@ class AccountDialog(QDialog):
         self.pagina("Comincia con Clin", caption("Per usare Clin serve un account. È gratuito.", MUTED, 13.5), self.prima, self.ho)
         self.titolo = self.pagina("Accedi", self.nota, *self.campo("Email", self.email), *self.campo("Password", self.password), self.scordata, self.privacy)
         self.etichetta_password = self.password.property("etichetta")
-        self.pagina("Codice di verifica", caption("Le 6 cifre mostrate ora dall’app di verifica.", MUTED, 13.5), *self.campo("Codice", self.codice))
         self.messaggio = caption("", MUTED, 12.5)
         self.messaggio.setWordWrap(True)
         self.messaggio.setMinimumHeight(40)
@@ -3148,7 +3147,7 @@ class AccountDialog(QDialog):
         self.puntini.setPixmap(self.disegna_puntini())
         self.puntini.setAccessibleName(clin_lingua.t(f"Passaggio {passo + 1} di {self.quanti}"))
         self.di("", False)
-        (self.avanti if not passo else self.codice if passo == 2 else self.password if self.email.text() and not nuova else self.email).setFocus()
+        (self.avanti if not passo else self.password if self.email.text() and not nuova else self.email).setFocus()
 
     def disegna_puntini(self) -> QPixmap:
         scala = self.devicePixelRatioF()
@@ -3206,10 +3205,9 @@ class AccountDialog(QDialog):
             self.vai(1)
         elif self.prima.isChecked():
             self.manda()
-        elif clin_accesso.entra(self.scritta(), self.password.text(), self.codice.text()):
-            self.accept()
         else:
-            self.vai(2)
+            clin_accesso.entra(self.scritta(), self.password.text())
+            self.accept()
 
 
 def accesso(parent=None) -> bool:

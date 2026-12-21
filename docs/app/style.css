@@ -319,3 +319,42 @@ canvas { width: 100%; height: auto; border-radius: var(--r-sm); background: var(
 
 .annuncio { display: grid; gap: 12px; justify-items: start; color: var(--warn); }
 .annuncio[hidden] { display: none; }
+
+/* ------------------------------------------------ insegnare un tipo di documento (solo chi amministra la struttura) */
+.in-card { position: relative; gap: 14px; }
+.in-passi { display: flex; gap: 6px; margin: 0 0 6px; padding: 0; list-style: none; counter-reset: p; font-size: 13.5px; color: var(--ink-3); }
+.in-passi li { counter-increment: p; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: var(--soft); }
+.in-passi li::before { content: counter(p); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); font-weight: 600; font-size: 12px; }
+.in-passi li.qui { color: var(--ink); background: var(--lime-bg); box-shadow: inset 0 0 0 1px var(--lime-l); }
+.in-passi li.qui::before { background: var(--lime); }
+.in-passi li.ok::before { content: "✓"; background: var(--lime); }
+.in-nome { display: grid; gap: 6px; margin-bottom: 12px; font-size: 14px; font-weight: 500; }
+.in-nome input { font: inherit; font-weight: 400; font-size: 16px; padding: 12px 14px; border: 1px solid #dcdcd8; border-radius: var(--r-sm); background: var(--bg); }
+.in-nome input:focus { outline: 2px solid var(--lime-l); outline-offset: 1px; }
+#in-1 .btn-accent { margin-top: 14px; }
+.in-aiuto { margin: 0 0 10px; }
+.in-schede { display: flex; gap: 6px; margin-bottom: 8px; }
+.in-schede button { font: inherit; font-size: 13.5px; padding: 6px 14px; border: 0; border-radius: 999px; background: var(--soft); color: var(--ink-2); cursor: pointer; }
+.in-schede button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.in-testo { max-height: 60vh; min-height: 240px; line-height: 1.9; cursor: text; }
+.in-testo mark { padding: 1px 4px; border-radius: 6px; color: var(--ink); cursor: pointer; background: var(--lime); }
+.in-testo mark::after { content: attr(data-tipo); margin-left: 5px; padding: 0 5px; border-radius: 4px; font-size: 10.5px; font-weight: 500; vertical-align: 1px; background: rgba(255,255,255,.7); color: var(--ink-2); user-select: none; }
+.in-testo mark:hover, .in-testo mark:focus-visible { text-decoration: line-through; outline: 2px solid var(--ink); outline-offset: 1px; }
+.in-testo mark[data-gruppo="c"], .in-menu button[data-gruppo="c"] { background: #dcecf7; }
+.in-testo mark[data-gruppo="d"], .in-menu button[data-gruppo="d"] { background: #f4eddc; }
+.in-testo mark[data-gruppo="r"], .in-menu button[data-gruppo="r"] { background: #f5ddd8; }
+.in-testo mark[data-gruppo="s"], .in-menu button[data-gruppo="s"] { background: #ecebf6; }
+.in-menu { position: absolute; z-index: 5; width: 260px; display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; border-radius: 14px; background: var(--bg); box-shadow: 0 12px 32px rgba(15,18,16,.16), 0 0 0 1px rgba(15,18,16,.06); }
+.in-menu p { width: 100%; margin: 0 0 2px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+.in-menu button { font: inherit; font-size: 13px; padding: 6px 10px; border: 0; border-radius: 999px; background: var(--lime); color: var(--ink); cursor: pointer; }
+.in-menu button:hover, .in-menu button:focus-visible { outline: 2px solid var(--ink); }
+.in-titolo { margin: 0 0 10px; font-size: 19px; font-weight: 550; letter-spacing: -.02em; }
+.in-esito { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.in-esito li { display: flex; gap: 10px; align-items: baseline; padding: 9px 12px; border-radius: 12px; background: var(--soft); font-size: 14.5px; }
+.in-esito li::before { content: "✓"; font-weight: 700; color: var(--forest-2); }
+.in-esito li.no::before { content: "!"; color: var(--warn); }
+.in-esito span { color: var(--ink-2); }
+@media (min-width: 1040px) { #tab-insegna:not([hidden]) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } }
+.in-esito li.tit { margin-top: 8px; padding: 0 2px; background: none; font-size: 12px; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-2); }
+.in-esito li.tit::before { content: none; }
+@media (max-width: 560px) { .in-passi li:not(.qui) { gap: 0; padding: 6px; font-size: 0; } }

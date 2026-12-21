@@ -33,11 +33,6 @@
         <label>Email<input name="email" type="email" autocomplete="username" required></label>
         <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
       </div>
-      <div data-passo="Verifica" id="riga-codice" hidden>
-        <h1>Codice di verifica</h1>
-        <p class="nota">Le 6 cifre mostrate ora dall’app di verifica.</p>
-        <label>Codice<input name="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
-      </div>
       <p class="male" role="alert" hidden></p>
     </div>
     <div class="sotto"><button class="b indietro" type="button" hidden><i data-icona="sinistra"></i>Indietro</button><button class="b pri">Accedi<i data-icona="destra"></i></button></div>
@@ -50,13 +45,6 @@
         <p class="nota" id="invito-chi"></p>
         <label>Password, almeno 12 caratteri<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
         <p class="nota"><a class="legame" href="https://clin-app.github.io/clin/privacy.html" target="_blank" rel="noopener">Informativa sulla privacy</a></p>
-      </div>
-      <div data-passo="Verifica" id="invito-totp" hidden>
-        <h1>Secondo passaggio</h1>
-        <p class="nota">Sul telefono, aprire un’app di verifica (Google Authenticator, Microsoft Authenticator, 1Password), aggiungere un account e inquadrare questo codice. Poi scrivere qui le 6 cifre che mostra.</p>
-        <img id="totp-qr" alt="Codice da inquadrare con l’app di verifica" width="180" height="180" hidden>
-        <details class="nota"><summary>Non si riesce a inquadrarlo?</summary><p>Scrivere nell’app questa chiave, oppure <a id="totp-apri">aprirla su questo dispositivo</a>.</p><code id="totp-chiave"></code></details>
-        <label>Codice a 6 cifre<input name="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
       </div>
       <p class="male" role="alert" hidden></p>
     </div>

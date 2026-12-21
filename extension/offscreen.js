@@ -21,7 +21,7 @@ async function boot() {
   if (!booting) booting = (async () => {
     const { loadPyodide } = await import("./vendor/pyodide/pyodide.mjs");
     const pyodide = await loadPyodide({ indexURL: new URL("vendor/pyodide/", location.href).href });
-    for (const f of ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_formati.py", "clin_indizi.py", "clin_ospedale.py", "clin_web.py"]) {
+    for (const f of ["anonymize_engine.py", "clin_text.py", "tabular_engine.py", "clin_ocr.py", "clin_llm.py", "clin_lingue.py", "clin_formati.py", "clin_indizi.py", "clin_modelli.py", "clin_ospedale.py", "clin_web.py"]) {
       pyodide.FS.writeFile(f, await (await fetch(`py/${f}`)).text());
     }
     pyodide.runPython("import sys; sys.path.insert(0, '.')");
@@ -599,6 +599,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
         }
         activeTabId = msg.tabId || null;
         await boot();
+        self.__pyodide.pyimport("clin_modelli").imposta(JSON.stringify(msg.modelli || []));
         const rv = msg.review || {};
         py.review(JSON.stringify(rv.keep || []), JSON.stringify(rv.add || []), JSON.stringify(rv.labels || {}));
         try {

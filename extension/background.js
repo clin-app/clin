@@ -36,6 +36,8 @@ async function getMap() {
 
 async function engine(op, payload) {
   await ensureEngine();
+  if (op === "anonymize" || op === "redact")      // tipi di documento insegnati dalla struttura, arrivati con la licenza
+    payload = { ...payload, modelli: (await chrome.storage.local.get("conto")).conto?.modelli || [] };
   // In Manifest V3 il service worker puo' essere sospeso dopo ~30s di attesa:
   // un ping periodico all'API Chrome lo mantiene attivo finche' offscreen non risponde.
   const keepAlive = setInterval(() => {
@@ -167,11 +169,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         await apriAccesso(msg.come);
         reply({ ok: true });
       } else if (msg.op === "entra" && await clinAccesso.serve()) {
-        reply({ ok: true, serve_codice: !(await clinAccesso.entra(msg.email, msg.password, msg.codice)) });
+        await clinAccesso.entra(msg.email, msg.password);
+        reply({ ok: true });
       } else if (msg.op === "entra") {
-        const r = await piattaforma({ url: msg.url }, "/v1/accesso", { email: msg.email, password: msg.password, codice: msg.codice });
+        const r = await piattaforma({ url: msg.url }, "/v1/accesso", { email: msg.email, password: msg.password });
         if (r.gettone) await chrome.storage.local.set({ conto: { url: msg.url, gettone: r.gettone, nome: r.nome, struttura: r.struttura?.nome || "" } });
-        reply({ ok: true, serve_codice: Boolean(r.serve_codice) });
+        reply({ ok: true });
       } else if (msg.op === "esci") {
         const { conto } = await chrome.storage.local.get("conto");
         await chrome.storage.local.remove(["conto", "uso"]);

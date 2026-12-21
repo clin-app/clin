@@ -26,7 +26,7 @@ function fine({ stato, titolo, testo, chi, dove, altro, avanti }) {
   $("fatto-stato").textContent = stato; $("fatto-titolo").textContent = titolo; $("fatto-testo").textContent = testo;
   $("chi").textContent = chi; $("dove").textContent = dove; $("altro").textContent = altro; $("avanti").hidden = !avanti;
 }
-const daCapo = () => { $("azioni").hidden = true; $("fatto").hidden = true; $("entra").hidden = false; $("password").value = $("codice").value = ""; scegli("password"); };
+const daCapo = () => { $("salva").hidden = $("riga-struttura").hidden = true; $("azioni").hidden = true; $("fatto").hidden = true; $("entra").hidden = false; $("password").value = ""; scegli("password"); };
 // subito dopo l'accesso: le cose da aprire, non solo una conferma
 const SITO = "https://clin-app.github.io/clin/";
 const ICONE = { chat: '<path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V15h0A2 2 0 0 1 5 13z"/>',
@@ -57,6 +57,38 @@ async function pronto() {
     ["App sul computer", "Per Mac e Windows, anche senza internet", "app", SITO + "#desktop"]]);
   $("altro").onclick = async () => { await clinAccesso.esci(); daCapo(); };
 }
+// insegnare un tipo di documento (dal cruscotto, solo chi amministra la struttura): qui si controlla il permesso e si salva,
+// perche' la pagina che legge gli esempi (index.html#insegna) non puo' collegarsi a nulla. Le arriva il modello, mai gli esempi.
+async function perInsegnare() {
+  const cosa = sessionStorage.getItem("clin.dopo"), l = await clinAccesso.licenza(false), d = await clinAccesso.doveInsegnare();
+  sessionStorage.removeItem("clin.dopo");
+  $("altro").onclick = () => location.replace("./#insegna");
+  if (!d.insegna) {
+    fine({ stato: "Non concesso", titolo: "Riservato a chi amministra", chi: l.nome, dove: l.struttura, altro: "Esci dall’account", avanti: true,
+      testo: "Lo fa chi amministra Clin per la struttura." });
+    $("altro").onclick = async () => { await clinAccesso.esci(); daCapo(); };
+    return;
+  }
+  const modello = JSON.parse(sessionStorage.getItem("clin.insegna.modello") || "null");
+  if (cosa !== "#salva-modello" || !modello) { location.replace("./#insegna"); return; }
+  const n = modello.campi.length;
+  fine({ stato: "Ultimo passaggio", titolo: `Salvare «${modello.nome}»`, chi: l.nome, dove: d.strutture.length === 1 ? d.strutture[0].nome : "", altro: "Indietro", avanti: false,
+    testo: `${n === 1 ? "Un dato coperto" : n + " dati coperti"} sempre. Al servizio arriva solo dove stanno.` });
+  $("struttura").replaceChildren(...d.strutture.map((s) => new Option(s.nome, s.id)));
+  $("riga-struttura").hidden = d.strutture.length < 2; $("salva").hidden = false;
+  $("salva").onclick = async () => {
+    $("salva").disabled = true;
+    try {
+      const r = await clinAccesso.salvaModello(Number($("struttura").value), modello);
+      sessionStorage.removeItem("clin.insegna.modello"); $("salva").hidden = $("riga-struttura").hidden = true;
+      fine({ stato: "Salvato", titolo: "Clin ha imparato", chi: r.nome, dove: r.struttura, altro: "Esci dall’account", avanti: false,
+        testo: "Arriva a tutti i computer della struttura entro un giorno." });
+      azioni([["Insegna un altro tipo", "Un altro modulo", "pagina", "./#insegna", true],
+        ["Torna al cruscotto", "Tutti i tipi insegnati", "app", (await clinAccesso.configura()).servizio + "/#profili"]]);
+      $("altro").onclick = async () => { await clinAccesso.esci(); daCapo(); };
+    } catch (err) { $("fatto-testo").textContent = err.message; } finally { $("salva").disabled = false; }
+  };
+}
 async function manda() {      // account nuovo o password dimenticata: lo stesso messaggio
   if (!$("email").reportValidity()) return;
   const email = $("email").value.trim(), spedita = await clinAccesso.registrati(email);
@@ -71,9 +103,10 @@ async function prosegui() {
   if (!passo) { vai(1); return; }
   if (primaVolta()) { await manda(); return; }
   if (!$("email").reportValidity()) return;
-  if (!(await clinAccesso.entra(email, $("password").value, $("codice").value))) { vai(2); return; }
-  $("password").value = $("codice").value = ""; localStorage.setItem("clin.noto", "1");
-  if (ESTENSIONE) await pronto(); else location.replace("./" + location.search);
+  await clinAccesso.entra(email, $("password").value);
+  $("password").value = ""; localStorage.setItem("clin.noto", "1");
+  if (sessionStorage.getItem("clin.dopo")) await perInsegnare();
+  else if (ESTENSIONE) await pronto(); else location.replace("./" + location.search);
 }
 
 if (location.hash === "#rinnova") clinAccesso.licenza().then(clinAccesso.spedisciUso);
@@ -87,8 +120,9 @@ else {
   $("entra").addEventListener("submit", (e) => { e.preventDefault(); prova(prosegui); });
   $("scordata").addEventListener("click", () => prova(manda));
   $("indietro").addEventListener("click", () => vai(passo - 1));
+  if (["#insegna", "#salva-modello"].includes(location.hash)) sessionStorage.setItem("clin.dopo", location.hash);
   // chi ha gia' un account su questo browser trova subito email e password; gli altri scelgono
-  if (await clinAccesso.licenza()) await pronto();
+  if (await clinAccesso.licenza()) await (sessionStorage.getItem("clin.dopo") ? perInsegnare() : pronto());
   else if (location.hash === "#crea") scegli("prima");
   else if (location.hash === "#accedi" || localStorage.getItem("clin.noto")) scegli("password");
   else vai(0);

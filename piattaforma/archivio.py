@@ -6,7 +6,6 @@ di file, indirizzi di pagine e conversazioni non hanno una colonna in cui finire
 """
 from __future__ import annotations
 
-import base64
 import datetime as dt
 import hashlib
 import hmac
@@ -14,11 +13,9 @@ import json
 import re
 import secrets
 import sqlite3
-import struct
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 ROMA = ZoneInfo("Europe/Rome")
@@ -52,6 +49,9 @@ CREATE TABLE IF NOT EXISTS profili(
   struttura INTEGER PRIMARY KEY REFERENCES strutture(id), persone INTEGER NOT NULL, sedi INTEGER NOT NULL, campi INTEGER NOT NULL, esempi INTEGER NOT NULL,
   verificati INTEGER NOT NULL, prima INTEGER NOT NULL, dopo INTEGER NOT NULL, adattato INTEGER NOT NULL, aggiornato INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS impostazioni(chiave TEXT PRIMARY KEY, valore TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS modelli(
+  id INTEGER PRIMARY KEY, struttura INTEGER NOT NULL REFERENCES strutture(id) ON DELETE CASCADE, nome TEXT NOT NULL, dati TEXT NOT NULL,
+  autore TEXT NOT NULL, aggiornato INTEGER NOT NULL, UNIQUE(struttura, nome));
 """
 
 # Cosa un account gestore puo' vedere: lo decide l'amministratore, voce per voce e, dentro le voci con numeri, misura per misura (MISURE)
@@ -59,6 +59,7 @@ PERMESSI = {
     "utilizzo": "Quanto e quando si usa Clin", "reparti": "Confronto fra reparti", "sistemi": "IA usate, tempi, errori",
     "qualita": "Correzioni dei medici e avvisi", "utenti": "Elenco degli account", "gestione": "Invitare e sospendere account",
     "abbonamento": "Piano, posti e scadenza", "costi": "Costi dell’IA", "esporta": "Scaricare i dati", "registro": "Registro delle azioni",
+    "ottimizzazione": "Insegnare a Clin i documenti della struttura",
 }
 RUOLI = ("admin", "gestore", "utente")
 TIPI = ("ospedale", "ambulatorio", "singolo")
@@ -129,6 +130,8 @@ def prepara(percorso: Path) -> None:
     db = apri(percorso)
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript(SCHEMA)
+    db.execute("UPDATE utenti SET totp=NULL WHERE totp IS NOT NULL")      # si entra con email e password soltanto, per tutti
+    db.commit()
     db.close()
 
 
@@ -142,7 +145,7 @@ def scrivi_registro(db, chi: Optional[dict], azione: str, oggetto: str = "", str
                (adesso(), chi and chi["id"], chi["email"] if chi else "sistema", struttura, azione, oggetto))
 
 
-# --------------------------------------------------------------------------- password e secondo fattore
+# --------------------------------------------------------------------------- password
 def cifra(password: str) -> str:
     if len(password) < 12:
         raise Errore("La password deve avere almeno 12 caratteri.")
@@ -156,21 +159,6 @@ _FINTA = "00" * 16 + ":" + "00" * 64
 def password_giusta(salvata: Optional[str], password: str) -> bool:
     sale, atteso = (salvata or _FINTA).split(":")      # account inesistente: stesso tempo di risposta
     return hmac.compare_digest(hashlib.scrypt(password.encode(), salt=bytes.fromhex(sale), n=2**15, r=8, p=1, maxmem=2**26).hex(), atteso)
-
-
-def codice_totp(segreto: str, passo: int) -> str:
-    h = hmac.new(base64.b32decode(segreto), struct.pack(">Q", passo), hashlib.sha1).digest()
-    o = h[-1] & 15
-    return f"{(struct.unpack('>I', h[o:o + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
-
-
-def passo_totp(segreto: str, codice: str, dopo: int = 0) -> int:
-    """Intervallo di 30 secondi del codice (0 se sbagliato o gia' usato)."""
-    ora = adesso() // 30
-    for p in (ora - 1, ora, ora + 1):
-        if p > dopo and hmac.compare_digest(codice_totp(segreto, p), re.sub(r"\D", "", codice)):
-            return p
-    return 0
 
 
 # --------------------------------------------------------------------------- account
@@ -195,46 +183,24 @@ def invita(db, utente: int, ore: int = 72) -> str:
     """Collegamento usa e getta con cui la persona sceglie da se' la password. Annulla i precedenti."""
     segreto = secrets.token_urlsafe(32)
     db.execute("DELETE FROM inviti WHERE utente=?", (utente,))
-    db.execute("INSERT INTO inviti VALUES(?,?,?,?)", (impronta(segreto), utente, base64.b32encode(secrets.token_bytes(20)).decode(), adesso() + ore * 3600))
+    db.execute("INSERT INTO inviti VALUES(?,?,NULL,?)", (impronta(segreto), utente, adesso() + ore * 3600))
     return segreto
 
 
 def apri_invito(db, segreto: str) -> dict:
-    """Ogni apertura da' una chiave di verifica nuova: quella mostrata prima, se qualcuno l'ha vista, non vale piu'."""
-    u = leggi_invito(db, segreto)
-    if u["ruolo"] == "utente":
-        return {**u, "nuovo_totp": None, "qr": ""}
-    u["nuovo_totp"] = base64.b32encode(secrets.token_bytes(20)).decode()
-    db.execute("UPDATE inviti SET totp=? WHERE impronta=?", (u["nuovo_totp"], impronta(segreto)))
-    return {**u, "qr": qr(f"otpauth://totp/Clin:{quote(u['email'])}?secret={u['nuovo_totp']}&issuer=Clin")}
-
-
-def qr(testo: str) -> str:
-    """Codice QR come immagine da mettere nella pagina; vuoto se la libreria non sa disegnarlo (resta la chiave scritta)."""
-    try:
-        import pymupdf
-        m = pymupdf.mupdf
-        png = pymupdf.Pixmap(m.fz_new_barcode_pixmap(m.FZ_BARCODE_QRCODE, testo, 400, 4, 1, 0)).tobytes("png")
-    except Exception:
-        return ""
-    return "data:image/png;base64," + base64.b64encode(png).decode()
+    return leggi_invito(db, segreto)
 
 
 def leggi_invito(db, segreto: str) -> dict:
-    r = db.execute("SELECT i.totp AS nuovo_totp, u.* FROM inviti i JOIN utenti u ON u.id=i.utente WHERE i.impronta=? AND i.scade>?", (impronta(segreto), adesso())).fetchone()
+    r = db.execute("SELECT u.* FROM inviti i JOIN utenti u ON u.id=i.utente WHERE i.impronta=? AND i.scade>?", (impronta(segreto), adesso())).fetchone()
     if not r or r["stato"] == "sospeso":
         raise Errore("Invito scaduto o già usato: chiederne uno nuovo.", 404)
     return dict(r)
 
 
-def accetta_invito(db, segreto: str, password: str, codice: str) -> dict:
+def accetta_invito(db, segreto: str, password: str) -> dict:
     u = leggi_invito(db, segreto)
-    passo, totp = 0, None
-    if u["ruolo"] != "utente":            # chi vede i dati degli altri entra con due fattori
-        totp, passo = u["nuovo_totp"], passo_totp(u["nuovo_totp"], codice)
-        if not passo:
-            raise Errore("Codice di verifica errato.")
-    db.execute("UPDATE utenti SET password=?, totp=?, totp_usato=?, stato='attivo' WHERE id=?", (cifra(password), totp, passo, u["id"]))
+    db.execute("UPDATE utenti SET password=?, totp=NULL, stato='attivo' WHERE id=?", (cifra(password), u["id"]))
     db.execute("DELETE FROM inviti WHERE utente=?", (u["id"],))
     db.execute("DELETE FROM sessioni WHERE utente=?", (u["id"],))
     scrivi_registro(db, u, "password impostata", u["email"], u["struttura"])
@@ -326,6 +292,39 @@ def licenza(db, utente: dict) -> dict:
     if not s or s["stato"] == "sospesa" or s["scadenza"] < oggi():
         raise Errore("Abbonamento non attivo: rivolgersi al gestore della struttura.", 402)
     return dict(s)
+
+
+# --------------------------------------------------------------------------- modelli di documento
+# Dove guardare in un tipo di documento della struttura, insegnato su esempi letti sul computer di chi insegna: qui arrivano
+# solo etichette e impronte delle righe fisse (clin_modelli.valido), mai i documenti.
+def insegna(u: dict) -> bool:
+    return u["ruolo"] == "admin" or (u["ruolo"] == "gestore" and bool(u["struttura"]) and "ottimizzazione" in u["permessi"])
+
+
+def modelli(db, struttura: Optional[int]) -> List[dict]:
+    """I modelli che le copie di Clin della struttura ricevono con la licenza."""
+    return [json.loads(r[0]) for r in db.execute("SELECT dati FROM modelli WHERE struttura=? ORDER BY nome", (struttura,))] if struttura else []
+
+
+def salva_modello(db, u: dict, struttura: Any, modello: Any) -> dict:
+    import clin_modelli
+    if not insegna(u):
+        raise Errore("Solo chi amministra Clin per la struttura insegna i documenti.", 403)
+    if u["ruolo"] != "admin":
+        struttura = u["struttura"]
+    s = db.execute("SELECT id, nome FROM strutture WHERE id=?", (struttura if type(struttura) is int else -1,)).fetchone()
+    if not s:
+        raise Errore("Scegliere la struttura.", 404)
+    try:
+        m = clin_modelli.valido(modello)
+    except ValueError as exc:
+        raise Errore(str(exc))
+    if db.execute("SELECT COUNT(*) FROM modelli WHERE struttura=? AND nome!=?", (s["id"], m["nome"])).fetchone()[0] >= 50:
+        raise Errore("Già 50 tipi di documento per questa struttura: toglierne qualcuno dal cruscotto.")
+    db.execute("INSERT INTO modelli(struttura,nome,dati,autore,aggiornato) VALUES(?,?,?,?,?) ON CONFLICT(struttura,nome) DO UPDATE SET dati=excluded.dati, autore=excluded.autore, aggiornato=excluded.aggiornato",
+               (s["id"], m["nome"], json.dumps(m, ensure_ascii=False), u["email"], adesso()))
+    scrivi_registro(db, u, "modello di documento salvato", m["nome"], s["id"])
+    return {"nome": m["nome"], "struttura": s["nome"], "campi": len(m["campi"])}
 
 
 # --------------------------------------------------------------------------- conteggi d'uso

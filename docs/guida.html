@@ -30,7 +30,7 @@
       <span class="eyebrow">Per gli addetti ai lavori</span>
       <h1>Guida tecnica di <span class="clin">Clin</span></h1>
       <p class="lede">Come <span class="clin">Clin</span> riconosce e sostituisce i dati personali, come si integra negli agenti e nei sistemi dell’ospedale, che cosa garantisce e dove si ferma. Per IT, DPO, ricercatori e sviluppatori.</p>
-      <div class="doc-meta"><span>Versione 3.0</span><span>Licenza AGPL-3.0</span><span>Elaborazione locale</span></div>
+      <div class="doc-meta"><span>Versione 3.1</span><span>Licenza AGPL-3.0</span><span>Elaborazione locale</span></div>
     </div>
 
     <!-- ===================================================== 1 -->
@@ -415,12 +415,12 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
       <table>
         <thead><tr><th>Ruolo</th><th>Vede</th><th>Accesso</th></tr></thead>
         <tbody>
-          <tr><td>Amministratore</td><td>Tutte le strutture, gli account, gli abbonamenti, i costi, il registro</td><td>Password e codice a 6 cifre</td></tr>
-          <tr><td>Gestore</td><td>Solo la propria struttura, e solo le voci e le misure concesse dall’amministratore. Senza struttura: collaboratore che vede tutte le strutture, sempre nei limiti delle voci concesse</td><td>Password e codice a 6 cifre</td></tr>
+          <tr><td>Amministratore</td><td>Tutte le strutture, gli account, gli abbonamenti, i costi, il registro</td><td>Email e password</td></tr>
+          <tr><td>Gestore</td><td>Solo la propria struttura, e solo le voci e le misure concesse dall’amministratore. Senza struttura: collaboratore che vede tutte le strutture, sempre nei limiti delle voci concesse</td><td>Email e password</td></tr>
           <tr><td>Medico</td><td>Niente cruscotto: usa <span class="clin">Clin</span></td><td>Email e password, in ogni versione</td></tr>
         </tbody>
       </table>
-      <p>Voci che si concedono una per una: utilizzo, reparti, sistemi (IA, tempi, errori), qualità, elenco degli account, gestione degli account, abbonamento, costi, scaricamento dei dati, registro. Dentro utilizzo, sistemi, qualità e costi l’amministratore sceglie anche le singole misure, per ogni gestore: per esempio «Documenti protetti» sì e «Account attivi» no. Una misura non concessa non compare in riquadri, grafici, tabelle, avvisi e CSV. I limiti si applicano sul server a ogni domanda, non nella pagina; una misura aggiunta in futuro resta chiusa a chi ha un elenco di misure scelto.</p>
+      <p>Voci che si concedono una per una: utilizzo, reparti, sistemi (IA, tempi, errori), qualità, elenco degli account, gestione degli account, abbonamento, ottimizzazione (insegnare a <span class="clin">Clin</span> i <a href="#tipi">tipi di documento</a> della struttura), costi, scaricamento dei dati, registro. Dentro utilizzo, sistemi, qualità e costi l’amministratore sceglie anche le singole misure, per ogni gestore: per esempio «Documenti protetti» sì e «Account attivi» no. Una misura non concessa non compare in riquadri, grafici, tabelle, avvisi e CSV. I limiti si applicano sul server a ogni domanda, non nella pagina; una misura aggiunta in futuro resta chiusa a chi ha un elenco di misure scelto.</p>
       <h3 id="cruscotto">Che cosa mostra il cruscotto</h3>
       <ul>
         <li><b>Avvisi</b>: ciò che aspetta una decisione, dal più urgente: abbonamenti in scadenza, posti esauriti, reparti fermi, stato del servizio. Ogni avviso spiega che cosa comporta e porta alla voce da modificare.</li>
@@ -429,7 +429,7 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
         <li><b>IA e tempi</b>: quale IA riceve il testo, attesa media e peggiore, errori, gettoni e costo di Gemini.</li>
         <li><b>Qualità</b>: dati aggiunti o rimessi in chiaro a mano, coperture confermate, utilizzi annullati, avvisi sulle bozze.</li>
         <li><b>Esplora</b>: ogni misura divisa per una o due voci a scelta, come grafico, tabella o CSV.</li>
-        <li><b>Personalizzazione</b>: a che punto è ogni ospedale con elenco del personale, cartelle controllate e adattamento, con i dati coperti prima e dopo (<a href="#ospedale-cruscotto">come si collega</a>).</li>
+        <li><b>Ottimizzazione</b>: i <a href="#tipi">tipi di documento</a> insegnati, e a che punto è ogni ospedale con elenco del personale, cartelle controllate e adattamento, con i dati coperti prima e dopo (<a href="#ospedale-cruscotto">come si collega</a>).</li>
         <li><b>Gestione</b>: strutture, posti, scadenze, canoni, elenchi di persone da abilitare, inviti, licenze per server, sospensioni, registro delle azioni.</li>
       </ul>
       <h3 id="quando-si-conta">Quando si conta un utilizzo</h3>
@@ -473,12 +473,14 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
           <tr><td><code>GET /v1/chiave</code></td><td>Chiave pubblica con cui le app verificano le licenze</td></tr>
           <tr><td><code>POST /v1/uso</code></td><td>Conteggi d’uso, al massimo 200 per volta</td></tr>
           <tr><td><code>POST /v1/profilo</code></td><td>Otto numeri sulla <a href="#ospedale">personalizzazione</a>, con il codice di collegamento; 401 se il codice è stato sostituito</td></tr>
+          <tr><td><code>POST /v1/modelli</code></td><td>Se l’account può insegnare i <a href="#tipi">tipi di documento</a> e per quali strutture</td></tr>
+          <tr><td><code>POST /v1/modelli/salva</code></td><td>Salva un tipo di documento per la struttura: solo impronte, etichette e tipi; 400 se contiene altro, 403 senza il permesso</td></tr>
           <tr><td><code>GET /v1/models</code></td><td>Modello in uso; 402 se l’abbonamento non è attivo</td></tr>
           <tr><td><code>POST /v1/chat/completions</code></td><td>Scrittura; 429 oltre il limite giornaliero della struttura</td></tr>
         </tbody>
       </table>
       <h3 id="protezioni-piattaforma">Protezioni</h3>
-      <p>Password con scrypt, mai note a chi amministra (si scelgono da un invito valido 72 ore, una volta sola); secondo fattore obbligatorio per amministratori e gestori (si inquadra un codice QR; ogni apertura dell’invito genera una chiave nuova); blocco dopo 5 tentativi; sessioni del cruscotto chiuse dopo un’ora di inattività; registro delle azioni per due anni. Archivio in un file SQLite su un disco in UE oppure in MongoDB (<code>CLIN_MONGO</code>), adatto a qualche migliaio di account.</p>
+      <p>Password con scrypt, mai note a chi amministra (si scelgono da un invito valido 72 ore, una volta sola); per entrare bastano email e password, per tutti i ruoli; blocco dopo 5 tentativi; sessioni del cruscotto chiuse dopo un’ora di inattività; registro delle azioni per due anni. Archivio in un file SQLite su un disco in UE oppure in MongoDB (<code>CLIN_MONGO</code>), adatto a qualche migliaio di account.</p>
       <p>Prova con dati inventati: <code>python3 piattaforma/demo.py</code>. Messa in servizio: <a href="https://github.com/clin-app/clin/blob/main/deploy/README.md">deploy/README.md</a>.</p>
     </section>
 
@@ -535,7 +537,7 @@ docker compose -f deploy/docker-compose.yml up -d</code></pre>
         <li>Vale per quel computer; gli altri lo ricevono con il profilo <code>.clin</code>. Estensione, app nel browser e plugin non ne fanno uso.</li>
       </ul>
       <h3 id="ospedale-cruscotto">Seguire l’avanzamento dal cruscotto</h3>
-      <p>Chi ha un <a href="#piattaforma">account della struttura</a> vede nella voce «Personalizzazione» a che punto è ogni ospedale. Il computer si collega con un codice creato lì, mostrato una volta sola; un codice nuovo annulla il precedente. Partono otto numeri interi: persone, sedi, campi, cartelle, cartelle controllate, dati coperti prima e dopo, modello adattato sì o no. Qualsiasi altra cosa viene rifiutata.</p>
+      <p>Chi ha un <a href="#piattaforma">account della struttura</a> vede nella voce «Ottimizzazione» a che punto è ogni ospedale. Il computer si collega con un codice creato lì, mostrato una volta sola; un codice nuovo annulla il precedente. Partono otto numeri interi: persone, sedi, campi, cartelle, cartelle controllate, dati coperti prima e dopo, modello adattato sì o no. Qualsiasi altra cosa viene rifiutata.</p>
       <h3 id="ospedale-terminale">Da terminale</h3>
 <pre><code>clin ospedale personale elenco.xlsx      # --scambia se il nome viene prima del cognome, --sostituisci per rifare l'elenco
 clin ospedale sede "Presidio Valdora Nord"
@@ -553,6 +555,32 @@ clin ospedale collega                    # codice del cruscotto; scollega, stato
         <li>Un modello allenato su cartelle vere può conservarne tracce, anche con i nomi sostituiti: il file adattato va trattato come un dato dell’ospedale e non va pubblicato né passato ad altre strutture.</li>
         <li>Estensione e app nel browser non usano ancora elenco e modello adattato; li usano app desktop, agenti, riga di comando e servizio. Sul server Docker, che non ha CLINER, valgono elenco, sedi e campi.</li>
       </ul>
+    </section>
+
+    <!-- ===================================================== tipi di documento -->
+    <section id="tipi">
+      <h2>Tipi di documento della struttura</h2>
+      <p class="intro">Ogni ospedale ha i suoi moduli: un verbale di pronto soccorso, una lettera di dimissione, una richiesta di consulenza. Chi amministra <span class="clin">Clin</span> per la struttura segna una volta i dati da coprire su 2 o 3 esempi; da quel momento <span class="clin">Clin</span> li copre in ogni documento con la stessa impaginazione, in tutte le versioni.</p>
+      <h3 id="tipi-chi">Chi può farlo</h3>
+      <p>L’amministratore, e i gestori a cui concede la voce «Ottimizzazione» (solo per la propria struttura). Dal cruscotto, voce «Ottimizzazione», pulsante «Insegna un tipo di documento»: si apre l’app web, che chiede l’accesso con email e password. Gli altri account vedono «Riservato a chi amministra».</p>
+      <h3 id="tipi-passi">I tre passi</h3>
+      <ol>
+        <li><b>Esempi</b>: nome del tipo e 2 o 3 documenti veri (PDF, Word, testo). Si leggono nella pagina dell’app web, che non può collegarsi a nulla: non lasciano il computer.</li>
+        <li><b>Segna i dati</b>: in colore ciò che <span class="clin">Clin</span> trova già. Si seleziona un dato che manca e si sceglie che cos’è; si tocca un dato segnato per cambiarne il tipo o toglierlo.</li>
+        <li><b>Controlla e salva</b>: l’elenco di ciò che sarà coperto sempre, con dove sta («dopo «Nato il»», «nella riga sotto «Accompagnatore»»), e la prova sugli esempi stessi. «Salva per la struttura» passa alla pagina d’accesso, l’unica che può collegarsi al servizio.</li>
+      </ol>
+      <h3 id="tipi-come">Che cosa impara e che cosa parte</h3>
+      <table>
+        <thead><tr><th>Parte del modello</th><th>Contenuto</th></tr></thead>
+        <tbody>
+          <tr><td>Segni del tipo</td><td>Impronte SHA-256 (16 cifre esadecimali) delle righe uguali in tutti gli esempi: intestazioni, titoli, etichette. Con un esempio solo, le prime righe</td></tr>
+          <tr><td>Campi</td><td>Tipo di dato e posto: l’etichetta che lo precede («Rif. int.:»), oppure l’impronta della riga fissa sopra e quante righe sotto; facoltativa la parola dove il dato finisce</td></tr>
+          <tr><td>Mai</td><td>I valori segnati, il testo degli esempi, i nomi dei file</td></tr>
+        </tbody>
+      </table>
+      <p>Il servizio controlla la forma (al massimo 60 segni e 60 campi, 50 tipi per struttura) e rifiuta tutto il resto. Un tipo si riconosce quando almeno il 60% dei suoi segni compare nel documento; allora i campi si coprono in aggiunta a regole e modello, che restano attivi. Un documento diverso non viene toccato.</p>
+      <h3 id="tipi-dove">Come arriva ai computer</h3>
+      <p>Con la licenza: all’accesso e al rinnovo giornaliero. Estensione e app web lo tengono con l’account, l’app desktop, gli agenti e il terminale in <code>modelli.json</code> nella cartella dati (permessi 600, cifrato se è impostata <code>CLIN_CHIAVE</code>). All’uscita o se la licenza viene tolta, il file si cancella. Nel cruscotto la tabella «Tipi di documento» mostra chi ha insegnato che cosa; «Togli» lo ritira al rinnovo successivo.</p>
     </section>
 
     <!-- ===================================================== 7 -->

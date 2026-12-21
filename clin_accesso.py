@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 FILE = Path(__file__).resolve().parent / "accesso.json"
-VERSIONE = "3.0.3"      # la stessa di extension/manifest.json
+VERSIONE = "3.1.0"      # la stessa di extension/manifest.json
 LINGUA = os.environ.get("LANG", "")[:2]      # l'app desktop ci scrive la sua
 
 
@@ -134,15 +134,26 @@ def serve() -> bool:
     return any(servizio().values())
 
 
-def entra(email: str, password: str, codice: str = "") -> bool:
-    """Entra con l'account. False se serve anche il codice di verifica."""
-    r = _chiama("/v1/accesso", {"email": email.strip(), "password": password, "codice": codice})
-    if r.get("serve_codice"):
-        return False
+def entra(email: str, password: str) -> bool:
+    """Entra con l'account."""
+    r = _chiama("/v1/accesso", {"email": email.strip(), "password": password})
     if not leggi(r["licenza"]):
         raise Accesso("Il servizio ha mandato una licenza che questa copia di Clin non riconosce: aggiornare Clin.")
     _salva({"gettone": r["gettone"], "licenza": r["licenza"], "provato": time.time()})
+    _modelli(r.get("modelli") or [])
     return True
+
+
+def _modelli(modelli: Optional[list]) -> None:
+    """Tipi di documento insegnati dalla struttura, arrivati con la licenza; None li toglie (uscita)."""
+    import clin_modelli
+    try:
+        if modelli is None:
+            clin_modelli._file().unlink(missing_ok=True)
+        else:
+            clin_modelli.salva(modelli)
+    except (OSError, ValueError):      # un modello guasto non ferma Clin: le regole e il modello restano
+        pass
 
 
 def registrati(email: str) -> bool:
@@ -163,6 +174,7 @@ def esci() -> None:
     global _buona_fino
     _buona_fino, d = 0.0, _dati()
     _casa().unlink(missing_ok=True)
+    _modelli(None)
     if d.get("gettone"):
         try: _chiama("/v1/esci", {}, d["gettone"])
         except Accesso: pass
@@ -176,11 +188,13 @@ def licenza() -> Optional[Dict[str, Any]]:
     # si rinnova una volta al giorno; senza rete si riprova dopo un'ora, per non rallentare ogni comando
     if d.get("gettone") and not (valida and l["dal"] >= oggi) and (not valida or time.time() - d.get("provato", 0) > 3600):
         try:
-            d["licenza"] = _chiama("/v1/licenza", {}, d["gettone"])["licenza"]
-            l = leggi(d["licenza"])
+            r = _chiama("/v1/licenza", {}, d["gettone"])
+            d["licenza"], l = r["licenza"], leggi(r["licenza"])
+            _modelli(r.get("modelli") or [])
         except Accesso as exc:
             if getattr(exc, "stato", 0) in (401, 402, 403):      # account tolto o abbonamento finito: vale da subito
                 _casa().unlink(missing_ok=True)
+                _modelli(None)
                 return None
         d["provato"] = time.time()
         _salva(d)

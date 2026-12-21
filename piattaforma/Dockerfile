@@ -7,7 +7,7 @@ RUN pip install --no-cache-dir PyMuPDF==1.28.0 tzdata cryptography==48.0.0 "pymo
  && install -d -o clin /dati_clin
 
 WORKDIR /opt/clin
-COPY anonymize_engine.py clin_formati.py clin_lingue.py clin_llm.py clin_ner.py clin_ocr.py clin_ospedale.py ./
+COPY anonymize_engine.py clin_formati.py clin_lingue.py clin_llm.py clin_ner.py clin_ocr.py clin_modelli.py clin_ospedale.py ./
 COPY assets/logo.svg assets/AlbertSans.woff2 assets/
 COPY piattaforma piattaforma
 

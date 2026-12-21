@@ -769,10 +769,9 @@ $("#conto-fuori").addEventListener("submit", async (e) => {
     const url = indirizzo($("#conto-url").value);
     if (!(await clinAccesso.serve()) && !(await chrome.permissions.request({ origins: [permesso(url)] }).catch(() => false))) throw new Error("Senza il permesso del browser il servizio non si può raggiungere.");
     $("#conto-entra").disabled = true;
-    const r = await send({ op: "entra", url, email: $("#conto-email").value.trim(), password: $("#conto-password").value, codice: $("#conto-codice").value });
+    const r = await send({ op: "entra", url, email: $("#conto-email").value.trim(), password: $("#conto-password").value });
     if (!r?.ok) throw new Error(r?.error || "Servizio Clin non raggiungibile.");
-    if (r.serve_codice) { $("#conto-r-codice").hidden = false; $("#conto-codice").focus(); return; }
-    $("#conto-password").value = $("#conto-codice").value = "";
+    $("#conto-password").value = "";
     conto = (await chrome.storage.local.get("conto")).conto;
     if (conf?.tipo === "clin") collegaClin();
     disegnaIA(tipoIA(), conf?.tipo !== tipoIA());

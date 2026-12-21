@@ -33,6 +33,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parent.parent))      # clin_modelli, per controllare i modelli di documento
 import archivio as ar  # noqa: E402
 import deposito  # noqa: E402
 import gemini  # noqa: E402
@@ -110,18 +111,8 @@ def entra(corpo: dict, ip: str, tipo: str, ore: int) -> tuple:
             if r: ar.scrivi_registro(db, None, "accesso rifiutato", email, r["struttura"])
             conferma(db)
             raise Errore("Email o password errata.", 401)
-        if r["totp"]:
-            if not corpo.get("codice"):
-                return None, {"serve_codice": True}
-            passo = ar.passo_totp(r["totp"], str(corpo["codice"]), r["totp_usato"])
-            if not passo:
-                frena(email, False)
-                raise Errore("Codice di verifica errato.", 401)
-            db.execute("UPDATE utenti SET totp_usato=? WHERE id=?", (passo, r["id"]))
-        elif r["ruolo"] != "utente" and not (os.environ.get("CLIN_DIMOSTRAZIONE") and INDIRIZZO().startswith("http://localhost:")):
-            raise Errore("Account senza secondo fattore: chiedere un nuovo invito.", 403)
         u = ar.come_utente(r)
-        altro = {"licenza": licenze.persona(db, u)} if tipo == "clin" else {}
+        altro = {"licenza": licenze.persona(db, u), "modelli": ar.modelli(db, u["struttura"])} if tipo == "clin" else {}
         if u["ruolo"] == "utente":
             ar.licenza(db, u)
         frena(email, True)
@@ -223,6 +214,29 @@ def collega_profilo(db, u: dict, c: dict) -> dict:
         raise Errore("Struttura non trovata.", 404)
     ar.scrivi_registro(db, u, "codice di collegamento creato", s["nome"], s["id"])
     return {"codice": f"{INDIRIZZO()}#{ar.nuovo_collegamento(db, s['id'])}"}
+
+
+def modelli(db, u: dict, q: dict) -> dict:
+    """Tipi di documento insegnati, per struttura: nome, campi, chi e quando. Nessun valore: nei modelli non ce ne sono."""
+    if not ar.insegna(u):
+        raise Errore("Funzione non concessa a questo account.", 403)
+    dove, v = ("WHERE m.struttura=?", [u["struttura"]]) if u["ruolo"] != "admin" else ("", [])
+    out = []
+    for r in db.execute(f"SELECT m.id, m.struttura, s.nome AS di, m.nome, m.dati, m.autore, m.aggiornato FROM modelli m JOIN strutture s ON s.id=m.struttura {dove} ORDER BY s.nome, m.nome", v):
+        d = json.loads(r["dati"])
+        out.append({**{k: r[k] for k in ("id", "struttura", "di", "nome", "autore", "aggiornato")}, "esempi": d["esempi"], "campi": sorted({c["tipo"] for c in d["campi"]})})
+    return {"modelli": out}
+
+
+def togli_modello(db, u: dict, c: dict) -> dict:
+    if not ar.insegna(u):
+        raise Errore("Funzione non concessa a questo account.", 403)
+    r = db.execute("SELECT id, struttura, nome FROM modelli WHERE id=?", (c.get("id") if type(c.get("id")) is int else -1,)).fetchone()
+    if not r or (u["ruolo"] != "admin" and r["struttura"] != u["struttura"]):
+        raise Errore("Tipo di documento non trovato.", 404)
+    db.execute("DELETE FROM modelli WHERE id=?", (r["id"],))
+    ar.scrivi_registro(db, u, "modello di documento tolto", r["nome"], r["struttura"])
+    return {}
 
 
 def reparti(db, u: dict, q: dict) -> dict:
@@ -441,11 +455,11 @@ def salva_avviso(db, u: dict, c: dict) -> dict:
     return {"_lettere": ([posta.avviso(e, testo) for e in chi], u, None) if chi else None, "email": len(chi)}
 
 
-LETTURE = {"/api/dati": dati, "/api/strutture": strutture, "/api/profili": profili, "/api/reparti": reparti, "/api/utenti": utenti, "/api/registro": registro, "/api/salute": salute,
+LETTURE = {"/api/dati": dati, "/api/strutture": strutture, "/api/profili": profili, "/api/modelli": modelli, "/api/reparti": reparti, "/api/utenti": utenti, "/api/registro": registro, "/api/salute": salute,
            "/api/avvisi": lambda db, u, q: {"avvisi": ar.avvisi(db, u)},
            "/api/coorti": lambda db, u, q: (serve(u, "attivi"), {"coorti": ar.coorti(db, u)})[1],
            "/api/io": lambda db, u, q: profilo(db, u)}
-MODIFICHE = {"/api/strutture": salva_struttura, "/api/profili": collega_profilo, "/api/reparti": salva_reparto, "/api/utenti": salva_utente, "/api/utenti/azione": azione_utente, "/api/utenti/elenco": abilita, "/api/licenza-server": licenza_server, "/api/impostazioni": salva_impostazioni, "/api/avviso": salva_avviso}
+MODIFICHE = {"/api/strutture": salva_struttura, "/api/profili": collega_profilo, "/api/modelli/togli": togli_modello, "/api/reparti": salva_reparto, "/api/utenti": salva_utente, "/api/utenti/azione": azione_utente, "/api/utenti/elenco": abilita, "/api/licenza-server": licenza_server, "/api/impostazioni": salva_impostazioni, "/api/avviso": salva_avviso}
 
 
 class Piattaforma(BaseHTTPRequestHandler):
@@ -560,9 +574,9 @@ class Piattaforma(BaseHTTPRequestHandler):
                 try:
                     if p == "/api/invito":
                         r = ar.apri_invito(db, str(c.get("invito", "")))
-                        esito = {"nome": r["nome"], "email": r["email"], "ruolo": r["ruolo"], "totp": r["nuovo_totp"], "qr": r["qr"]}
+                        esito = {"nome": r["nome"], "email": r["email"], "ruolo": r["ruolo"]}
                     else:
-                        esito = {"ruolo": ar.accetta_invito(db, str(c.get("invito", "")), str(c.get("password", ""))[:200], str(c.get("codice", "")))["ruolo"]}
+                        esito = {"ruolo": ar.accetta_invito(db, str(c.get("invito", "")), str(c.get("password", ""))[:200])["ruolo"]}
                 except Errore:
                     frena("ip:" + self._ip(), False)
                     raise
@@ -573,7 +587,13 @@ class Piattaforma(BaseHTTPRequestHandler):
         with archivio() as db:
             if p == "/v1/licenza":
                 u = self._clin(db)
-                esito = {"licenza": licenze.persona(db, u)}
+                esito = {"licenza": licenze.persona(db, u), "modelli": ar.modelli(db, u["struttura"])}
+            elif p == "/v1/modelli":      # per la pagina in cui si insegna un documento: dove si puo' salvare
+                u = self._clin(db)
+                dove = ("WHERE stato!='sospesa'", []) if u["ruolo"] == "admin" else ("WHERE id=?", [u["struttura"]])
+                esito = {"insegna": ar.insegna(u), "strutture": [dict(r) for r in db.execute(f"SELECT id, nome FROM strutture {dove[0]} ORDER BY nome", dove[1])] if ar.insegna(u) else []}
+            elif p == "/v1/modelli/salva":
+                esito = ar.salva_modello(db, self._clin(db), c.get("struttura"), c.get("modello"))
             elif p == "/v1/uso":
                 esito = {"salvati": ar.salva_uso(db, self._clin(db), c.get("eventi"))}
             elif p == "/v1/profilo":

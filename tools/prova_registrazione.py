@@ -1,6 +1,6 @@
 """
 Prova completa degli account in Chromium, con l'app web vera (web/dist) e la piattaforma su questo computer: primo amministratore
-con secondo fattore, registrazione libera dall'app, password, primo lavoro, avviso a tutti. Le email non partono: si leggono qui.
+con password soltanto, registrazione libera dall'app, password, primo lavoro, avviso a tutti. Le email non partono: si leggono qui.
 
     python3 tools/prova_registrazione.py CARTELLA
 """
@@ -42,14 +42,13 @@ async def main():
             pg = await (await b.new_context(locale="it-IT", **k)).new_page()
             pg.on("console", lambda m: errori.append(m.text) if m.type == "error" and "401" not in m.text else None); pg.on("pageerror", lambda e: errori.append(str(e)))
             return pg
-        # 1. l'amministratore sceglie la password e collega l'app di verifica
+        # 1. l'amministratore sceglie la password ed entra: email e password, nient'altro
         capo = await pagina(viewport={"width": 1360, "height": 900})
         await capo.goto(link()); await capo.wait_for_selector("#invito-chi:not(:empty)"); await capo.screenshot(path=str(FUORI / "1_admin.png"))
         await capo.reload(); await capo.wait_for_selector("#invito-chi:not(:empty)")      # ricaricata a meta': l'invito resta
-        segreto = (await capo.text_content("#totp-chiave")).replace(" ", "")
-        await capo.fill("#invito [name=password]", PASSWORD); await capo.click("#invito .pri"); await capo.fill("#invito [name=codice]", ar.codice_totp(segreto, ar.adesso() // 30)); await capo.click("#invito .pri")
+        assert not await capo.locator("[name=codice]").count()
+        await capo.fill("#invito [name=password]", PASSWORD); await capo.click("#invito .pri")
         await capo.wait_for_selector("#entra:not([hidden])"); await capo.fill("#entra [name=email]", "capo@clin.test"); await capo.fill("#entra [name=password]", PASSWORD); await capo.click("#entra .pri")
-        await capo.wait_for_selector("#riga-codice:not([hidden])"); await capo.fill("#entra [name=codice]", ar.codice_totp(segreto, ar.adesso() // 30 + 1)); await capo.click("#entra .pri")
         await capo.wait_for_selector("#voci a"); print("amministratore dentro:", [await a.inner_text() for a in await capo.locator("#voci a").all()])
         # 2. una persona qualunque si registra dall'app web, sul telefono
         io = await pagina(viewport={"width": 390, "height": 844})
