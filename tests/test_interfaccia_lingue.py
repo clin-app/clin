@@ -72,7 +72,7 @@ class TestLingueInterfaccia(unittest.TestCase):
         self.assertEqual(clin_lingua.t("Salva"), "Salva")
 
     def test_pagine(self):
-        for name in ("web/index.html", "web/accedi.html", "extension/popup.html", "extension/lato.html"):
+        for name in ("web/index.html", "web/accedi.html", "extension/lato.html"):
             p = _Visible()
             html = (ROOT / name).read_text(encoding="utf-8")
             p.feed(html[html.find("<body"):] if "<body" in html else html)

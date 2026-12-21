@@ -1021,5 +1021,14 @@
 "Tutti i tipi insegnati": ["All taught types", "Tous les types enseignés", "Alle beigebrachten Typen"],
 "tutto coperto": ["all covered", "tout couvert", "alles abgedeckt"],
 "impaginazione diversa dagli altri": ["layout differs from the others", "mise en page différente des autres", "Layout anders als die übrigen"],
-"Un dato coperto": ["One item covered", "Une donnée couverte", "Ein Datum abgedeckt"]
+"Un dato coperto": ["One item covered", "Une donnée couverte", "Ein Datum abgedeckt"],
+"Clin su questa chat": ["Clin on this chat", "Clin sur ce chat", "Clin in diesem Chat"],
+"Copre testi e file prima dell’invio": ["Covers texts and files before sending", "Couvre textes et fichiers avant l’envoi", "Deckt Texte und Dateien vor dem Senden ab"],
+"Risposta con i nomi veri": ["Answer with the real names", "Réponse avec les vrais noms", "Antwort mit den echten Namen"],
+"Ricaricare la pagina della chat, poi riprovare.": ["Reload the chat page, then try again.", "Recharger la page du chat, puis réessayer.", "Chat-Seite neu laden und erneut versuchen."],
+"Ancora nessuna risposta in questa chat.": ["No answer in this chat yet.", "Pas encore de réponse dans ce chat.", "Noch keine Antwort in diesem Chat."],
+"Non riesco a rimettere i nomi: ricaricare la pagina e riprovare.": ["Could not put the names back: reload the page and try again.", "Impossible de remettre les noms : recharger la page et réessayer.", "Namen konnten nicht eingesetzt werden: Seite neu laden und erneut versuchen."],
+"Copiato con i nomi veri.": ["Copied with the real names.", "Copié avec les vrais noms.", "Mit den echten Namen kopiert."],
+"Copia non riuscita: selezionare il testo e copiarlo.": ["Copy failed: select the text and copy it.", "Copie impossible : sélectionner le texte et le copier.", "Kopieren fehlgeschlagen: Text markieren und kopieren."],
+"Segnaposto dimenticati.": ["Placeholders forgotten.", "Espaces réservés oubliés.", "Platzhalter vergessen."]
 }

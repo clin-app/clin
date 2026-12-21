@@ -109,6 +109,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return false;
   }
   const tabId = sender.tab?.id || null;
+  if (msg.op === "lato") {   // pulsante di Clin nella chat: subito, finche' vale il clic
+    chrome.sidePanel.open({ windowId: sender.tab?.windowId }).then(() => reply({ ok: true }), (err) => reply({ ok: false, error: String(err.message || err) }));
+    return true;
+  }
   (async () => {
     try {
       if (CON_ACCESSO.has(msg.op) && await clinAccesso.manca()) throw new Error("serve-accesso");
@@ -191,20 +195,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;  // risposta asincrona
 });
 
-// clic sull'icona: nelle chat apre il pannello di Clin nella pagina, altrove la barra laterale,
-// che legge subito la pagina in primo piano. A barra gia' aperta basta «Leggi questa pagina».
+// clic sull'icona: sempre e solo la barra laterale, che legge subito la pagina in primo piano.
+// Una chat non e' una cartella clinica: li' la barra si apre senza leggere nulla.
 const CHAT = chrome.runtime.getManifest().content_scripts[0].matches.map((m) => m.replace(/\*$/, ""));
 chrome.action.onClicked.addListener(async (tab) => {
   if (!tab.id) return;
-  if (!CHAT.some((c) => tab.url?.startsWith(c))) {
-    chrome.sidePanel.open({ windowId: tab.windowId }).catch((err) => console.error(err));   // subito: vale solo durante il clic
-    await chrome.storage.session.set({ scheda: { id: tab.id, url: tab.url || "", title: tab.title || "", t: Date.now() } });
-    return;
-  }
-  try {
-    await chrome.tabs.sendMessage(tab.id, { target: "content", op: "panel" });
-  } catch (_) {   // chat aperta prima di installare Clin
-    await chrome.action.setPopup({ tabId: tab.id, popup: "popup.html" });
-    try { await chrome.action.openPopup(); } catch (_) {}  // Chrome < 127: si apre al clic successivo
-  }
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch((err) => console.error(err));   // subito: vale solo durante il clic
+  if (CHAT.some((c) => tab.url?.startsWith(c))) return;
+  await chrome.storage.session.set({ scheda: { id: tab.id, url: tab.url || "", title: tab.title || "", t: Date.now() } });
 });

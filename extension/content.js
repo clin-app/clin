@@ -84,7 +84,7 @@
       [hidden] { display: none !important; }
       .i { width: 18px; height: 18px; flex: none; display: block; }
       button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
-      button:focus-visible, input:focus-visible, .dz:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+      button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
       @keyframes spin { to { transform: rotate(360deg); } }
       @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
       @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
@@ -126,11 +126,6 @@
       .toast.err { background: #b32b29; }
       .t-act { flex: none; height: 28px; padding: 0 10px; border-radius: 8px; background: #d4f06b; color: #101411; font-size: 12.5px; font-weight: 600; }
 
-      /* ---------------- pannello */
-      .pop { position: fixed; right: 16px; bottom: 66px; z-index: 2147483647; width: min(380px, calc(100vw - 32px)); max-height: min(620px, calc(100vh - 90px));
-             display: flex; flex-direction: column; border-radius: 16px; background: var(--bg); border: 1px solid var(--line); box-shadow: var(--shadow);
-             overflow: hidden; animation: rise .18s ease-out; }
-      .pop-h { display: flex; align-items: center; gap: 10px; padding: 14px 12px 12px 14px; }
       .ttl { flex: 1; min-width: 0; display: grid; }
       .ttl b { font-size: 15px; font-weight: 650; }
       .ttl span { font-size: 12.5px; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -138,34 +133,6 @@
       .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .18s; }
       .sw:checked { background: #3c7a4b; }
       .sw:checked::after { transform: translateX(16px); }
-      .pop-b { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 0 14px 14px; overflow: auto; }
-      .dz { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 12px; text-align: left;
-            border: 1.5px dashed var(--line); background: var(--bg2); transition: border-color .15s, background .15s; }
-      .dz:hover { border-color: var(--blue); background: var(--blue-bg); }
-      .dz .i { width: 22px; height: 22px; color: var(--blue); }
-      .dz b { display: block; font-size: 13.5px; font-weight: 600; }
-      .dz small { display: block; font-size: 12px; color: var(--ink3); }
-      .seg { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg2); }
-      .seg button { flex: 1; height: 30px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink3); }
-      .seg button.on { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-      .seg i { font-style: normal; font-weight: 500; opacity: .7; }
-      .tab { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-      .hint { margin: 0; font-size: 12.5px; color: var(--ink3); }
-      .out { min-height: 96px; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px 12px; border-radius: 10px;
-             background: var(--bg2); font-size: 13.5px; line-height: 1.5; user-select: text; }
-      .out.empty { color: var(--ink3); }
-      .row { display: flex; flex-wrap: wrap; gap: 8px; }
-      .row .b { flex: 1; }
-      .sent { display: grid; gap: 6px; max-height: 300px; overflow: auto; }
-      .sc { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; background: var(--bg2); text-align: left; width: 100%; }
-      .sc:hover { background: var(--bg3); }
-      .sc-t { width: 40px; height: 50px; border-radius: 6px; object-fit: cover; background: var(--bg3); display: grid; place-items: center; color: var(--ink3); border: 1px solid var(--line); }
-      .sc-n { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .sc-m { font-size: 12px; color: var(--ink3); }
-      .pop-f { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; font-size: 12.5px; color: var(--ink3); }
-      .eng { display: flex; align-items: center; gap: 7px; min-width: 0; }
-      .eng i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e0a53a; }
-      .eng.ok i { background: #3c9a55; }
 
       /* ---------------- finestra di revisione */
       .ov { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; padding: 16px; background: rgba(16,20,17,.5);
@@ -308,23 +275,9 @@
       .fab.off .mk { filter: invert(1) grayscale(1); opacity: .7; }
       .toast { border-radius: 14px; padding: 11px 12px 11px 16px; }
       .t-act { border-radius: 999px; height: 28px; padding: 0 12px; }
-      .pop { border: 0; border-radius: 22px; background: var(--fondo); width: min(384px, calc(100vw - 32px)); bottom: 72px; }
       .toast { bottom: 72px; }
-      .pop-h { padding: 16px 14px 14px 16px; gap: 12px; }
       .ttl b { font-size: 15px; font-weight: 600; letter-spacing: -.015em; }
       .ttl span { font-size: 12.5px; }
-      .pop-b { margin: 0 8px 8px; padding: 14px; gap: 14px; border-radius: 16px; background: var(--bg); }
-      .dz { padding: 14px; border-radius: 13px; border: 0; background: var(--bg2); gap: 14px; }
-      .dz:hover { background: var(--acc-bg); }
-      .dz .i { width: 38px; height: 38px; padding: 10px; border-radius: 50%; background: var(--bg); color: var(--ink); }
-      .dz:hover .i { background: var(--acc); color: var(--on-acc); }
-      .dz b { font-weight: 500; }
-      .seg { gap: 4px; margin: 0; padding: 4px; border-radius: 12px; background: var(--bg2); }
-      .seg button { flex: 1; height: 32px; padding: 0 10px; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--ink2); }
-      .seg button.on { background: var(--bg); box-shadow: 0 1px 3px rgba(15,18,16,.1); color: var(--ink); }
-      .out { border-radius: 12px; background: var(--bg2); padding: 12px 14px; }
-      .sc { border-radius: 14px; background: var(--bg2); padding: 8px 10px; }
-      .sc:hover { background: var(--bg3); }
       .sw { background: var(--bg3); }
       .sw:checked { background: var(--verde); }
       .ov { background: rgba(15,18,16,.42); }
@@ -361,8 +314,6 @@
       .add { padding: 12px 14px; gap: 8px; }
       .add input { height: 38px; border-radius: 9px; padding: 0 13px; }
       .dlg-f { padding: 14px 16px 14px 20px; }
-      .lang { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--ink2); }
-      .lang select { height: 30px; padding: 0 8px; border: 0; border-radius: 9px; background: var(--bg2); color: var(--ink); font-size: 12.5px; }
       .go { height: 40px; padding: 0 12px 0 18px; }
       .selb { border-radius: 9px; padding: 0 14px; font-weight: 500; }
       .lb-b img { border-radius: 8px; }
@@ -375,33 +326,6 @@
       </button>
 
       <div class="toast" role="status" hidden><span class="t-msg"></span><button class="t-act" type="button" hidden></button></div>
-
-      <section class="pop" role="dialog" aria-label="Clin" hidden>
-        <header class="pop-h">
-          ${LOGO}
-          <div class="ttl"><b>Clin</b><span class="pop-s">Protezione attiva</span></div>
-          <input type="checkbox" class="sw on" role="switch" aria-label="Protezione attiva" checked>
-          <button class="ib pop-x" type="button" aria-label="Chiudi">${I.x}</button>
-        </header>
-        <div class="pop-b">
-          <button class="dz" type="button">${I.up}<span><b>Scegli o trascina un file</b><small>PDF, foto, Word, PowerPoint, Excel, CSV, email, testo · letto solo su questo computer</small></span></button>
-          <input type="file" class="pick" multiple accept="image/*,application/pdf,.pdf,.docx,.doc,.rtf,.msg,.eml,.tif,.tiff,.pptx,.xlsx,.xlsm,.csv,.tsv,.txt,.md" hidden>
-          <nav class="seg">
-            <button type="button" class="on" data-tab="ans">Risposta con i dati reali</button>
-            <button type="button" data-tab="sent">Inviati <i class="sent-n">0</i></button>
-          </nav>
-          <div class="tab tab-ans">
-            <div class="out empty"></div>
-            <div class="row">
-              <button class="b pri copy" type="button">${I.copy}Copia</button>
-              <button class="b last" type="button">Ultima risposta</button>
-              <button class="b forget" type="button" title="Dimentica i segnaposto e i documenti inviati">Reset</button>
-            </div>
-          </div>
-          <div class="tab tab-sent" hidden><div class="sent"></div></div>
-          <label class="lang"><span>Lingua</span><select aria-label="Lingua" translate="no"><option value="it">Italiano</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option></select></label>
-        </div>
-      </section>
 
       <div class="ov" hidden>
         <section class="dlg" role="dialog" aria-modal="true" aria-label="Controlla prima di inviare" tabindex="-1">
@@ -458,17 +382,15 @@
     </div>`;
 
   const $ = (s) => root.querySelector(s);
-  const app = $(".app"), fab = $(".fab"), pop = $(".pop"), toastEl = $(".toast"), out = $(".out");
+  const app = $(".app"), fab = $(".fab"), toastEl = $(".toast");
   const ov = $(".ov"), dlg = $(".dlg"), lb = $(".lb");
   const sentDocs = [];  // documenti e testi inviati da questa scheda (solo in memoria)
   if (!/Mac|iPhone|iPad/.test(navigator.platform)) $(".go kbd").textContent = "Ctrl ↵";
 
-  // lingua: quella del browser, o quella scelta nel pannello
+  // lingua: quella del browser, o quella scelta nella barra laterale
   clinLingua.watch(root);
-  const pickLang = $(".lang select"), useLang = (v) => { clinLingua.set(v); pickLang.value = clinLingua.lang; };
-  useLang(null);
-  chrome.storage.local.get("lingua").then(({ lingua }) => useLang(lingua), () => {});
-  pickLang.addEventListener("change", () => { useLang(pickLang.value); chrome.storage.local.set({ lingua: pickLang.value }).catch(() => {}); });
+  chrome.storage.local.get("lingua").then(({ lingua }) => clinLingua.set(lingua), () => {});
+  chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.lingua) clinLingua.set(c.lingua.newValue); });
 
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function svg(markup) { const t = document.createElement("template"); t.innerHTML = markup; return t.content.firstChild; }
@@ -520,27 +442,16 @@
     fab.classList.toggle("busy", busy);
     fab.classList.toggle("say", Boolean(said));
     $(".fab-l").textContent = busy ? "Clin al lavoro…" : said || (active ? "Clin attivo" : "Clin in pausa: nulla viene coperto");
-    $(".on").checked = active;
-    $(".pop-s").textContent = !active ? "In pausa: testi e file passano in chiaro" : engineNote || "Protezione attiva su questa chat";
   }
 
-  let pollTimer = 0, engineNote = "";
   async function refresh() {
     const s = await send({ op: "status" }).catch(() => null);
-    if (s?.ok) {
-      active = s.attivo;
-      const ner = s.ner?.state;
-      // lo stato del motore compare solo finche' non e' pronto, al posto del sottotitolo
-      engineNote = !s.engine ? "Motore in avvio…"
-        : ner === "ready" ? ""
-        : ner === "downloading" ? `Modello dei nomi: download ${s.ner.progress}%`
-        : ner === "loading" ? "Modello dei nomi in caricamento…"
-        : "Attivo con le sole regole (modello dei nomi assente)";
-      clearTimeout(pollTimer);
-      if (!pop.hidden && (!s.engine || ner === "loading" || ner === "downloading")) pollTimer = setTimeout(refresh, 1500);
-    }
+    if (s?.ok) active = s.attivo;
     render();
   }
+  fab.addEventListener("click", () => send({ op: "lato" }).catch(() => {}));   // Clin si usa dalla barra laterale
+  // acceso o in pausa si sceglie nella barra laterale
+  chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.attivo) { active = c.attivo.newValue !== false; render(); } });
 
   function downloadFileObj(f) {
     const blob = new Blob([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], { type: f.type });
@@ -596,73 +507,12 @@
   $(".lb-dl").addEventListener("click", () => { if (lbState?.file) downloadFileObj(lbState.file); });
   lb.addEventListener("click", (e) => { if (e.target === lb || e.target === $(".lb-b")) closeLightbox(); });
 
-  // ---------------------------------------------------------------- pannello
-  function showTab(which) {
-    for (const b of root.querySelectorAll(".seg button")) b.classList.toggle("on", b.dataset.tab === which);
-    $(".tab-ans").hidden = which !== "ans";
-    $(".tab-sent").hidden = which !== "sent";
-  }
-  $(".seg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) showTab(b.dataset.tab); });
-
-  function drawSent() {
-    $(".sent-n").textContent = sentDocs.length;
-    const list = $(".sent");
-    list.replaceChildren();
-    if (!sentDocs.length) {
-      list.append(el("p", "hint", "Ancora nulla. I file e i testi pseudonimizzati inviati da questa scheda restano qui, per rivedere che cosa ha ricevuto l’IA."));
-      return;
-    }
-    for (const d of sentDocs) {
-      const card = el("button", "sc");
-      card.type = "button";
-      let thumb;
-      if (d.pages?.length) { thumb = el("img", "sc-t"); thumb.src = d.pages[0]; thumb.alt = ""; }
-      else { thumb = el("span", "sc-t"); thumb.append(svg(d.file ? I.file : I.text)); }
-      const info = el("span");
-      info.append(Object.assign(el("span", "sc-n", d.title), { translate: false }), el("span", "sc-m", [d.time, d.pages?.length ? `${d.pages.length} pag.` : "", `${d.count} dati coperti`].filter(Boolean).join(" · ")));
-      info.style.display = "grid"; info.style.minWidth = "0";
-      card.append(thumb, info);
-      card.addEventListener("click", () => openLightbox(d));
-      list.append(card);
-    }
-  }
+  // documenti inviati da questa scheda: servono a togliere dalla risposta il nome del file citato come fonte
   function remember(entry) {
     sentDocs.unshift(entry);
     if (sentDocs.length > 20) sentDocs.length = 20;
-    drawSent();
   }
 
-  function showOut(text, empty = false) { out.translate = empty; out.textContent = text; out.classList.toggle("empty", empty); $(".copy").disabled = empty; }
-  function openPanel() {
-    ensureMounted(); theme();
-    pop.hidden = false; toastEl.hidden = true;
-    refresh(); drawSent(); restoreLast();
-  }
-  const closePanel = () => { pop.hidden = true; clearTimeout(pollTimer); };
-  fab.addEventListener("click", () => (pop.hidden ? openPanel() : closePanel()));
-  $(".pop-x").addEventListener("click", closePanel);
-  $(".on").addEventListener("change", async (e) => { active = e.target.checked; render(); await send({ op: "toggle", attivo: active }).catch(() => {}); });
-  $(".dz").addEventListener("click", () => $(".pick").click());
-  $(".pick").addEventListener("change", (e) => {
-    const files = [...(e.target.files || [])];
-    e.target.value = "";
-    if (!files.length) return;
-    closePanel();
-    handleFiles(captureFiles(files), { kind: "drop", target: composer() });
-  });
-  $(".forget").addEventListener("click", async () => {
-    await send({ op: "forget" }).catch(() => {});
-    sentDocs.length = 0; drawSent();
-    Object.keys(labels).forEach((k) => delete labels[k]);
-    lastShown = "";
-    showOut("Segnaposto e documenti inviati dimenticati.", true);
-    refresh();
-  });
-  $(".copy").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(out.textContent); toast("Copiato con i dati reali: si può incollare nella cartella clinica."); }
-    catch (_) { toast("Copia non riuscita: selezionare il testo nel pannello e copiarlo.", true); }
-  });
-  $(".last").addEventListener("click", restoreLast);
 
   // Alcuni siti (Gemini) inseriscono nella risposta il riferimento alla fonte: il nome del file
   // allegato, seguito da "+ 2". Non fa parte del testo da riportare in cartella.
@@ -694,18 +544,6 @@
            && el.parentElement.innerText.length < 20000) el = el.parentElement;
     return el && !isUser(el) ? answerText(el) : "";
   }
-  async function restore(text, emptyMsg = "Quando l’IA risponde, qui compare la risposta con i nomi e i dati veri.") {
-    if (!text.trim()) { showOut(emptyMsg, true); return; }
-    const r = await send({ op: "restore", text }).catch(() => null);
-    if (r?.ok) showOut(r.text); else showOut("Ripristino non riuscito: ricaricare la pagina e riprovare.", true);
-  }
-  let lastShown = "", watchTimer = 0;
-  function restoreLast() { const t = lastAnswer(); lastShown = t; restore(t); }
-  new MutationObserver(() => {
-    if (pop.hidden) return;
-    clearTimeout(watchTimer);
-    watchTimer = setTimeout(() => { const t = lastAnswer(); if (t !== lastShown) { lastShown = t; restore(t); } }, 900);
-  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
   // ---------------------------------------------------------------- «Completa con»: la barra laterale scrive in questa chat
   // Arriva solo testo gia' coperto e approvato dal medico (lato.js). Si invia solo se nel campo c'e' quel testo e
@@ -777,11 +615,13 @@
     if (!msg || msg.target !== "content") return;
     if (msg.op === "ci-sei") { reply({ ok: true, pronta: Boolean(campo()) && !/\/(login|log-in|signin|sign-in|auth|onboarding)\b/i.test(location.pathname) }); return; }
     if (msg.op === "smetti") { smetti = true; return; }
+    // la barra laterale chiede l'ultima risposta (la rimette in chiaro lei) o fa dimenticare i segnaposto
+    if (msg.op === "ultima") { reply({ ok: true, testo: lastAnswer() }); return; }
+    if (msg.op === "dimentica") { sentDocs.length = 0; Object.keys(labels).forEach((k) => delete labels[k]); reply({ ok: true }); return; }
     if (msg.op === "scrivi") {
       scriviQui(msg).then((x) => reply({ ok: true, ...x }), (e) => reply({ ok: false, error: String(e.message || e) }));
       return true;
     }
-    if (msg.op === "panel") { openPanel(); reply({ ok: true }); }
     else if (msg.op === "progress" && rv) setProgress(msg.step, msg.pct);
   });
 
@@ -1015,7 +855,7 @@
 
   function openDialog() {
     ensureMounted(); theme();
-    closePanel(); toastEl.hidden = true;
+    toastEl.hidden = true;
     dlg.classList.toggle("text", rv.op === "anonymize");
     dlg.classList.remove("updating");
     $(".dlg-s").textContent = rv.label;
@@ -1371,7 +1211,6 @@
     if (e.key === "Escape") {
       if (!lb.hidden) closeLightbox();
       else if (rv && !ov.hidden) cancel();
-      else if (!pop.hidden) closePanel();
     } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && rv && !ov.hidden && !$(".go").disabled) {
       e.preventDefault();
       commit();
@@ -1480,8 +1319,7 @@
     const mine = inClin(e);  // rilasciato sul pannello di Clin: il file va consegnato al campo della chat
     const target = mine ? composer() : e.target;
     stop(e);
-    if (mine) closePanel();
-    else for (const t of ["dragleave", "dragend"]) {
+    if (!mine) for (const t of ["dragleave", "dragend"]) {
       try { target.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })); } catch (_) {}
     }
     handleFiles(captured, { kind: "drop", target });

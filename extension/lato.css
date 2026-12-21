@@ -183,3 +183,14 @@ fieldset { display: grid; gap: 12px; min-width: 0; margin: 6px 0; padding: 0; bo
 #annuncio { display: grid; gap: 10px; justify-items: start; } #annuncio[hidden] { display: none; } #annuncio p { margin: 0; overflow-wrap: anywhere; }
 #chi { margin: 10px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--bg2); } #chi label { display: block; margin-bottom: 6px; font-size: 13.5px; font-weight: 500; } #chi input { width: 100%; background: var(--bg); }
 #chi .nota { margin: 6px 0 0; } #chi.dubbio { background: var(--warn-bg); } #chi.dubbio .nota { color: var(--warn); }
+
+/* questa chat: acceso o in pausa, risposta con i nomi veri */
+#chat { display: grid; gap: 8px; margin: 0 0 18px; padding: 12px; border-radius: 14px; background: var(--bg2); }
+.chat-riga { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.chat-riga b { display: block; font-weight: 550; }
+.chat-riga small { display: block; font-size: 12px; color: var(--ink3); }
+#chat .b { background: var(--bg); }
+#chat .b.pri { background: var(--acc); }
+.chat-testo { max-height: 260px; overflow: auto; margin-bottom: 8px; padding: 10px 12px; border-radius: 10px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.lingua { margin: 18px 0 6px; color: var(--ink2); }
+.lingua select { width: auto; padding: 6px 10px; border: 0; border-radius: 9px; background: var(--bg2); color: var(--ink); font: inherit; }

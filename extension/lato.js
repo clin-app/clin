@@ -308,8 +308,10 @@ $("#leggi-sezioni").addEventListener("click", async () => {
 const PAGINE = { origins: ["https://*/*", "http://*/*"] };
 const inVista = async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
 async function leggiQuesta() {
-  if (!(await chrome.permissions.contains(PAGINE)) && !(await chrome.permissions.request(PAGINE).catch(() => false))) { avvisa("Senza il permesso del browser Clin non può leggere la pagina."); return; }
+  // la richiesta parte prima di qualsiasi await: Chrome la accetta solo durante il clic (se il permesso c'e' gia', risponde si' e basta)
+  const permesso = chrome.permissions.request(PAGINE).catch(() => false);
   const tab = await inVista();
+  if (!(await permesso)) { avvisa("Senza il permesso del browser Clin non può leggere la pagina."); return; }
   if (tab) await leggi(tab);
 }
 $("#piu-pagina").addEventListener("click", leggiQuesta);
@@ -318,12 +320,42 @@ $("#piu-pagina").addEventListener("click", leggiQuesta);
 const aggiornaVista = async () => {
   const tab = await inVista().catch(() => null);
   $("#pagina-ora").textContent = tab?.title || "";
+  mostraChat(tab);
   if (tab && !leggendo && schermo === "raccogli" && fonti.some((f) => f.dietro && !f.parte && f.tab === tab.id && f.sito === tab.url)) leggi(tab);
 };
 chrome.tabs.onActivated.addListener(aggiornaVista);
 chrome.tabs.onUpdated.addListener((_, c) => { if (c.title || c.status === "complete") aggiornaVista(); });
 chrome.windows.onFocusChanged.addListener(aggiornaVista);
 aggiornaVista();
+
+// questa chat: Clin acceso o in pausa, e l'ultima risposta dell'IA con i nomi veri (solo qui, la chat non la vede)
+const SITI_CHAT = chrome.runtime.getManifest().content_scripts[0].matches.map((m) => new URL(m.replace(/\*$/, "")));
+const suChat = (url) => { try { const u = new URL(url); return SITI_CHAT.some((m) => m.protocol === u.protocol && m.hostname === u.hostname); } catch (_) { return false; } };
+let tabChat = null;
+async function mostraChat(tab) {
+  const chat = tab && suChat(tab.url) ? tab.id : null;
+  if (chat !== tabChat) { tabChat = chat; $("#chat-out").hidden = true; }
+  $("#chat").hidden = !chat;
+  if (chat) disegnaChat((await chrome.storage.local.get("attivo")).attivo !== false);
+}
+const disegnaChat = (on) => { $("#chat-on").checked = on; $("#chat-stato").textContent = on ? "Copre testi e file prima dell’invio" : "In pausa: testi e file passano in chiaro"; };
+$("#chat-on").addEventListener("change", (e) => { disegnaChat(e.target.checked); send({ op: "toggle", attivo: e.target.checked }).catch(() => {}); });
+$("#chat-risposta").addEventListener("click", async () => {
+  const r = await chrome.tabs.sendMessage(tabChat, { target: "content", op: "ultima" }).catch(() => null);
+  if (!r) { avvisa("Ricaricare la pagina della chat, poi riprovare."); return; }
+  if (!r.testo?.trim()) { avvisa("Ancora nessuna risposta in questa chat."); return; }
+  const v = await send({ op: "restore", text: r.testo }).catch(() => null);
+  if (!v?.ok) { avvisa("Non riesco a rimettere i nomi: ricaricare la pagina e riprovare."); return; }
+  avvisa(""); $("#chat-out .chat-testo").textContent = v.text; $("#chat-out").hidden = false;
+});
+$("#chat-copia").addEventListener("click", async () => {
+  await navigator.clipboard.writeText($("#chat-out .chat-testo").textContent).then(() => avvisa("Copiato con i nomi veri."), () => avvisa("Copia non riuscita: selezionare il testo e copiarlo."));
+});
+$("#chat-dimentica").addEventListener("click", async () => {
+  await send({ op: "forget" }).catch(() => {});
+  if (tabChat) await chrome.tabs.sendMessage(tabChat, { target: "content", op: "dimentica" }).catch(() => {});
+  $("#chat-out").hidden = true; avvisa("Segnaposto dimenticati.");
+});
 
 // altre schede dello stesso sito
 $("#piu-schede").addEventListener("click", async () => {
@@ -802,11 +834,14 @@ for (const come of ["crea", "accedi"]) $("#" + come).addEventListener("click", (
 const arrivo = (s) => { if (s && s.t !== prossimo) { prossimo = s.t; if (schermo === "raccogli") leggi(s); } };
 chrome.storage.onChanged.addListener((c, area) => {
   if (area === "session" && c.scheda) arrivo(c.scheda.newValue);
-  if (area === "local" && c.lingua) clinLingua.set(c.lingua.newValue);
+  if (area === "local" && c.lingua) { clinLingua.set(c.lingua.newValue); $("#lingua").value = clinLingua.lang; }
+  if (area === "local" && c.attivo && tabChat) disegnaChat(c.attivo.newValue !== false);
   if (area === "local" && c.conto) { conto = c.conto.newValue || null; if (conf?.tipo === "clin") collegaClin(); porta(); }   // uscito altrove o accesso scaduto
 });
 const { lingua } = await chrome.storage.local.get("lingua");
 clinLingua.set(lingua); clinLingua.watch(document.body); document.documentElement.lang = clinLingua.lang;
+$("#lingua").value = clinLingua.lang;
+$("#lingua").addEventListener("change", (e) => chrome.storage.local.set({ lingua: e.target.value }));
 mostra("raccogli"); disegnaFonti();
 await porta();
 await carica();

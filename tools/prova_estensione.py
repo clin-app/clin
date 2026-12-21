@@ -172,15 +172,25 @@ async def main():
         print("  consegnato:", await page.evaluate("[...document.querySelector('#f').files].map(f => f.name + ' ' + f.size)"))
         await asyncio.sleep(.5)
         await page.screenshot(path=str(SP / "shot_toast_.png"))
-        # D: pannello
-        await page.locator(".fab").click(); await asyncio.sleep(2.5)
-        print("D pannello:", (await page.locator(".out").inner_text())[:90], "|", await page.locator(".pop-s").inner_text())
-        await page.screenshot(path=str(SP / "shot_panel_.png"))
-        await page.locator(".seg button").nth(1).click(); await asyncio.sleep(.3)
-        await page.screenshot(path=str(SP / "shot_sent_.png"))
-        print("  inviati:", await page.locator(".sc").count())
+        # D: niente pannello nella chat; la barra laterale mostra «Clin su questa chat» e rimette i nomi nella risposta
+        assert await page.evaluate(f"!{R}.querySelector('.pop')"), "il vecchio pannello e' ancora nella pagina"
+        await page.evaluate("""() => { const d = document.createElement('div'); d.setAttribute('data-message-author-role', 'assistant');
+            d.textContent = 'Gentile collega, [PAZIENTE_1] sta meglio.'; document.body.append(d); }""")
+        lato = await ctx.new_page(); await lato.goto(sw.url.rsplit("/", 1)[0] + "/lato.html"); await page.bring_to_front()
+        await lato.locator("#chat").wait_for(state="visible", timeout=15000)
+        assert await lato.locator("#chat-on").is_checked()
+        await lato.locator("#chat-risposta").click()
+        await lato.locator("#chat-out").wait_for(state="visible", timeout=15000)
+        chiaro = await lato.locator("#chat-out .chat-testo").inner_text(); print("D risposta con i nomi veri:", chiaro)
+        assert "[PAZIENTE_1]" not in chiaro and "Gentile collega" in chiaro, chiaro
+        await lato.screenshot(path=str(SP / "shot_lato_chat_.png"))
+        await lato.locator("#chat-on").click()                 # in pausa dalla barra: il pulsante nella chat lo dice
+        await page.wait_for_function(f"{R}.querySelector('.fab').classList.contains('off')", timeout=5000)
+        await lato.locator("#chat-on").click()
+        await page.wait_for_function(f"!{R}.querySelector('.fab').classList.contains('off')", timeout=5000)
+        await page.evaluate("document.querySelector('[data-message-author-role=assistant]').remove()")
+        await lato.close(); await page.bring_to_front()
         # E: stretto
-        await page.locator(".pop-x").click()
         await page.set_viewport_size({"width": 700, "height": 800})
         await page.evaluate(PASTE, TXT)
         await page.locator(".dlg-b").wait_for(state="visible", timeout=120000)
@@ -247,11 +257,11 @@ async def main():
                 await page.locator(".undo").click(); await wait("[PAZIENTE_1]")
                 assert "[CASO_A_1]" not in await pills()
                 await page.locator(".redo").click(); await wait("[CASO_A_1]")
-                await page.evaluate(f"(() => {{ const s = {R}.querySelector('.lang select'); s.value = 'de'; s.dispatchEvent(new Event('change')); }})()")
+                await ep.evaluate("chrome.storage.local.set({lingua: 'de'})")
                 await page.wait_for_function(f"{R}.querySelector('.go').textContent.includes('darf zur KI')", timeout=5000)
                 assert "Rossi" in " ".join(await page.locator(".it-v").all_inner_texts())
                 await page.screenshot(path=str(SP / "shot_tedesco_.png"))
-                await page.evaluate(f"(() => {{ const s = {R}.querySelector('.lang select'); s.value = 'it'; s.dispatchEvent(new Event('change')); }})()")
+                await ep.evaluate("chrome.storage.local.set({lingua: 'it'})")
             await page.locator(".go").click()
             await page.wait_for_function("document.querySelector('#f').files.length === 1", timeout=30000)
             print("I consegnato:", await page.evaluate("document.querySelector('#f').files[0].name"))

@@ -14,7 +14,7 @@ from pathlib import Path
 EXT = Path(__file__).resolve().parent
 WEB = EXT.parent / "web" / "dist"
 DIST = EXT / "dist"
-FILES = ["manifest.json", "background.js", "content.js", "offscreen.html", "offscreen.js", "ner.js", "ponte.js", "popup.html", "popup.js",
+FILES = ["manifest.json", "background.js", "content.js", "offscreen.html", "offscreen.js", "ner.js", "ponte.js",
          "lato.html", "lato.css", "lato.js", "ia.js", "pagina.js", "criteri.json"]
 
 import hashlib

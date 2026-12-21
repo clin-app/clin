@@ -254,13 +254,11 @@ Per chi usa le chat IA nel browser (per esempio sul PC del reparto), l'estension
   modello restano in memoria): ogni correzione ricalcola solo la copertura, in una
   frazione di secondo. Le pagine scansionate si leggono in parallelo (fino a 3 worker
   OCR) e il modello usa più thread (il documento del motore è cross-origin isolated);
-- il pulsante **Clin** in basso a destra apre il pannello: scelta di un file, l'ultima
-  risposta dell'IA (o il testo selezionato) con i dati reali e «Copia», l'elenco di ciò
-  che è stato inviato da quella scheda. L'interfaccia segue il tema chiaro o scuro
-  della pagina;
-- il pannello è in uno shadow DOM chiuso: il sito della chat non può leggere i nomi
-  ripristinati. La tabella dei segnaposto sta in `chrome.storage.session` (solo in
-  memoria, cancellata alla chiusura del browser);
+- l'icona di Clin e il pulsante **Clin** in basso a destra aprono la barra laterale: lì
+  «Clin su questa chat» (acceso o in pausa) e l'ultima risposta dell'IA con i dati reali
+  e «Copia», fuori dalla pagina: il sito della chat non può leggere i nomi ripristinati.
+  La tabella dei segnaposto sta in `chrome.storage.session` (solo in memoria, cancellata
+  alla chiusura del browser);
 - l'IA riceve **i file stessi** con i dati coperti: PDF ridisegnati con riquadri che
   riportano il segnaposto (più un livello di testo invisibile già pseudonimizzato),
   foto senza EXIF, Word con i segnaposto, Excel e CSV con pseudonimi per colonna;

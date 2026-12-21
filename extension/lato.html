@@ -34,6 +34,11 @@
 <!-- 1. Raccogli -->
 <main data-s="raccogli">
   <div class="corpo">
+    <section id="chat" hidden>
+      <label class="chat-riga"><span><b>Clin su questa chat</b><small id="chat-stato"></small></span><input type="checkbox" class="sw" id="chat-on" role="switch" aria-label="Clin su questa chat"></label>
+      <button class="b" id="chat-risposta" type="button">Risposta con i nomi veri</button>
+      <div id="chat-out" hidden><div class="chat-testo" translate="no"></div><div class="riga"><button class="b pri largo" id="chat-copia" type="button">Copia</button><button class="b" id="chat-dimentica" type="button">Dimentica</button></div></div>
+    </section>
     <h1>Che cosa devo scrivere?</h1>
     <textarea id="richiesta" rows="4" aria-label="Che cosa devo scrivere?" placeholder="Scrivimi la lettera di dimissione di questo paziente"></textarea>
     <div class="idee">
@@ -152,6 +157,7 @@
     <div class="riga"><button class="b" id="ia-chiudi" type="button">Indietro</button><button class="b pri largo" id="ia-salva" type="submit">Prova e salva</button></div>
     <p class="nota centro">La prova non invia alcun testo.</p>
   </form>
+  <label class="chat-riga lingua">Lingua<select id="lingua" aria-label="Lingua" translate="no"><option value="it">Italiano</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option></select></label>
   <details id="conto">
     <summary>Account Clin <span>della struttura</span></summary>
     <form id="conto-fuori">
