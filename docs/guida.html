@@ -196,6 +196,50 @@
       <div class="callout"><b>Da sapere.</b> La bozza è scritta da un’IA e va letta, corretta e firmata dal medico. Il controllo automatico trova numeri e codici sospetti, non gli errori di ragionamento clinico.</div>
     </section>
 
+    <section id="consegne">
+      <h2>Consegne al cambio turno</h2>
+      <p>Shifter è un’app web a sé (<code>docs/consegne/</code>), pensata per il telefono e installabile sulla schermata Home. Ascolta il passaggio di consegne medico o infermieristico e restituisce note per paziente, tutte modificabili. Riconoscimento vocale e scrittura delle note girano nel browser del dispositivo.</p>
+      <h3 id="consegne-flusso">Dalla voce alle note</h3>
+      <table>
+        <thead><tr><th>Passaggio</th><th>Che cosa fa</th></tr></thead>
+        <tbody>
+          <tr><td>Cattura</td><td>Microfono a 16 kHz, mono. Riduzione del rumore e guadagno automatico del browser, filtro passa-alto a 90 Hz contro rombi e colpi sul tavolo</td></tr>
+          <tr><td>Taglio</td><td>Il parlato è diviso in pezzi da 6 a 27 secondi, tagliati sulle pause; i pezzi senza voce non si trascrivono. Ogni pezzo, pause comprese, è scritto sul dispositivo prima di essere trascritto e ci resta: è la registrazione che si riascolta dalle note</td></tr>
+          <tr><td>Trascrizione</td><td>Whisper nel browser (transformers.js, WebGPU; WebAssembly dove manca), in italiano, mentre si registra. Le frasi che Whisper inventa sul silenzio si scartano</td></tr>
+          <tr><td>Attribuzione</td><td>In codice, senza modello, frase per frase. Tre «ascolti» sempre attivi: <b>reparto</b> (annunciato una volta, resta valido finché non se ne annuncia un altro; un reparto solo citato, come «l’ho chiesto in cardiologia», non lo cambia), <b>letto</b> («letto 12», «al 12», «stanza 3 letto 2», numeri anche in lettere) e <b>nome e cognome</b> (dopo la prima volta basta il cognome). Una frase senza indizi resta al paziente di cui si stava parlando; lo stesso numero di letto in due reparti sono due pazienti; un cognome già sentito riporta a quel paziente anche se nel frattempo si è passati a un altro reparto</td></tr>
+          <tr><td>Riscrittura</td><td>Un modello di linguaggio piccolo riceve le frasi di un solo paziente per volta e le riscrive in righe <code>CATEGORIA: testo</code>. Non decide a chi appartengono: non può spostarle</td></tr>
+          <tr><td>Fusione</td><td>Le righe si raggruppano per reparto e letto; il nome più completo sentito vale per tutte; i doppioni si uniscono</td></tr>
+          <tr><td>Rete di sicurezza</td><td>Una nota riscritta resta solo se è fatta di parole e numeri (anche in lettere) realmente detti in quel tratto; altrimenti si scarta. Ogni frase detta che nessuna nota copre torna così com’è. Allergie, rischio di caduta, isolamento e digiuno vanno sempre in Attenzione. Per ogni nota si può rileggere il tratto di trascrizione da cui viene</td></tr>
+        </tbody>
+      </table>
+      <p>Mentre ascolta e mentre prepara le note l’app mostra un’onda fatta di caratteri: in ascolto segue il volume della voce, così si vede che il microfono sente; resta ferma se il sistema chiede meno movimento.</p>
+      <p>Ogni paziente ha Reparto, Letto, Nome e cognome, tutti correggibili. Categorie delle note: Attenzione, Situazione, Terapia, Da fare (con spunta). Le cose che riguardano tutto il reparto stanno nella scheda «Generale». Se nessuno nomina il reparto, vale l’ultimo scritto su quel telefono. Se il modello non parte o non scrive righe valide, restano le frasi così come sono state dette: nulla va perso.</p>
+      <h3 id="consegne-modelli">Modelli secondo il dispositivo</h3>
+      <table>
+        <thead><tr><th>Dispositivo</th><th>Voce</th><th>Note</th><th>Da scaricare</th></tr></thead>
+        <tbody>
+          <tr><td>Telefono con WebGPU</td><td>Whisper small</td><td>Qwen3.5 0.8B</td><td>circa 0,9 GB</td></tr>
+          <tr><td>Telefono con almeno 8 GB di memoria</td><td>Whisper small</td><td>Qwen3 1.7B</td><td>circa 1,8 GB</td></tr>
+          <tr><td>Computer con WebGPU</td><td>Whisper large-v3-turbo</td><td>Qwen3 1.7B</td><td>circa 3 GB</td></tr>
+          <tr><td>Senza WebGPU</td><td>Whisper base</td><td>frasi come dette</td><td>circa 80 MB</td></tr>
+        </tbody>
+      </table>
+      <p>La scelta è automatica e si può cambiare in Impostazioni («Qualità»). Voce e note non stanno in memoria insieme: finita la trascrizione il primo modello viene liberato. MedGemma 2 non è usato: la versione più piccola pesa 4,7 GB e non entra nel browser di un telefono.</p>
+      <h3 id="consegne-dati">Dove stanno i dati</h3>
+      <ul>
+        <li><b>Sul dispositivo</b>: consegne, trascrizioni e audio nell’archivio del browser (IndexedDB). L’audio (16 kHz, mono, 16 bit: circa 115 MB per ora) resta insieme alle note e si riascolta da «Registrazione audio», in fondo alle note. Non viene mai eliminato da solo: «Elimina queste consegne» chiede se eliminare note e audio oppure solo le note; nel secondo caso le consegne restano in elenco come «solo audio».</li>
+        <li><b>Rete</b>: la pagina può collegarsi solo a sé stessa e a <code>huggingface.co</code>, da cui scarica i modelli la prima volta. Nessun dato viene inviato. Dopo la preparazione l’app funziona senza rete.</li>
+        <li><b>Nomi in chiaro</b>: le note contengono cognomi e dati clinici. Vanno trattate come la cartella: telefono con blocco, niente condivisione fuori dai canali dell’ospedale.</li>
+      </ul>
+      <h3 id="consegne-limiti">Limiti</h3>
+      <ul>
+        <li><b>Schermo bloccato</b>: un’app web non può registrare a telefono bloccato. L’app tiene lo schermo acceso e offre «Schermo nero» per la tasca. Se l’ascolto si interrompe, le note lo dicono con minuto e durata. Per registrare a telefono bloccato si usa il registratore del telefono e poi «Usa una registrazione»: su Android anche da «Condividi» nel registratore (l’app è un destinatario di condivisione), su iPhone salvando il memo vocale in File. Per iPhone c’è anche un guscio nativo da compilare con Xcode (<code>ios/shifter/</code>, non ancora distribuito): la stessa app in una web view, con la registrazione affidata al sistema, che continua a telefono bloccato. A note pronte l’audio è quello conservato dall’app, come nel browser.</li>
+        <li><b>Rumore e voci sovrapposte</b> peggiorano la trascrizione, soprattutto sui nomi dei farmaci; il modello più piccolo sbaglia più spesso. Le note sono un aiuto e vanno rilette da chi prende il turno.</li>
+        <li>Non è un dispositivo medico e non sostituisce la consegna scritta prevista dalla struttura.</li>
+      </ul>
+      <p>Prove della logica di attribuzione: <code>node --test tests/consegne.test.mjs</code>.</p>
+    </section>
+
     <!-- ===================================================== 2 -->
     <section id="riconoscimento">
       <h2>Riconoscimento dei dati</h2>

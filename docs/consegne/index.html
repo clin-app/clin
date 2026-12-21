@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Voce, trascrizione e note restano sul dispositivo. L'unica connessione permessa verso l'esterno è lo scaricamento dei modelli da huggingface.co, la prima volta. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://*.xethub.hf.co; img-src 'self' blob: data:; style-src 'self'; font-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f5f5f4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Consegne">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Shifter</title>
+<meta name="description" content="Shifter ascolta il passaggio di consegne in reparto e lo riordina in note per paziente. Tutto sul dispositivo, anche offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="stile.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./" aria-label="Shifter">
+    <img src="logo.svg" alt="" width="34" height="34">
+    <span class="brand-txt"><b><mark>Shifter</mark></b><span class="sub">Sul dispositivo, anche offline</span></span>
+  </a>
+  <button class="btn piccolo" id="indietro" type="button" hidden>Tutte</button>
+</header>
+
+<main>
+  <!-- ------------------------------------------------ inizio -->
+  <section id="casa">
+    <div class="card centro">
+      <button class="rec" id="registra" type="button" aria-label="Registra le consegne"><span></span></button>
+      <h1>Registra le consegne</h1>
+      <p class="text-2" id="stato">Preparazione…</p>
+      <div class="barra" id="barra" hidden><i></i></div>
+      <button class="btn-accent" id="prepara" type="button" hidden>Prepara l’app</button>
+      <label class="btn" for="file">Usa una registrazione</label>
+      <input id="file" type="file" accept="audio/*,video/mp4,.m4a,.mp3,.wav,.ogg,.webm" hidden>
+    </div>
+
+    <p class="eyebrow" id="elenco-titolo" hidden>Consegne salvate</p>
+    <ul class="elenco" id="elenco"></ul>
+
+    <details class="card impostazioni">
+      <summary>Impostazioni</summary>
+      <label class="campo">Qualità
+        <select id="livello">
+          <option value="">Automatica</option>
+          <option value="base">Essenziale</option>
+          <option value="leggero">Leggera</option>
+          <option value="medio">Media</option>
+          <option value="pieno">Massima</option>
+        </select>
+      </label>
+      <p class="hint" id="dispositivo"></p>
+      <button class="btn" id="installa" type="button" hidden>Aggiungi alla schermata Home</button>
+      <p class="hint" id="installa-ios" hidden>Per averla come app: Condividi, poi «Aggiungi alla schermata Home».</p>
+      <button class="btn" id="svuota" type="button">Libera spazio</button>
+    </details>
+  </section>
+
+  <!-- ------------------------------------------------ ascolto -->
+  <section id="ascolto" hidden>
+    <div class="card centro">
+      <p class="eyebrow" id="asc-stato">In ascolto</p>
+      <p class="tempo" id="tempo">00:00</p>
+      <pre class="onda" id="asc-onda" aria-hidden="true"></pre>
+      <p class="vivo" id="vivo" aria-live="polite"></p>
+      <p class="hint" id="asc-coda"></p>
+    </div>
+    <div class="row">
+      <button class="btn" id="pausa" type="button">Pausa</button>
+      <button class="btn" id="tasca" type="button">Schermo nero</button>
+    </div>
+    <button class="btn-accent" id="fine" type="button">Fine, prepara le note</button>
+    <p class="hint centro-t">Tieni l’app aperta. «Schermo nero» per metterlo in tasca.</p>
+  </section>
+
+  <!-- ------------------------------------------------ elaborazione -->
+  <section id="lavoro" hidden>
+    <div class="card centro">
+      <pre class="onda" id="lav-onda" aria-hidden="true"></pre>
+      <h1 id="lav-titolo">Preparo le note</h1>
+      <p class="text-2" id="lav-stato" aria-live="polite"></p>
+      <div class="barra" id="lav-barra"><i></i></div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------ note -->
+  <section id="report" hidden>
+    <header class="tab-head">
+      <input class="titolo" id="rep-titolo" aria-label="Titolo" placeholder="Titolo">
+      <p class="text-2" id="rep-sotto"></p>
+    </header>
+    <p class="avviso" id="rep-avviso" hidden></p>
+    <div id="pazienti"></div>
+    <button class="btn btn-wide" id="piu-paziente" type="button">Aggiungi un paziente</button>
+    <div class="row">
+      <button class="btn-accent" id="condividi" type="button">Condividi</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="copia" type="button">Copia</button>
+      <button class="btn" id="stampa" type="button">Stampa</button>
+    </div>
+    <details class="card" id="trascr">
+      <summary>Trascrizione</summary>
+      <textarea id="trascr-testo" rows="10" aria-label="Trascrizione"></textarea>
+      <button class="btn btn-wide" id="rigenera" type="button">Rifai le note dalla trascrizione</button>
+    </details>
+    <details class="card" id="audio" hidden>
+      <summary>Registrazione audio</summary>
+      <audio id="audio-suono" controls preload="none"></audio>
+      <p class="hint">Resta su questo dispositivo finché non la elimini.</p>
+    </details>
+    <button class="btn-danger btn-wide" id="elimina" type="button">Elimina queste consegne</button>
+  </section>
+</main>
+
+<dialog id="scheda">
+  <form method="dialog">
+    <p class="eyebrow">Nota</p>
+    <div class="chips" id="sch-cat"></div>
+    <label class="campo">Paziente <select id="sch-paz"></select></label>
+    <p class="eyebrow" id="sch-fonte-t">Da dove viene</p>
+    <p class="fonte" id="sch-fonte"></p>
+    <div class="row">
+      <button class="btn-danger" id="sch-elimina" type="button">Elimina</button>
+      <button class="btn-dark" value="ok">Fatto</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="via">
+  <form method="dialog">
+    <p class="eyebrow">Eliminare queste consegne?</p>
+    <p class="text-2">C’è anche la registrazione audio.</p>
+    <button class="btn-danger btn-wide" value="tutto">Elimina note e audio</button>
+    <button class="btn btn-wide" id="via-note" value="note">Elimina le note, conserva l’audio</button>
+    <button class="btn-dark btn-wide" value="" autofocus>Annulla</button>
+  </form>
+</dialog>
+
+<div id="nero" hidden><p id="nero-tempo">00:00</p><p>In ascolto · toccare due volte per tornare</p></div>
+<p class="toast" id="toast" role="status" hidden></p>
+</body>
+</html>

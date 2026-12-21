@@ -68,6 +68,27 @@ class TestDocumentazione(unittest.TestCase):
             body = home.split(f'id="{sec}">', 1)[1].split("</section>", 1)[0]
             self.assertIn('class="btn-deep" href="guida.html#', body, f"sezione {sec} senza «Approfondisci»")
 
+    def test_consegne(self):
+        """Shifter (consegne al cambio turno): i file elencati dal service worker esistono, i modelli usati sono nella guida, la pagina non nomina i modelli."""
+        base = ROOT / "docs" / "consegne"
+        elenco = json.loads(re.search(r"const FILE = (\[.*?\]);", read("docs/consegne/sw.js"), re.S).group(1))
+        self.assertFalse([f for f in elenco if f != "./" and not (base / f).exists()], "file elencati in sw.js ma assenti")
+        capitolo = read(GUIDA).split('<section id="consegne">')[1].split("</section>")[0]
+        for modello in set(re.findall(r'"onnx-community/([\w.-]+)"', read("docs/consegne/logica.js"))):
+            nome = modello.replace("-ONNX", "").replace("-Text", "").replace("-", " ").lower()
+            self.assertIn(nome, capitolo.replace("-", " ").lower(), f"modello da descrivere nella guida (Consegne): {modello}")
+        self.assertNotRegex(re.sub(r"<!--.*?-->|<meta[^>]*>", "", read("docs/consegne/index.html"), flags=re.S).lower(), r"modell|whisper|\bllm\b", "niente termini tecnici nell'interfaccia")
+        self.assertIn('href="consegne/"', read(HOME))
+        # l'audio resta con le note e si elimina solo per scelta: la pagina lo offre, la guida lo dice
+        pagina = read("docs/consegne/index.html")
+        for testo in ("Registrazione audio", "Elimina le note, conserva l’audio"):
+            self.assertIn(testo, pagina)
+        self.assertIn("«Registrazione audio»", capitolo); self.assertIn("solo audio", capitolo)
+        # guscio per iPhone: descritto nella guida e nel README, e fatto con l'app web così com'è (nessuna copia)
+        self.assertIn("ios/shifter/", capitolo)
+        self.assertIn("ios/shifter/README.md", read("README.md"))
+        self.assertIn("path: ../../docs/consegne", read("ios/shifter/project.yml"))
+
     def test_formati_supportati(self):
         """Ogni formato che le copie accettano e' citato nella guida tecnica."""
         names = {".pdf": "PDF", ".docx": "Word", ".pptx": "PowerPoint", ".xlsx": "Excel", ".csv": "CSV",

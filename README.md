@@ -120,6 +120,26 @@ Senza riga di comando: `python3 clin.py` apre l'applicazione grafica.
 
 ---
 
+## Consegne al cambio turno
+
+**Shifter** (`docs/consegne/`) è un'app web per il telefono che ascolta il
+passaggio di consegne e lo riordina in note per paziente: situazione, terapia,
+cose da fare, avvisi. Riconoscimento vocale (Whisper) e modello di linguaggio
+girano nel browser con transformers.js; dopo la prima preparazione funziona
+senza rete e nessun dato lascia il dispositivo. La registrazione resta sul
+dispositivo con le note, si riascolta, e si elimina solo per scelta. Dettagli nella
+[guida tecnica](docs/guida.html#consegne).
+
+Per registrare a iPhone bloccato c'è un guscio nativo da compilare con Xcode:
+[`ios/shifter/`](ios/shifter/README.md).
+
+```bash
+node --test tests/consegne.test.mjs      # logica di attribuzione al paziente
+python3 tools/consegne_icone.py          # icone dal logo
+```
+
+---
+
 ## Sul telefono
 
 Clin funziona anche come **app web installabile** su iPhone e Android. Tutta
