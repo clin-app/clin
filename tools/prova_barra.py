@@ -66,9 +66,11 @@ BOZZA = ("```\n=== DOCUMENTO ===\nGentile collega,\nsi dimette [PERSONA_1], rico
 CHAT_FINTA = """<!doctype html><meta charset="utf-8"><title>ChatGPT</title><main><ol aria-label="Conversazione"></ol><form><textarea placeholder="Chiedi a ChatGPT" rows="3"></textarea>
 <button type="button" aria-label="Invia messaggio">Su</button></form></main><script>
 const campo = document.querySelector("textarea"), lista = document.querySelector("ol"), tasto = document.querySelector("button"), riga = (chi, dentro) => { const li = document.createElement("li"); li.dataset.messageRole = chi; li.append(dentro); lista.append(li); };
-tasto.onclick = () => { const ruolo = campo.value.includes("[PAZIENTE_1]"), p = document.createElement("p"); p.textContent = campo.value; riga("user", p); campo.value = ""; history.pushState(0, "", "/uc/prova"); tasto.ariaLabel = "Interrompi generazione";
+const manda = () => { const ruolo = campo.value.includes("[PAZIENTE_1]"), p = document.createElement("p"); p.textContent = campo.value; riga("user", p); campo.value = ""; history.pushState(0, "", "/uc/prova"); tasto.ariaLabel = "Interrompi generazione";
   const b = document.createElement("div"), c = document.createElement("code"), pre = document.createElement("pre"); b.dataset.assistantMarkdownRoot = ""; pre.append(c); b.append(pre); riga("assistant", b);
   const t = ruolo ? TESTO.replaceAll("[PERSONA_1]", "[PAZIENTE_1]") : TESTO; let i = 0; const g = setInterval(() => { c.textContent = t.slice(0, i += 12); if (i >= t.length) { clearInterval(g); if (!RESTA) tasto.ariaLabel = "Invia messaggio"; } }, 30); };
+// «sordo» come Gemini a volte: il clic sul tasto non parte, Invio si'
+tasto.onclick = () => false /*SORDO*/ || manda(); campo.addEventListener("keydown", (e) => e.key === "Enter" && !e.shiftKey && manda());
 </script>"""
 
 
@@ -155,7 +157,7 @@ async def main():
         await pg.click("#piu-schede"); await pg.click("#schede button:has-text('Terapia')")
         await attendi(pg, "document.querySelectorAll('#fonti li').length === 2")
         await pg.fill("#richiesta", "Scrivimi la lettera di dimissione di Mario Rossi")
-        await pg.click("#stile label:has([value=si])"); await pg.click("#avanti"); assert "oppure rispondere No" in await pg.inner_text("#avviso")      # Sì senza esempio: lo chiede
+        await pg.click("#piu-stile"); await pg.click("#avanti"); assert "oppure toglierlo" in await pg.inner_text("#avviso")      # esempio chiesto ma vuoto: lo chiede
         (SP / "esempio.txt").write_text("Gentile collega,\nsi dimette la sig.ra Carla Verdi, nata il 04/05/1941, in buon compenso.", encoding="utf-8")
         await pg.set_input_files("#esempio-file", str(SP / "esempio.txt")); await pg.wait_for_selector("#esempio-via:visible")
         assert await pg.input_value("#paziente") == "Mario Rossi", await pg.inner_text("#chi")      # letto dall'intestazione della cartella
@@ -270,8 +272,8 @@ async def main():
         assert "Refertato da Dott. [MEDICO_" in coperto and "Paziente: [PAZIENTE_" in coperto and "ipocinesia apicale" in coperto and "Rossi" not in coperto and "12/03/1958" not in coperto and "Verdi" not in coperto
         await pg.click("#indietro"); await pg.evaluate("document.querySelectorAll('#fonti li button[title=Togli]').forEach((b) => b.click())"); await t.close()
 
-        # materiale lungo: va tutto nel messaggio, senza allegati
-        pagina = CHAT_FINTA.replace("TESTO", json.dumps(BOZZA.replace("```", "").strip())).replace("RESTA", "false")
+        # materiale lungo: va tutto nel messaggio, senza allegati; la chat ignora il clic sul tasto e parte con Invio
+        pagina = CHAT_FINTA.replace("TESTO", json.dumps(BOZZA.replace("```", "").strip())).replace("RESTA", "false").replace("false /*SORDO*/", "true")
         await ctx.route("https://chatgpt.com/**", (lambda p: lambda r: r.fulfill(content_type="text/html", body=p))(pagina))
         await pg.set_input_files("#file", str(SP / "diario.txt")); await pg.wait_for_selector("#fonti li")
         await pg.fill("#richiesta", "Sintesi del ricovero di Mario Rossi"); await pg.click("#avanti")

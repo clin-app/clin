@@ -407,6 +407,9 @@ for (const b of document.querySelectorAll(".idee button")) b.addEventListener("c
 
 let esempioFile = null;    // esempio di stile scelto da un file
 const conEsempio = () => $("#stile [value=si]").checked;
+$("#piu-stile").addEventListener("click", () => { $(`#stile [value=${conEsempio() ? "no" : "si"}]`).checked = true; $("#stile").dispatchEvent(new Event("change")); });
+// come in una chat: Invio manda, Maiuscolo+Invio va a capo
+$("#richiesta").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#avanti").click(); } });
 $("#stile").addEventListener("change", () => { $("#stile-si").hidden = !conEsempio(); avvisa(""); if (conEsempio()) $("#esempio").focus(); });
 function disegnaEsempio() {
   if (esempioFile) avvisa("");
@@ -426,7 +429,7 @@ $("#esempio-file").addEventListener("change", async (e) => {
 $("#avanti").addEventListener("click", () => {
   const richiesta = $("#richiesta").value.trim() || t("Lettera di dimissione"), esempio = $("#esempio").value.trim();
   if (!fonti.length && richiesta.length < 80) { leggiQuesta(); return; }      // nessuna fonte: si parte dalla pagina in vista
-  if (conEsempio() && !esempioFile && !esempio) { avvisa("Incollare l’esempio di stile o sceglierne il file, oppure rispondere No."); $("#esempio").focus(); return; }
+  if (conEsempio() && !esempioFile && !esempio) { avvisa("Incollare l’esempio di stile o sceglierne il file, oppure toglierlo."); $("#esempio").focus(); return; }
   avvisa(""); messaggi = [];
   // i ruoli scritti in testa valgono per tutto il materiale: il motore li riporta su ogni ricorrenza del nome
   const paziente = $("#chi").hidden ? "" : $("#paziente").value.trim(), utente = fonti.map((f) => f.utente).find((u) => u && persona(u) !== persona(paziente));
@@ -654,15 +657,21 @@ $("#lettera").addEventListener("click", (e) => { const m = e.target.closest(".ma
 function disegnaLettera(testo, codici, voci, esito, avviso, punti) {
   mostra("lettera");
   $("#parti-bozza button").click();
-  const conto = $("#parti-bozza [data-v=punti]");
-  conto.querySelector("i")?.remove();
-  if (punti.length) conto.append(el("i", "", String(punti.length)));
-  $("#punti p").textContent = punti.length ? "L’IA segnala questi dubbi nei dati della cartella. Spuntarli man mano." : "L’IA non ha segnalato dubbi.";
+  // punti in cui la cartella non torna: si verificano nella cartella e si toccano quando fatto, come un promemoria
+  const conto = $("#parti-bozza [data-v=punti]"), aperti = () => $("#punti ul").querySelectorAll("input:not(:checked)").length;
+  const conta = () => {
+    const n = aperti();
+    conto.querySelector("i")?.remove();
+    if (n) conto.append(el("i", "", String(n)));
+    $("#punti p").textContent = !punti.length ? "Nella cartella non ho trovato nulla che non torni."
+      : n ? "Qui la cartella non torna. Verificare e toccare ogni punto quando è fatto." : "Tutto verificato.";
+  };
   $("#punti ul").replaceChildren(...punti.map((x) => {
     const li = el("li"), l = el("label"), c = el("input"), t = el("span", "", x);
-    c.type = "checkbox"; t.translate = false; l.append(c, t); li.append(l);
+    c.type = "checkbox"; c.addEventListener("change", conta); t.translate = false; l.append(c, t); li.append(l);
     return li;
   }));
+  conta();
   const veri = voci.filter((v, i) => v && v !== codici[i]);
   const fuori = /[.*+?^${}()|[\]\\]/g, box = $("#lettera");
   // nomi rimessi (sottolineati) e numeri che nel materiale non ci sono (da verificare)

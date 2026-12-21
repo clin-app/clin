@@ -35,24 +35,20 @@
 <main data-s="raccogli">
   <div class="corpo">
     <section id="chat" hidden>
-      <label class="chat-riga"><span><b>Clin su questa chat</b><small id="chat-stato"></small></span><input type="checkbox" class="sw" id="chat-on" role="switch" aria-label="Clin su questa chat"></label>
+      <div class="chat-riga"><span><b>Clin su questa chat</b><small id="chat-stato"></small></span><input type="checkbox" class="sw" id="chat-on" role="switch" aria-label="Clin su questa chat"></div>
       <button class="b" id="chat-risposta" type="button">Risposta con i nomi veri</button>
       <div id="chat-out" hidden><div class="chat-testo" translate="no"></div><div class="riga"><button class="b pri largo" id="chat-copia" type="button">Copia</button><button class="b" id="chat-dimentica" type="button">Dimentica</button></div></div>
     </section>
-    <h1>Che cosa devo scrivere?</h1>
-    <textarea id="richiesta" rows="4" aria-label="Che cosa devo scrivere?" placeholder="Scrivimi la lettera di dimissione di questo paziente"></textarea>
-    <div class="idee">
-      <button type="button">Lettera di dimissione</button><button type="button">Relazione per il medico curante</button><button type="button">Sintesi del ricovero</button>
-    </div>
-    <h2>Da dove prendo i dati</h2>
-    <ul id="fonti"></ul>
-    <p class="nota" id="fonti-vuote">Aprire la cartella del paziente, poi premere «Leggi questa pagina».</p>
-    <div class="riga">
-      <button class="b" id="piu-pagina" type="button"><svg viewBox="0 0 24 24" class="i"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 9.5h16"/></svg><span><b>Leggi questa pagina</b><small id="pagina-ora" translate="no"></small></span></button>
-      <button class="b" id="piu-schede" type="button" hidden><svg viewBox="0 0 24 24" class="i"><rect x="4" y="8" width="12" height="11" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v8"/></svg>Altre schede del sito</button>
-      <button class="b" id="piu-file" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M14 3.5H7.5A1.5 1.5 0 0 0 6 5v14a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7.5z"/><path d="M14 3.5v4h4"/></svg>File</button>
+    <h1>Da dove prendo i dati?</h1>
+    <p class="nota" id="fonti-vuote">Aprire la cartella del paziente e leggerla da qui.</p>
+    <div class="tessere">
+      <button class="tessera" id="piu-pagina" type="button"><svg viewBox="0 0 24 24" class="i"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 9.5h16"/></svg><b>Leggi questa pagina</b><small id="pagina-ora" translate="no"></small></button>
+      <button class="tessera" id="piu-schede" type="button" hidden><svg viewBox="0 0 24 24" class="i"><rect x="4" y="8" width="12" height="11" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v8"/></svg><b>Altre schede</b></button>
+      <button class="tessera" id="piu-file" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M14 3.5H7.5A1.5 1.5 0 0 0 6 5v14a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7.5z"/><path d="M14 3.5v4h4"/></svg><b>File</b></button>
+      <button class="tessera" id="piu-stile" type="button"><svg viewBox="0 0 24 24" class="i"><path d="M5 19c3-1 4-3 4-6l7-7a2 2 0 0 1 3 3l-7 7c-3 0-5 1-6 4"/></svg><b>Esempio di stile</b></button>
       <input id="file" type="file" multiple hidden accept=".pdf,.docx,.pptx,.txt,.md,.eml,.msg,.doc,.rtf,.csv,.tsv,.jpg,.jpeg,.png,.heic,.webp">
     </div>
+    <ul id="fonti"></ul>
     <ul id="schede" hidden></ul>
     <div id="chi" hidden><label for="paziente">Paziente</label><input id="paziente" list="persone" autocomplete="off" translate="no" placeholder="Cognome e nome"><datalist id="persone"></datalist><p class="nota" id="chi-nota"></p></div>
     <div id="leggo" role="status" hidden><span class="giro" aria-hidden="true"></span><p><b id="leggo-t"></b><span id="leggo-s">Intanto si possono usare altre schede.</span></p><button class="b" id="leggo-ferma" type="button">Ferma</button></div>
@@ -62,7 +58,7 @@
       <ul></ul>
       <button class="b" id="leggi-sezioni" type="button">Leggi le parti scelte</button>
     </div>
-    <fieldset class="scelta" id="stile"><legend>Hai un esempio di stile?</legend>
+    <fieldset class="scelta" id="stile" hidden><legend>Hai un esempio di stile?</legend>
       <label><input type="radio" name="stile" value="si"><span>Sì</span></label><label><input type="radio" name="stile" value="no" checked><span>No</span></label>
     </fieldset>
     <div id="stile-si" hidden>
@@ -72,7 +68,13 @@
     </div>
   </div>
   <footer>
-    <button class="b pri" id="avanti" type="button">Copri i dati e controlla</button>
+    <div class="idee">
+      <button type="button">Lettera di dimissione</button><button type="button">Relazione per il medico curante</button><button type="button">Sintesi del ricovero</button>
+    </div>
+    <div class="compositore">
+      <textarea id="richiesta" rows="1" aria-label="Che cosa devo scrivere?" placeholder="Che cosa devo scrivere?"></textarea>
+      <button class="invia" id="avanti" type="button" aria-label="Copri i dati e controlla" title="Copri i dati e controlla"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </div>
     <p class="nota centro">Fin qui tutto resta su questo computer.</p>
   </footer>
 </main>
@@ -120,7 +122,7 @@
     <p class="nota" id="resta"></p>
     <ul id="allarmi"></ul>
     <div class="seg" role="tablist" id="parti-bozza">
-      <button type="button" role="tab" data-v="lettera" aria-selected="true">Documento</button><button type="button" role="tab" data-v="punti" aria-selected="false">Da controllare</button>
+      <button type="button" role="tab" data-v="lettera" aria-selected="true">Documento</button><button type="button" role="tab" data-v="punti" aria-selected="false">Da verificare</button>
     </div>
   </div>
   <div class="corpo vista"><div id="punti" hidden><p class="nota"></p><ul></ul></div><div id="lettera" translate="no" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Bozza"></div></div>

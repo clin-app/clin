@@ -90,7 +90,7 @@ class TestLingueInterfaccia(unittest.TestCase):
         """Frasi scritte nel codice della barra e del collegamento all'IA (il prompt e i tipi di documento restano in italiano)."""
         src = read_js("lato.js") + re.sub(r"const FORMATO = .*", "", read_js("ia.js").split("`;", 1)[1])
         found = [a or re.sub(r"\$\{[^}]*\}", "7", b) for a, b in re.findall(r'"([^"\n]*)"|`([^`\n]*)`', src)]
-        kinds = {"richiesta del medico", "esempio di stile", "bozza corretta dal medico", "Word", "AbortError", "Content-Type", "Bearer 7", "dubbio manca"}
+        kinds = {"richiesta del medico", "esempio di stile", "bozza corretta dal medico", "Word", "AbortError", "Content-Type", "Bearer 7", "dubbio manca", "Enter"}
         self.assertEqual(missing(s for s in found if re.match(r"7? ?[A-ZÈa-z’]+[.…]?( |$|…)", s) and re.search(r"[a-zà-ù]{3} |^[A-ZÈ][a-zà-ù]{3}", s)
                                  and s not in kinds), [])
 

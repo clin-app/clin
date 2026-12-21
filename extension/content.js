@@ -595,8 +595,19 @@
     if (scritto(campo() || el) !== atteso) throw new Error("testo-diverso");
     const prima = risposte(), ultimaPrima = prima.at(-1), quante = prima.length;
     const tasto = await aspetta(tastoInvio, 8000 + messaggio.length / 10);
-    if (!tasto) throw new Error("invio-non-trovato");
-    tasto.click();
+    tasto?.click();
+    // partito davvero? il campo si svuota o la chat inizia a rispondere. Gemini a volte ignora il clic: si prova con Invio,
+    // poi lo si chiede alla persona e si aspetta lei, senza lasciare la barra ferma a vuoto
+    const partito = () => !scritto(campo() || el) || risposte().length > quante || [...document.querySelectorAll(STOP)].some(inVista);
+    if (!(await aspetta(partito, 5000))) {
+      (campo() || el).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+      if (!(await aspetta(partito, 3000))) {
+        toast("Testo pronto e coperto: premere Invio nella chat.", false, 600000);
+        const ok = await aspetta(partito, 600000, 500);
+        toastEl.hidden = true;
+        if (!ok) throw new Error("invio-non-trovato");
+      }
+    }
     const nuova = () => { const l = risposte(), u = l.at(-1); return u && (l.length > quante || u !== ultimaPrima) ? answerText(u) : ""; };
     let testoR = "", fermo = Date.now();
     const finita = await aspetta(() => {
