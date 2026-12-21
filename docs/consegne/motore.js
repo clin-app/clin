@@ -1,11 +1,38 @@
 // Shifter - motore (Web Worker): riconoscimento vocale e modello di linguaggio, sul dispositivo.
-// I modelli arrivano da huggingface.co la prima volta; poi la libreria li tiene sul dispositivo (Cache API) e non serve più la rete.
+// I modelli arrivano da huggingface.co la prima volta; poi restano sul dispositivo (cartella privata dell'app nel browser) e non serve più la rete.
 import { env, pipeline, AutoTokenizer, AutoModelForCausalLM } from "./vendor/transformers/transformers.min.js";
 
 const qui = new URL(".", self.location.href).href;
 env.allowLocalModels = false;
 env.backends.onnx.wasm.wasmPaths = qui + "vendor/transformers/";
 if (!self.crossOriginIsolated) env.backends.onnx.wasm.numThreads = 1;
+
+// Dove restano i file scaricati. La cache normale del browser rifiuta in silenzio i file grandi quando lo spazio è poco
+// (e l'app li riscaricava ogni volta): qui si scrive direttamente su disco, a pezzi, e un file «.ok» dice che è intero.
+const cartella = () => navigator.storage.getDirectory().then((d) => d.getDirectoryHandle("modelli", { create: true }));
+const nome = (k) => String(k.url || k).replace(/^https?:\/\/[^/]+\//, "").replace(/[^\w.-]/g, "_").slice(-180);
+const deposito = {
+  async match(k) {
+    try {
+      const d = await cartella(), n = nome(k);
+      await d.getFileHandle(n + ".ok");
+      const f = await (await d.getFileHandle(n)).getFile();
+      return new Response(f, { headers: { "content-length": String(f.size) } });
+    } catch { return undefined; }
+  },
+  async put(k, risposta) {
+    const d = await cartella(), n = nome(k), dati = new Uint8Array(await risposta.arrayBuffer());
+    const h = await (await d.getFileHandle(n, { create: true })).createSyncAccessHandle();
+    try {
+      h.truncate(0);
+      for (let i = 0; i < dati.length; i += 8 << 20) if (h.write(dati.subarray(i, i + (8 << 20)), { at: i }) !== Math.min(8 << 20, dati.length - i)) throw new Error("spazio finito");
+      h.flush();
+    } catch (e) { h.close(); await d.removeEntry(n).catch(() => {}); throw e; }
+    h.close();
+    await d.getFileHandle(n + ".ok", { create: true });
+  },
+};
+if (navigator.storage && navigator.storage.getDirectory) { env.useBrowserCache = false; env.useCustomCache = true; env.customCache = deposito; }
 
 let voce = null, llm = null;
 
@@ -15,10 +42,12 @@ const avanzamento = (id) => (p) => {
   if (p.status === "done" && p.file) scaricati.add(p.name + "/resolve/main/" + p.file);
 };
 
-// Il browser può rifiutare di tenere un file grande (poco spazio): senza rete l'app non partirebbe. Meglio saperlo subito.
-async function salvati() {
-  const chiavi = (await (await caches.open("transformers-cache")).keys()).map((k) => k.url);
-  return [...scaricati].every((f) => chiavi.some((u) => u.endsWith(f)));
+// Che cosa, di ciò che è stato caricato, non è rimasto sul dispositivo: senza rete l'app non partirebbe. Meglio saperlo subito.
+async function mancanti() {
+  let chiavi;
+  if (env.useCustomCache) { chiavi = []; for await (const n of (await cartella()).keys()) if (n.endsWith(".ok")) chiavi.push(n.slice(0, -3)); }
+  else chiavi = (await (await caches.open("transformers-cache")).keys()).map((k) => nome(k.url));
+  return [...scaricati].filter((f) => !chiavi.includes(nome(f)));
 }
 
 async function libera(cosa) {
@@ -53,7 +82,8 @@ const azioni = {
     return { testo: llm.tok.decode(uscita.slice(null, [n, null])[0], { skip_special_tokens: true }) };
   },
   async libera({ cosa }) { await libera(cosa); return {}; },
-  async salvati() { return { salvati: await salvati() }; },
+  async mancanti() { return { mancanti: await mancanti() }; },
+  async elenco() { return { file: [...scaricati] }; },
 };
 
 // una richiesta alla volta, nell'ordine di arrivo

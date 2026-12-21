@@ -224,11 +224,12 @@
           <tr><td>Senza WebGPU</td><td>Whisper base</td><td>frasi come dette</td><td>circa 80 MB</td></tr>
         </tbody>
       </table>
-      <p>La scelta è automatica e si può cambiare in Impostazioni («Qualità»). Voce e note non stanno in memoria insieme: finita la trascrizione il primo modello viene liberato. MedGemma 2 non è usato: la versione più piccola pesa 4,7 GB e non entra nel browser di un telefono.</p>
+      <p>Il pulsante «Prepara l’app» dice quanto sta per scaricare e, mentre scarica, quanto è già arrivato sul totale. La scelta è automatica e si può cambiare in Impostazioni («Qualità»). Voce e note non stanno in memoria insieme: finita la trascrizione il primo modello viene liberato. MedGemma 2 non è usato: la versione più piccola pesa 4,7 GB e non entra nel browser di un telefono.</p>
       <h3 id="consegne-dati">Dove stanno i dati</h3>
       <ul>
         <li><b>Sul dispositivo</b>: consegne, trascrizioni e audio nell’archivio del browser (IndexedDB). L’audio (16 kHz, mono, 16 bit: circa 115 MB per ora) resta insieme alle note e si riascolta da «Registrazione audio», in fondo alle note. Non viene mai eliminato da solo: «Elimina queste consegne» chiede se eliminare note e audio oppure solo le note; nel secondo caso le consegne restano in elenco come «solo audio».</li>
         <li><b>Rete</b>: la pagina può collegarsi solo a sé stessa e a <code>huggingface.co</code>, da cui scarica i modelli la prima volta. Nessun dato viene inviato. Dopo la preparazione l’app funziona senza rete.</li>
+        <li><b>File dei modelli</b>: restano nella cartella privata dell’app nel browser (OPFS), scritti a pezzi direttamente su disco; la cache normale del browser rifiuta in silenzio i file grandi quando lo spazio è poco. A ogni apertura l’app controlla che ci siano davvero: se il browser li ha tolti, torna «Prepara l’app». Se il modello che riscrive le note non entra, l’app funziona lo stesso e le note restano con le parole dette. «Libera spazio» li elimina tutti.</li>
         <li><b>Nomi in chiaro</b>: le note contengono cognomi e dati clinici. Vanno trattate come la cartella: telefono con blocco, niente condivisione fuori dai canali dell’ospedale.</li>
       </ul>
       <h3 id="consegne-limiti">Limiti</h3>

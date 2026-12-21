@@ -354,6 +354,17 @@ export function onda(t, forza, colonne = 52, righe = 9) {
   return s;
 }
 
+// MB da scaricare per modello e precisione (somma dei file su huggingface.co, vocabolario compreso); da aggiornare se cambia modelliPer
+const MB = {
+  "whisper-base|q8": 80, "whisper-small|fp16": 413, "whisper-small|fp32": 589,
+  "whisper-large-v3-turbo|fp16": 1611, "whisper-large-v3-turbo|fp32": 2885,
+  "Qwen3.5-0.8B-Text-ONNX|q4f16": 469, "Qwen3.5-0.8B-Text-ONNX|q4": 551,
+  "Qwen3-1.7B-ONNX|q4f16": 1426, "Qwen3-1.7B-ONNX|q4": 2147,
+};
+export const daScaricare = ({ voce, llm }) => [voce, llm].filter(Boolean)
+  .reduce((s, m) => s + (MB[m.id.split("/")[1] + "|" + (m.dtype.encoder_model || m.dtype)] || 0), 0) * 1e6;
+export const quanto = (byte) => byte >= 1e9 ? (byte / 1e9).toFixed(2).replace(".", ",") + " GB" : Math.round(byte / 1e6) + " MB";
+
 export const modelliPer = ({ gpu, f16, mobile, memoria }) => {
   if (!gpu) return { livello: "base", voce: { id: "onnx-community/whisper-base", device: "wasm", dtype: "q8" }, llm: null };
   const enc = f16 ? "fp16" : "fp32";

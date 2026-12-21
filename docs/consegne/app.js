@@ -46,15 +46,20 @@ function motore(tipo, dati = {}, suAvanzamento, passa = []) {
 }
 
 // somma l'avanzamento dei file di un modello in una barra sola
-function barra(elBarra, elTesto, etichetta) {
+// tot (byte attesi in tutto) e base (già scaricati prima): con tot il testo dice quanto è arrivato, non la percentuale
+function barra(elBarra, elTesto, etichetta, tot = 0, base = 0) {
   const file = new Map();
   elBarra.hidden = false;
-  return ({ file: f, fatto, totale }) => {
+  const passo = ({ file: f, fatto, totale }) => {
     file.set(f, [fatto, totale]);
     let a = 0, b = 0; for (const [x, y] of file.values()) { a += x; b += y; }
-    elBarra.firstElementChild.style.width = (100 * a / b).toFixed(1) + "%";
-    if (elTesto) elTesto.textContent = etichetta + " · " + Math.floor(100 * a / b) + "%";
+    passo.fatti = a;
+    const ora = base + a, su = Math.max(tot, base + b);
+    elBarra.firstElementChild.style.width = (100 * ora / su).toFixed(1) + "%";
+    if (elTesto) elTesto.textContent = etichetta + " · " + (tot ? L.quanto(ora) + " di " + L.quanto(su) : Math.floor(100 * ora / su) + "%");
   };
+  passo.fatti = 0;
+  return passo;
 }
 
 // ------------------------------------------------------------------ dispositivo e modelli
@@ -77,29 +82,55 @@ async function scegliModelli() {
   }
   const voluto = localStorage.getItem("consegne-livello") || "";
   modelli = voluto && dispositivo.gpu && LIVELLI[voluto] ? LIVELLI[voluto](dispositivo) : L.modelliPer(dispositivo);
+  if (localStorage.getItem("consegne-solo-voce") === modelli.voce.id) modelli = { ...modelli, llm: null };      // la parte delle note non è entrata: si va a regole
   $("#livello").value = voluto;
   $("#dispositivo").textContent = voluto ? "" : "Scelta in base a questo dispositivo.";
 }
 const chiavePronti = () => "consegne-pronti:" + modelli.voce.id + "+" + (modelli.llm ? modelli.llm.id : "");
-const pronti = () => localStorage.getItem(chiavePronti()) === "1";
+
+// «Pronta» vale solo se i file ci sono davvero: il browser può averli tolti, e allora lo si dice subito.
+async function presenti() {
+  let lista; try { lista = JSON.parse(localStorage.getItem(chiavePronti())); } catch { lista = null; }
+  if (!Array.isArray(lista)) return false;
+  try {
+    const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("modelli");
+    for (const n of lista) await d.getFileHandle(n + ".ok");
+    return true;
+  } catch { return false; }
+}
+let eraPronta = false;
+const pronti = () => eraPronta;
 
 async function statoCasa() {
   await scegliModelli();
+  eraPronta = await presenti();
   $("#barra").hidden = true;
   $("#prepara").hidden = pronti();
+  $("#prepara").textContent = "Prepara l’app · " + L.quanto(L.daScaricare(modelli));
   $("#registra").disabled = !pronti();
   $("#stato").textContent = pronti() ? "Pronta. Funziona anche senza rete." : "Prima di iniziare, prepara l’app. Si fa una volta sola.";
 }
 
 async function prepara() {
   $("#prepara").hidden = true;
+  const poco = () => { $("#barra").hidden = true; $("#prepara").hidden = false; $("#stato").textContent = "Spazio insufficiente su questo dispositivo. Liberane un po’ e riprova."; };
+  const nomeFile = (f) => f.replace(/[^\w.-]/g, "_").slice(-180);
   try {
     if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
-    await motore("caricaVoce", { modello: modelli.voce }, barra($("#barra"), $("#stato"), modelli.llm ? "Preparazione · 1 di 2" : "Preparazione"));
-    if (modelli.llm) await motore("caricaLlm", { modello: modelli.llm }, barra($("#barra"), $("#stato"), "Preparazione · 2 di 2"));
-    await motore("libera", { cosa: "llm" });
-    if (!(await motore("salvati")).salvati) { $("#barra").hidden = true; $("#prepara").hidden = false; $("#stato").textContent = "Spazio insufficiente su questo dispositivo. Liberane un po’ e riprova."; return; }
-    localStorage.setItem(chiavePronti(), "1");
+    const tot = L.daScaricare(modelli), voce = barra($("#barra"), $("#stato"), "Scarico", tot);
+    $("#stato").textContent = "Scarico · 0 MB di " + L.quanto(tot);
+    await motore("caricaVoce", { modello: modelli.voce }, voce);
+    let { mancanti } = await motore("mancanti");
+    if (mancanti.length) return poco();
+    if (modelli.llm) {
+      await motore("caricaLlm", { modello: modelli.llm }, barra($("#barra"), $("#stato"), "Scarico", tot, voce.fatti));
+      await motore("libera", { cosa: "llm" });
+      ({ mancanti } = await motore("mancanti"));
+      // la parte che riscrive le note non entra: l'app funziona lo stesso, le note restano con le parole dette
+      if (mancanti.length) { localStorage.setItem("consegne-solo-voce", modelli.voce.id); await scegliModelli(); }
+    }
+    const tutti = (await motore("elenco")).file.filter((f) => !mancanti.includes(f)).map(nomeFile);
+    localStorage.setItem(chiavePronti(), JSON.stringify(tutti));
   } catch (e) {
     console.error(e);
     toast(navigator.onLine ? "Preparazione non riuscita. Riprova." : "Serve la rete, solo questa volta.");
@@ -413,7 +444,7 @@ async function apriCasa() {
     b.onclick = () => sospesa ? (pronti() ? elabora(c) : toast("Prima prepara l’app.")) : apriReport(c);
     return el("li", {}, b);
   }));
-  statoCasa();
+  await statoCasa();
 }
 
 $("#registra").onclick = inizia;
@@ -465,11 +496,12 @@ $("#elimina").onclick = async () => {
   }
   apriCasa();
 };
-$("#livello").onchange = () => { localStorage.setItem("consegne-livello", $("#livello").value); statoCasa(); };
+$("#livello").onchange = () => { localStorage.setItem("consegne-livello", $("#livello").value); localStorage.removeItem("consegne-solo-voce"); statoCasa(); };
 $("#svuota").onclick = async () => {
   if (!confirm("Liberare spazio? L’app andrà preparata di nuovo. Le consegne salvate restano.")) return;
   await caches.delete("transformers-cache");
-  Object.keys(localStorage).filter((k) => k.startsWith("consegne-pronti:")).forEach((k) => localStorage.removeItem(k));
+  await (await navigator.storage.getDirectory()).removeEntry("modelli", { recursive: true }).catch(() => {});
+  Object.keys(localStorage).filter((k) => k.startsWith("consegne-pronti:") || k === "consegne-solo-voce").forEach((k) => localStorage.removeItem(k));
   statoCasa();
 };
 

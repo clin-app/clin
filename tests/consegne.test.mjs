@@ -127,3 +127,14 @@ test("onda in caratteri: sempre la stessa griglia, più piena con più forza", (
   assert.equal(pieni(piano), 0);
   assert.ok(pieni(forte) > 50);
 });
+
+test("peso da scaricare: ogni scelta di modelli ha il suo, scritto in MB o GB", () => {
+  for (const gpu of [false, true]) for (const f16 of [false, true]) for (const mobile of [false, true]) for (const memoria of [4, 8]) {
+    const m = L.modelliPer({ gpu, f16, mobile, memoria });
+    for (const x of [m.voce, m.llm].filter(Boolean)) assert.ok(L.daScaricare({ voce: x }) > 0, "manca il peso di " + x.id + " " + JSON.stringify(x.dtype));
+  }
+  assert.equal(L.quanto(L.daScaricare(L.modelliPer({ gpu: false }))), "80 MB");
+  assert.equal(L.quanto(L.daScaricare(L.modelliPer({ gpu: true, f16: true, mobile: true, memoria: 4 }))), "882 MB");
+  assert.equal(L.quanto(L.daScaricare(L.modelliPer({ gpu: true, f16: true, mobile: true, memoria: 8 }))), "1,84 GB");
+  assert.equal(L.quanto(L.daScaricare(L.modelliPer({ gpu: true, f16: true, mobile: false, memoria: 8 }))), "3,04 GB");
+});
