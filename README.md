@@ -299,10 +299,10 @@ Siti: chatgpt.com, claude.ai, gemini.google.com, copilot.microsoft.com, chat.mis
 
 ### Barra laterale: scrivere un documento
 
-Fuori dalle chat, l'icona apre una barra a destra (`extension/lato.html`), che resta aperta; «Leggi questa pagina» legge la scheda in vista fino in
-fondo (`extension/pagina.js`), le altre parti della cartella scelte dal medico, altre schede dello stesso sito, i PDF mostrati nella pagina e i file aggiunti, in testo ordinato (titoli, «Etichetta: valore», elenchi, tabelle); ricava dalla schermata chi è il paziente e chi il personale (il nome si corregge nella barra); copre i dati sul computer; mostra il testo che partirà; dopo
-l'approvazione lo manda all'IA scelta e rimette i nomi nella bozza, segnalando numeri e codici che non tornano.
-Con «Completa con» scrive in una chat del browser (ChatGPT, Gemini, Claude, Copilot, Mistral) che lavora in una finestra ridotta a
+Fuori dalle chat, l'icona apre una barra a destra (`extension/lato.html`), che resta aperta; «Questa pagina» legge la scheda in vista fino in
+fondo (`extension/pagina.js`), le altre parti della cartella scelte dal medico, le altre schede aperte dello stesso sito (proposte da sole), gli indirizzi incollati (aperti in una scheda dietro), il testo incollato, i PDF mostrati nella pagina e i file aggiunti, in testo ordinato (titoli, «Etichetta: valore», elenchi, tabelle); ricava dalla schermata chi è il paziente e chi il personale (il nome si corregge nella barra); copre i dati sul computer; mostra il testo che partirà; dopo
+l'approvazione lo manda all'IA scelta e rimette i nomi nella bozza, segnalando numeri e codici che non tornano. Se si chiede una tabella, «Scarica per Excel» la salva come CSV (`csv()` in `extension/ia.js`).
+Con «Chi scrive» scrive in una chat del browser (ChatGPT, Gemini, Claude, Copilot, Mistral) che lavora in una finestra ridotta a
 icona: la barra resta l'unica interfaccia, anche per le modifiche; la finestra si mostra solo per l'accesso o se la risposta non si trova.
 La conversazione resta, pseudonimizzata, nella cronologia dell'account della chat. In alternativa l'IA collegata può essere Claude, una compatibile con OpenAI (Azure, Mistral, quella dell'ospedale), Ollama sul computer o il
 servizio Clin con Gemini in UE. L'IT può imporre la scelta con i criteri di Chrome (`extension/criteri.json`).

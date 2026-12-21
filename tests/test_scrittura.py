@@ -45,6 +45,10 @@ class TestControlli(unittest.TestCase):
         self.assertEqual(conta("### Documento 2 (pagina)\n" + "".join(riga.format(i) for i in range(1, 6))), 5)
         self.assertEqual(conta("### Documento 1 (pagina)\n[PAZIENTE_1], 70 anni. Figlia [PERSONA_2]. Padre, infarto a 61 anni. Dott. [PERSONA_3] 3 giorni dopo\n\n"
                                "### Documento 2 (esempio di stile)\n[PERSONA_4] 50 anni\n[PERSONA_5] 51 anni\n[PERSONA_6] 52 anni"), 2)
+        # cartella pediatrica: il bambino compare spesso, genitori e fratello con eta' o data di nascita una volta sola
+        cartella = ("[PERSONA_1], 6 anni, nato il [DATA_NASCITA_1]. Madre [PERSONA_2], 38 anni. Padre [PERSONA_3] nato il [DATA_NASCITA_2]. "
+                    "Fratello [PERSONA_4], 9 anni.\n" + "Diario: [PERSONA_1] sta bene.\n" * 5)
+        self.assertEqual(conta("### Documento 1 (pagina)\n" + cartella), 1)
 
     def test_indirizzi(self):
         prova = "((u) => { try { return ia.indirizzo(u); } catch (_) { return null; } })"

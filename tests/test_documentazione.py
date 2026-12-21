@@ -122,6 +122,10 @@ class TestDocumentazione(unittest.TestCase):
         for doc in ("docs/privacy.html", "docs/index.html", GUIDA, "extension/lato.html"):
             self.assertRegex(read(doc), r"(?i)mai (testi|che cosa)|testi, nomi dei file e conversazioni non|un testo, un nome di file", doc)
         self.assertIn("barra laterale", guida.lower())
+        # ogni modo di aggiungere materiale nella barra e lo scarico per Excel sono spiegati nella guida
+        lato = read("extension/lato.html")
+        for voce in re.findall(r'class="voce"[^>]*>.*?<b>([^<]+)</b>', lato) + re.findall(r'id="indirizzo"[^>]*placeholder="([^"]+)"', lato) + ["Scarica per Excel", "Tabella per Excel"]:
+            self.assertIn(f"«{voce}»", guida, voce)
         # ogni misura che si concede ha un nome nella pagina, e ogni luogo da cui si conta e' nella guida
         archivio, pagina = read("piattaforma/archivio.py"), read("piattaforma/web/app.js")
         misure = set(re.findall(r'"(\w+)": \("(?:eventi|chiamate)"', archivio))

@@ -19,7 +19,6 @@ p { margin: 0; }
 .tondo { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--bg3); color: var(--ink2); }
 
 header { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; }
-header img { display: block; margin-right: 4px; }
 /* passaggi: nome di quello in corso, sotto i puntini */
 .passi { flex: 1; position: relative; display: flex; gap: 6px; margin: 0; padding: 22px 0 0; list-style: none; counter-reset: p; }
 .passi li { counter-increment: p; width: 8px; height: 8px; border-radius: 4px; background: var(--line); transition: width .3s cubic-bezier(.2,.8,.2,1), background .3s; }
@@ -58,16 +57,30 @@ textarea { display: block; resize: vertical; }
 .idee { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .idee button { padding: 5px 12px; border: 0; border-radius: 99px; background: var(--bg2); color: var(--ink2); font-size: 12.5px; cursor: pointer; }
 .idee button:hover { background: var(--acc); color: var(--on-acc); }
-#fonti, #schede, #allarmi { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 6px; }
-#schede { margin-top: 10px; }
+#fonti, #allarmi { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 6px; }
 #fonti-vuote { margin-bottom: 10px; }
-/* raccogli: fonti in alto come tessere, la richiesta in basso come la barra di una chat */
-.tessere { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 14px 0 12px; }
-.tessera { display: grid; justify-items: start; align-content: start; gap: 2px; min-width: 0; min-height: 78px; padding: 12px; border: 0; border-radius: 14px; background: var(--bg2); color: var(--ink); text-align: left; font-size: 13.5px; cursor: pointer; transition: background .15s; }
-.tessera:hover { background: var(--bg3); } .tessera:disabled { opacity: .45; cursor: default; }
-.tessera .i { width: 20px; height: 20px; margin-bottom: 8px; color: var(--ink2); }
-.tessera b { font-weight: 550; } .tessera small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--ink3); }
-main:has(#stile [value=si]:checked) #piu-stile { background: var(--acc-bg); box-shadow: inset 0 0 0 1.5px var(--acc-l); }
+/* raccogli: in alto un elenco unico di modi per aggiungere materiale, sotto le fonti lette; la richiesta in basso come in una chat */
+.aggiungi { margin: 14px 0 12px; padding: 0; list-style: none; border-radius: 14px; background: var(--bg2); overflow: hidden; }
+.aggiungi > li + li { box-shadow: 0 -1px 0 var(--line); }
+.aggiungi > li[hidden] + li, .aggiungi > li:first-child[hidden] + li { box-shadow: none; }
+.voce { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 54px; padding: 8px 12px; border: 0; background: transparent; color: var(--ink); text-align: left; font-size: 13.5px; cursor: pointer; transition: background .15s; }
+button.voce:hover { background: var(--bg3); } .voce:disabled { opacity: .45; cursor: default; }
+.voce b { display: block; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voce small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink3); }
+.voce .tondo { width: 30px; height: 30px; border-radius: 9px; background: var(--bg); }
+.voce .tondo .i { width: 17px; height: 17px; color: var(--ink2); }
+.piu { display: grid; place-content: center; width: 26px; height: 26px; border-radius: 50%; color: var(--ink2); transition: background .15s, color .15s, transform .2s; }
+button.voce:hover .piu { background: var(--acc); color: var(--on-acc); }
+button.voce:active .piu { transform: scale(.88); }
+.piu .i { width: 15px; height: 15px; stroke-width: 2.2; }
+#piu-pagina.fatta .piu { background: var(--acc-bg); color: var(--acc-l); }
+#piu-pagina.fatta .piu svg path { d: path("M7 12.5l3.2 3.2L17 9"); }
+.campo { grid-template-columns: auto minmax(0, 1fr); cursor: text; }
+.campo input { padding: 8px 0; background: transparent; outline: none; }
+.campo:focus-within { background: var(--bg); }
+#schede { display: grid; } #schede .voce + .voce { box-shadow: 0 -1px 0 var(--line); }
+#schede .voce { animation: entra .3s; } #schede small { color: var(--ink3); } #schede b { font-weight: 500; }
+main:has(#stile [value=si]:checked) #piu-stile .piu { background: var(--acc-bg); color: var(--acc-l); transform: rotate(45deg); }
 #stile-si { margin-bottom: 10px; }
 main[data-s=raccogli] footer { gap: 8px; padding-top: 8px; }
 main[data-s=raccogli] .idee { margin: 0; } main[data-s=raccogli] .idee:has(~ .compositore :not(:placeholder-shown)) { display: none; }
@@ -78,12 +91,16 @@ main[data-s=raccogli] .idee { margin: 0; } main[data-s=raccogli] .idee:has(~ .co
 .invia:hover { background: var(--acc2); } .invia:disabled { opacity: .45; cursor: default; }
 .invia svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
-#fonti li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 8px 9px 11px; border-radius: 13px; background: var(--bg2); animation: entra .3s; }
+#fonti li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 9px 8px 9px 11px; border-radius: 13px; background: var(--bg2); transition: opacity .18s, transform .18s; }
+#fonti li.nuova { animation: entra .35s cubic-bezier(.2, .8, .2, 1), lampo 1.4s ease-out; }
+#fonti li.via { opacity: 0; transform: translateX(16px); }
+@keyframes lampo { 0%, 30% { background: var(--acc-bg); box-shadow: inset 0 0 0 1.5px var(--acc-l); } }
 #fonti b, #schede b { display: block; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fonti span { font-size: 12px; color: var(--ink3); }
 #fonti .ib:hover { background: var(--bg3); }
+#fonti .tondo { cursor: pointer; }
 #fonti .manca { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: #9a5b00; }
-#leggo { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(16, 20, 17, .1); display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 11px 12px 11px 14px; border-radius: 13px; background: var(--bg2); }
+#leggo { position: sticky; top: 0; z-index: 2; margin-bottom: 6px; animation: entra .3s; box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(16, 20, 17, .1); display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 11px 12px 11px 14px; border-radius: 13px; background: var(--bg2); }
 #leggo p { flex: 1; min-width: 0; margin: 0; } #leggo b { display: block; font-weight: 550; overflow-wrap: anywhere; } #leggo p span { font-size: 12px; color: var(--ink3); }
 .giro { flex: none; width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: giro .9s linear infinite; }
 @keyframes giro { to { transform: rotate(1turn); } }
@@ -91,11 +108,12 @@ main[data-s=raccogli] .idee { margin: 0; } main[data-s=raccogli] .idee:has(~ .co
 .scelta { margin: 0 0 10px; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; } .scelta legend { margin-bottom: 6px; padding: 0; font-size: 12.5px; color: var(--ink3); }
 .scelta span { display: block; padding: 6px 11px; border-radius: 999px; background: var(--bg2); font-size: 13px; font-weight: 500; cursor: pointer; } .scelta label:hover span { background: var(--bg3); }
 .scelta input { position: absolute; opacity: 0; width: 0; } .scelta input:checked + span { background: var(--ink); color: var(--bg); } .scelta input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
-#sezioni { margin-top: 18px; } #sezioni ul { margin: 8px 0 10px; padding: 4px 0; list-style: none; max-height: 270px; overflow-y: auto; border-radius: 13px; background: var(--bg2); }
-#sezioni label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 7px 14px; cursor: pointer; } #sezioni label:hover { background: var(--bg3); }
-#sezioni input { margin: 3px 0 0; accent-color: var(--ink); } #sezioni .b { width: 100%; }
-#schede button { width: 100%; padding: 9px 14px; border: 0; border-radius: 13px; background: var(--bg2); text-align: left; cursor: pointer; }
-#schede button:hover { background: var(--bg3); }
+#sezioni { margin: 16px 0 6px; animation: entra .3s; } #sezioni h2 { margin: 0; font-size: 12.5px; font-weight: 500; color: var(--ink3); }
+#sezioni ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; padding: 0; list-style: none; max-height: 220px; overflow-y: auto; }
+#sezioni label { display: block; padding: 6px 12px; border-radius: 99px; background: var(--bg2); font-size: 13px; cursor: pointer; transition: background .15s, color .15s; }
+#sezioni label:hover { background: var(--bg3); } #sezioni label:has(:checked) { background: var(--ink); color: var(--bg); }
+#sezioni label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+#sezioni input { position: absolute; opacity: 0; width: 0; } #sezioni .b { width: 100%; } #sezioni .nota { margin-top: 6px; font-size: 11.5px; }
 #stile { margin: 22px 0 0; } #stile legend { font-size: 13.5px; font-weight: 500; color: var(--ink); } #stile span { min-width: 44px; text-align: center; }
 #stile-si { margin-top: 8px; }
 body.trascina main[data-s=raccogli] { box-shadow: 0 0 0 2px var(--acc-l); background: var(--acc-bg); }
@@ -154,14 +172,6 @@ footer form input { flex: 1; min-width: 0; min-height: 38px; padding: 0 14px !im
 #lettera mark { border-radius: 4px; background: var(--acc-bg); color: inherit; }
 #lettera mark.dubbio { padding: 1px 4px; border: 0; border-radius: 5px; background: var(--warn-bg); color: var(--warn); }
 #lettera mark.manca { cursor: pointer; }
-#punti ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-#punti label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 11px; padding: 11px 14px; border-radius: 13px; background: var(--bg2); font-size: 13.5px; line-height: 1.5; cursor: pointer; }
-#punti label { cursor: pointer; }
-#punti input { appearance: none; width: 18px; height: 18px; margin: 2px 0 0; border: 1.5px solid var(--ink3); border-radius: 50%; display: grid; place-content: center; }
-#punti input:checked { border-color: var(--verde); background: var(--verde); }
-#punti input:checked::after { content: ""; width: 5px; height: 9px; margin-top: -2px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-#punti label:has(:checked) { color: var(--ink3); text-decoration: line-through; }
-#punti > p { margin-bottom: 10px; }
 #allarmi { margin: 10px 0 0; }
 #allarmi li { padding: 8px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-size: 13px; }
 
@@ -257,3 +267,45 @@ header .nuovo:hover { color: var(--ink); }
 #motore-qui .logo svg { width: 16px; height: 16px; }
 #motore-qui > .i { width: 14px; height: 14px; }
 #motore-qui.vuoto { color: #8a5a00; border-color: #f0d9a8; background: #fdf6e7; }
+/* raccogli in due parti: il materiale del paziente, poi com'e' fatto il risultato */
+/* raccogli: titoletti leggibili (non maiuscoletto grigio), spazi stretti e regolari */
+main[data-s=raccogli] h2.parte { margin: 22px 0 4px; font-size: 14px; font-weight: 600; letter-spacing: -.005em; text-transform: none; color: var(--ink); }
+main[data-s=raccogli] h2.parte.primo { margin-top: 2px; }
+main[data-s=raccogli] #fonti-vuote { margin: 0; font-size: 13px; color: var(--ink2); }
+main[data-s=raccogli] .aggiungi { margin: 10px 0 0; }
+main[data-s=raccogli] #fonti:not(:empty) { margin-top: 10px; }
+.voce small { font-size: 12.5px; color: var(--ink2); }
+/* niente cornice grigia attorno: la barra e' un foglio bianco solo, i tasti in testa su grigio chiaro */
+body { background: var(--bg); }
+main { margin: 0; border-radius: 0; }
+header .ib, header .nuovo { background: var(--bg2); }
+header .ib:hover, header .nuovo:hover { background: var(--bg3); }
+/* campi di testo: niente riquadro nero al clic, solo fondo bianco e un alone lime leggero */
+textarea:focus-visible, input:not([type=radio]):not([type=checkbox]):focus-visible { outline: none; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 0 0 4px var(--acc-bg); }
+.compositore textarea:focus-visible, .campo input:focus-visible { box-shadow: none; }
+.compositore:focus-within { box-shadow: 0 0 0 1px var(--line), 0 0 0 4px var(--acc-bg); background: var(--bg); }
+/* conferma di «Nuovo paziente»: una nuvoletta sotto il tasto, non la finestra di Chrome */
+header { position: relative; }
+#nuovo-chiedi { position: absolute; z-index: 20; top: calc(100% - 4px); right: 12px; width: min(290px, calc(100vw - 24px)); padding: 14px; border-radius: 16px; background: var(--bg);
+  box-shadow: 0 12px 36px rgba(0,0,0,.16), 0 0 0 1px var(--line); animation: entra .18s ease-out; }
+#nuovo-chiedi[hidden] { display: none; }
+#nuovo-chiedi p { margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: var(--ink2); }
+#nuovo-chiedi p b { display: block; margin-bottom: 2px; font-size: 14px; color: var(--ink); }
+#nuovo-chiedi .riga { display: flex; gap: 8px; } #nuovo-chiedi .riga .b { flex: 1; }
+/* sopra un dato coperto: il valore vero in una nuvoletta scura, subito */
+#testo .ph { position: relative; }
+#testo .ph[data-vero]:hover::after, #testo .ph[data-vero]:focus-visible::after { content: attr(data-vero); position: absolute; z-index: 5; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+  max-width: 240px; padding: 5px 9px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 12.5px; font-weight: 500; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 6px 18px rgba(0,0,0,.18); pointer-events: none; animation: entra .12s ease-out; }
+/* la lista dei motori e il campo «altro dato» restano solo per le prove: si sceglie nelle impostazioni, si copre col doppio clic */
+#opzioni > :not(summary) { display: none !important; }
+#opzioni summary { cursor: default; }
+/* bozza e testo da controllare: niente riquadro nero al clic, solo fondo bianco e alone lime leggero */
+#lettera:focus, #lettera:focus-visible, #testo:focus, #testo:focus-visible { outline: none; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 0 0 4px var(--acc-bg); }
+#resta:empty { display: none; }
+/* fonti: nome rinominabile al tocco, «Apri» accanto */
+#fonti b[contenteditable] { cursor: text; border-radius: 5px; outline: none; }
+#fonti b[contenteditable]:hover { background: var(--bg3); }
+#fonti b[contenteditable]:focus { background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 0 0 3px var(--acc-bg); text-overflow: clip; }
+#fonti .apri { padding: 5px 11px; border: 0; border-radius: 99px; background: var(--bg); color: var(--ink2); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+#fonti .apri:hover { background: var(--acc); color: var(--on-acc); }

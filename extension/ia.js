@@ -50,7 +50,7 @@ Clin legge la risposta da solo, quindi la forma è fissa: un unico blocco di cod
 === DA CONTROLLARE ===
 (qui le righe, ognuna con un trattino davanti; se non c'è nulla, lascia vuoto)
 === FINE ===
-Dentro, niente Markdown né grassetti: titoli, righe vuote ed elenchi con il trattino come in un documento scritto a mano. Rispondi nel messaggio: niente canvas, artefatti, file allegati, ricerche o strumenti. Scrivi nella lingua della richiesta; le tre righe fisse non si traducono.`;
+Dentro, niente Markdown né grassetti: titoli, righe vuote ed elenchi con il trattino come in un documento scritto a mano. Se la richiesta chiede una tabella (per esempio per Excel), il documento è solo la tabella: prima riga con i nomi delle colonne, poi una riga per paziente, esame o data, celle separate da « | », cella vuota se il dato manca. Rispondi nel messaggio: niente canvas, artefatti, file allegati, ricerche o strumenti. Scrivi nella lingua della richiesta; le tre righe fisse non si traducono.`;
 
 // Chiude ogni messaggio: dopo pagine di materiale il formato va ricordato
 const FORMATO = "Ora scrivi. Un unico blocco di codice, con le righe === DOCUMENTO ===, === DA CONTROLLARE === e === FINE ===.";
@@ -71,8 +71,17 @@ export function dividi(risposta) {
 export function quantiPazienti(testo) {
   const dati = testo.split(/^(?=### Documento \d+ \()/m).filter((d) => !/^### Documento \d+ \((esempio di stile|richiesta del medico)\)/.test(d)).join("");
   const diversi = (rx) => new Set([...dati.matchAll(rx)].map((m) => m[1])).size;
-  return Math.max(diversi(/\[((?:PERSONA|PAZIENTE)_\d+)\][\s,;:|()\-]*(?:[MF][\s,;|]+)?\d{1,3} (?:ann[oi]|mes[ei]|giorn[oi]|years?|months?|ans|mois|Jahre?|Monate?)(?![a-zà-ù])/g),
-    diversi(/\[(DATA_NASCITA_\d+)\]/g), diversi(/\[(CODICE_FISCALE_\d+)\]/g));
+  const eta = /\[((?:PERSONA|PAZIENTE)_\d+)\][\s,;:|()\-]*(?:[MF][\s,;|]+)?\d{1,3} (?:ann[oi]|mes[ei]|giorn[oi]|years?|months?|ans|mois|Jahre?|Monate?)(?![a-zà-ù])/g;
+  const n = Math.max(diversi(eta), diversi(/\[(DATA_NASCITA_\d+)\]/g), diversi(/\[(CODICE_FISCALE_\d+)\]/g));
+  if (n < 3) return n;
+  // la cartella di un paziente parla soprattutto di lui: genitori, parenti e medici con eta' o data di nascita compaiono poco.
+  // In un elenco ognuno compare una volta o due. Chi ha un'eta', una data di nascita o un codice fiscale accanto e' un candidato.
+  const volte = new Map();
+  for (const [, c] of dati.matchAll(/\[((?:PERSONA|PAZIENTE)_\d+)\]/g)) volte.set(c, (volte.get(c) || 0) + 1);
+  const cand = new Set([...[...dati.matchAll(eta)].map((m) => m[1]),
+    ...[...dati.matchAll(/\[((?:PERSONA|PAZIENTE)_\d+)\][^\n\[]{0,60}(?:\[[A-Z_]+_\d+\][^\n\[]{0,30})?\[(?:DATA_NASCITA|CODICE_FISCALE)_\d+\]/g)].map((m) => m[1])]);
+  const [primo = 0, secondo = 0] = [...cand].map((c) => volte.get(c) || 0).sort((a, b) => b - a);
+  return primo >= 4 && primo >= 3 * secondo ? 1 : n;
 }
 
 const LOCALI = ["localhost", "127.0.0.1"];
@@ -87,6 +96,13 @@ export function indirizzo(url) {
     throw new Error("Serve un indirizzo https: i dati sanitari non viaggiano in chiaro.");
   }
   return u.href.replace(/\/+$/, "");
+}
+// una tabella scritta dall'IA (celle separate da «|») diventa un CSV per Excel in italiano: punto e virgola, UTF-8 con BOM
+export function csv(testo) {
+  const righe = testo.split("\n").map((x) => x.trim()).filter(Boolean);
+  if (righe.length < 2 || !righe.every((x) => x.includes("|"))) return null;
+  return "\ufeff" + righe.filter((r) => !/^[\s|:-]+$/.test(r))      // le righe di soli trattini sotto l'intestazione
+    .map((r) => r.replace(/^\||\|$/g, "").split("|").map((c) => `"${c.trim().replace(/"/g, '""')}"`).join(";")).join("\r\n");
 }
 export const permesso = (url) => { const u = new URL(url); return `${u.protocol}//${u.hostname}/*`; };
 
@@ -165,7 +181,7 @@ export const CHAT = {
 const NO = {
   "serve-accesso-chat": "La chat non era pronta e non è stato inviato nulla. Fare l’accesso nella sua finestra, poi riprovare.",
   "campo-occupato": "Nella chat c’è già un testo non inviato: cancellarlo, poi riprovare.",
-  "testo-diverso": "La chat ha cambiato il testo: non è stato inviato. Controllarlo nella chat.",
+  "testo-diverso": "Non sono riuscito a scrivere il testo nella chat e non è partito nulla. Riprovare.",
   "invio-non-trovato": "Il testo è nella chat ma non è partito: premere Invio lì. La risposta con i nomi veri si legge poi qui, in «Risposta con i nomi veri».",
   "nessuna-risposta": "Non trovo la risposta nella chat: forse il sito è cambiato. Guardarla, poi riprovare.",
   "tempo-scaduto": "La chat non ha finito di rispondere in 6 minuti. Guardarla, poi riprovare.",
@@ -183,7 +199,7 @@ const caricata = (tab) => new Promise((ok) => {
 
 // Scrive nella chat scelta e ne aspetta la risposta. chat: { tipo, tab, dove } resta per le modifiche successive;
 // se la conversazione non e' piu' quella (documento nuovo, scheda cambiata) se ne apre una nuova nella stessa finestra.
-export async function scriviInChat(chat, giri, signal, passo = () => {}) {
+export async function scriviInChat(chat, giri, signal, passo = () => {}, ancora = true) {
   const { url } = CHAT[chat.tipo], attendi = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const manda = (msg) => chrome.tabs.sendMessage(chat.tab, { target: "content", ...msg });
   const viva = chat.tab && (await chrome.tabs.get(chat.tab).catch(() => null));
@@ -219,7 +235,12 @@ export async function scriviInChat(chat, giri, signal, passo = () => {}) {
   if (!r?.ok) { if (primo) chat.dove = null; throw new Error(NO[r?.error] || "La chat si è chiusa o ricaricata prima della risposta."); }
   chat.dove = (await chrome.tabs.get(chat.tab)).url;
   await nascondi(chat);   // mostrata per premere Invio a mano: torna via
-  return { testo: r.testo.trim(), avviso: r.finita ? "" : "La lettera è stata interrotta prima della fine: è incompleta." };
+  // un rifiuto o una frase sola, senza il formato di Clin: non e' una bozza, si dice al medico che cosa ha risposto la chat
+  const t = r.testo.trim();
+  // Gemini a volte rifiuta un messaggio lungo («Non sono programmato…»): una conversazione nuova di solito basta
+  if (!/=== *DOCUMENTO *===/.test(t) && t.length < 400 && ancora) { chat.dove = null; return scriviInChat(chat, giri, signal, passo, false); }
+  if (!/=== *DOCUMENTO *===/.test(t) && t.length < 400) throw new Error(`${CHAT[chat.tipo].nome} non ha scritto il documento e ha risposto: «${t}». Riprovare, o scegliere un’altra IA in «Chi scrive».`);
+  return { testo: t, avviso: r.finita ? "" : "La lettera è stata interrotta prima della fine: è incompleta." };
 }
 
 // nome dell'IA nei conteggi d'uso

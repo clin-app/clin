@@ -124,6 +124,18 @@ async def attendi(pg, js, ms=60000):      # la pagina vieta eval: niente wait_fo
     raise TimeoutError(js)
 
 
+async def motore(pg, k):
+    """sceglie chi scrive senza passare dalle impostazioni (la lista #motori e' nascosta)"""
+    await pg.evaluate("(k) => { const i = document.querySelector(`#motori [value=${k}]`); i.checked = true; i.dispatchEvent(new Event('change')); }", k)
+
+
+async def nuovo(pg):
+    """«Nuovo paziente»: se c'e' del lavoro chiede conferma nella nuvoletta sotto il tasto"""
+    await pg.click("#nuovo-paziente")
+    if await pg.is_visible("#nuovo-chiedi"): await pg.click("#nuovo-si")
+    assert await pg.is_hidden("#nuovo-chiedi")
+
+
 async def main():
     async with async_playwright() as p:
         ctx = await p.chromium.launch_persistent_context(tempfile.mkdtemp(prefix="clin-t-"), headless=True, channel="chromium",
@@ -142,7 +154,6 @@ async def main():
           await chrome.storage.session.set({ scheda: { id: t.id, url: t.url, title: t.title, t: Date.now() } }); }"""
         await sw.evaluate(clic, "cartella")
         pg = await ctx.new_page(); errori = []
-        dialoghi = []; pg.on("dialog", lambda d: (dialoghi.append(d.message), asyncio.ensure_future(d.accept())))      # «Nuovo paziente?» si conferma
         pg.on("console", lambda x: errori.append(x.text) if x.type == "error" else None)
         pg.on("pageerror", lambda e: errori.append(str(e)))
         await pg.goto(base + "/lato.html")
@@ -165,7 +176,19 @@ async def main():
         await dura.goto("http://localhost:8798/bloccata.html"); await sw.evaluate(clic, "bloccata"); await pg.wait_for_selector("#leggo:visible"); await pg.wait_for_timeout(2500)
         via = time.time(); await pg.click("#leggo-ferma"); await attendi(pg, pulita, 5000); print(f"pagina bloccata: «Ferma» in {time.time() - via:.1f} s"); assert "fermata" in await pg.inner_text("#avviso")
         chiusa = asyncio.create_task(dura.close()); await asyncio.wait([chiusa], timeout=2)
-        await pg.click("#piu-schede"); await pg.click("#schede button:has-text('Terapia')")
+        await pg.click("#schede button:has-text('Terapia')")
+        await attendi(pg, "document.querySelectorAll('#fonti li').length === 2")
+        # un indirizzo incollato si apre dietro e si legge; un testo incollato e' una fonte
+        await pg.fill("#indirizzo", "http://localhost:8798/terapia.html?da=indirizzo"); await pg.press("#indirizzo", "Enter")
+        await attendi(pg, "document.querySelectorAll('#fonti li').length === 3 && document.querySelector('#leggo').hidden", 30000)
+        await pg.fill("#indirizzo", "Diario infermieristico: notte tranquilla, parametri stabili, nessun evento."); await pg.press("#indirizzo", "Enter")
+        await attendi(pg, "document.querySelectorAll('#fonti li').length === 4"); await pg.wait_for_timeout(1500); await foto("1a_incollati")
+        # toccando una fonte la si rivede in una nuova scheda: il testo incollato com'e', la pagina dal suo indirizzo
+        async with ctx.expect_page() as nuova: await pg.locator("#fonti li").last.locator("button.apri").click()
+        vista = await nuova.value; await vista.wait_for_load_state(); assert "notte tranquilla" in await vista.inner_text("body"), vista.url; await vista.close()
+        async with ctx.expect_page() as nuova: await pg.locator("#fonti li").nth(2).locator("button.apri").click()
+        vista = await nuova.value; assert "da=indirizzo" in vista.url, vista.url; await vista.close()
+        for _ in range(2): await pg.locator("#fonti li").last.locator("button[title=Togli]").click(); await pg.wait_for_timeout(400)
         await attendi(pg, "document.querySelectorAll('#fonti li').length === 2")
         await pg.fill("#richiesta", "Scrivimi la lettera di dimissione di Mario Rossi")
         await pg.click("#piu-stile"); await pg.click("#avanti"); assert "oppure toglierlo" in await pg.inner_text("#avviso")      # esempio chiesto ma vuoto: lo chiede
@@ -174,6 +197,10 @@ async def main():
         assert await pg.input_value("#paziente") == "Mario Rossi", await pg.inner_text("#chi")      # letto dall'intestazione della cartella
         assert await pg.is_hidden("#avviso"); await pg.evaluate("document.activeElement.blur()"); await pg.locator("main[data-s=raccogli] h1, main[data-s=raccogli] h2").first.scroll_into_view_if_needed(); await pg.wait_for_timeout(700)
         await foto("1_raccogli")
+        await pg.emulate_media(color_scheme="dark"); await pg.wait_for_timeout(300); await foto("1_raccogli_scuro"); await pg.emulate_media(color_scheme="light")
+        await pg.evaluate("chrome.storage.local.set({ lingua: 'de' })"); await pg.wait_for_timeout(300); await foto("1_raccogli_de")
+        assert await pg.evaluate("document.documentElement.scrollWidth") <= 400
+        await pg.evaluate("chrome.storage.local.set({ lingua: 'it' })"); await pg.wait_for_timeout(300)
 
         await pg.click("#avanti"); await pg.wait_for_timeout(500); await foto("2_attesa")
         await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=180000)
@@ -188,15 +215,14 @@ async def main():
         assert "ESEMPIO DI STILE" in testo and "###" not in testo and "in buon compenso" in testo, "esempio di stile dal file"
 
         fermo = "!document.querySelector('#testo').classList.contains('aggiorna') && !document.querySelector('#scrivi').disabled"
-        await pg.evaluate("document.querySelector('#opzioni').open = true"); await pg.fill("#parola", "angioplastica"); await pg.press("#parola", "Enter")
+        await pg.evaluate("document.querySelector('#parola').value = 'angioplastica'; document.querySelector('#aggiungi').requestSubmit()")
         await attendi(pg, f"{fermo} && !document.querySelector('#testo').textContent.includes('angioplastica')", 60000)
-        await pg.click("[data-v=dati]"); await foto("5_dati")
-        await pg.locator("#dati label", has_text="angioplastica").locator("input").click()
+        assert await pg.locator("#testo .ph[data-vero=angioplastica]").count()       # passandoci sopra si vede il dato vero
+        await pg.locator("#testo .ph[data-vero=angioplastica]").first.click()        # un clic lo lascia in chiaro
         await attendi(pg, f"{fermo} && document.querySelector('#testo').textContent.includes('angioplastica')", 60000)
-        await pg.click("[data-v=testo]")
 
         assert await pg.locator("#motori label").count() == 6 and "ChatGPT" in await pg.inner_text("#scrivi")      # le chat vere non si aprono da qui
-        await pg.evaluate("document.querySelector('#opzioni').open = true"); await pg.click("#motori label:has([value=collegata])")
+        await motore(pg, "collegata")
         await pg.click("#scrivi")                                     # nessuna IA ancora: si apre la scelta
         await pg.click("#ia-tipo label:has([value=clin])"); await foto("6_ia_clin")
         # una chiave API: si riconosce il fornitore e compare l'elenco dei modelli (chiave inventata, risposta finta)
@@ -221,8 +247,7 @@ async def main():
         assert (await pg.evaluate("navigator.clipboard.readText()")).strip() == lettera.strip()
         if not VERA:
             punti = pg.locator("#punti li"); assert await punti.count() == 2 and "Mario Rossi" in await punti.first.text_content()
-            await pg.click("#parti-bozza [data-v=punti]"); await pg.locator("#punti input").first.check(); await foto("9b_punti"); await pg.click("#parti-bozza [data-v=lettera]")
-            assert "un punto" in await pg.inner_text("#resta"), await pg.inner_text("#resta")
+            assert await pg.locator("#lettera .manca").count()      # il punto da completare resta evidenziato nel testo
             inviato = RICEVUTI[0]["messages"]; assert "ALTRO paziente" in inviato[0]["content"]
             assert re.sub(r"^### Documento \d+ \((.+)\)\n?", lambda m: m[1][0].upper() + m[1][1:], inviato[1]["content"], flags=re.M).startswith(approvato + "\n\nOra scrivi.") and not VERI.search(json.dumps(inviato, ensure_ascii=False))   # parte cio' che si e' visto
             assert "25" in allarmi and await pg.locator("#lettera mark.dubbio").count() == 2, allarmi
@@ -236,7 +261,7 @@ async def main():
             await pg.evaluate("(l) => chrome.storage.local.set({ lingua: l })", lingua)
             await pg.wait_for_timeout(200); await foto(f"a_{lingua}")
             largo = await pg.evaluate("document.documentElement.scrollWidth"); assert largo <= 400, (lingua, largo)
-        await pg.click("#nuovo-paziente"); assert await pg.input_value("#richiesta") == "" and await pg.locator("#fonti li").count() == 0 and dialoghi[-1].startswith("Nuovo paziente?")
+        await nuovo(pg); assert await pg.input_value("#richiesta") == "" and await pg.locator("#fonti li").count() == 0
         # un elenco di pazienti non parte senza un sì, e una bozza vuota non e' una «bozza pronta»
         await pg.evaluate("chrome.storage.local.set({ lingua: 'it' })")
         el = await ctx.new_page(); await el.goto("http://localhost:8798/elenco.html"); await sw.evaluate(clic, "elenco")
@@ -252,13 +277,13 @@ async def main():
                         else r.fulfill(content_type="text/html", body="<title>Accedi</title><input type=email>"))
         await pg.fill("#richiesta", "Sintesi per Mario Rossi, NSTEMI trattato con angioplastica. Troponina 1240 ng/L, dimesso in buone condizioni, terapia invariata."); await pg.click("#avanti")
         await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(1000)
-        await pg.evaluate(spia); await pg.evaluate("document.querySelector('#opzioni').open = true"); await pg.click("#motori label:has([value=claude])"); await pg.click("#scrivi")
+        await pg.evaluate(spia); await motore(pg, "claude"); await pg.click("#scrivi")
         await attendi(pg, "document.querySelector('#attesa-t').textContent === 'Fare l’accesso a Claude'", 15000); await pg.wait_for_timeout(600); await foto("g_accesso")
         assert (await sw.evaluate(finestra, "claude.ai"))[1] == "popup" and (await pg.evaluate("stati")).count("normal") == 1, await pg.evaluate("stati")   # mostrata per entrare
         dentro.append(1); await next(x for x in ctx.pages if "claude.ai" in x.url).goto("https://claude.ai/new")
         await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=60000); print("Claude: accesso fatto, prosegue da solo")
         assert (await pg.evaluate("stati"))[-1] == "minimized", await pg.evaluate("stati")                                    # e poi di nuovo via
-        await next(x for x in ctx.pages if "claude.ai" in x.url).close(); await pg.click("#nuovo-paziente")
+        await next(x for x in ctx.pages if "claude.ai" in x.url).close(); await nuovo(pg)
         # la chat lavora in una finestra ridotta a icona; le modifiche vanno nella stessa conversazione, un documento nuovo
         # ne apre un'altra nella stessa finestra. Nella chat solo codici, i nomi veri restano nella barra
         tab0 = None
@@ -267,7 +292,7 @@ async def main():
             await ctx.route("https://chatgpt.com/**", (lambda p: lambda r: r.fulfill(content_type="text/html", body=p))(pagina))
             await pg.fill("#richiesta", "Sintesi per Mario Rossi, NSTEMI trattato con angioplastica. Visto da OperatoreSartori Anna. Troponina 1240 ng/L, dimesso in buone condizioni."); await pg.click("#avanti")
             await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(1000); assert "Sartori" not in await pg.inner_text("#testo")
-            await pg.evaluate("document.querySelector('#opzioni').open = true"); await pg.click("#motori label:has([value=chatgpt])"); assert "cronologia dell’account" in await pg.inner_text("#destino"); await pg.evaluate("stati.length = 0")
+            await motore(pg, "chatgpt"); assert "spedito all’IA che hai scelto (ChatGPT)" in await pg.inner_text("#destino"); await pg.evaluate("stati.length = 0")
             via = time.time(); await pg.click("#scrivi")
             while not any("chatgpt.com" in x.url for x in ctx.pages): await asyncio.sleep(0.2)
             if tab0 is None: await next(x for x in ctx.pages if "chatgpt.com" in x.url).goto("https://chatgpt.com/")   # la prima richiesta di una scheda aperta dall'estensione sfugge alla copia
@@ -305,7 +330,7 @@ async def main():
             else:
                 assert w[0] == tab0 and await chat.locator("[data-message-role=user]").count() == 1      # documento nuovo: conversazione nuova, stessa finestra
                 await chat.close()
-            await pg.click("#nuovo-paziente")
+            await nuovo(pg)
         # il sito e' cambiato: la risposta non si riconosce. Messaggio chiaro e la chat si puo' guardare
         pagina = CHAT_FINTA.replace("TESTO", json.dumps("Ecco la lettera, ma senza il formato chiesto.")).replace("RESTA", "false").replace("false /*SORDO*/", "true")
         await ctx.route("https://chatgpt.com/**", (lambda p: lambda r: r.fulfill(content_type="text/html", body=p))(pagina))
@@ -344,7 +369,7 @@ async def main():
         await pg.set_input_files("#file", [str(SP / "diario.txt"), str(SP / "ambulatorio.pdf")]); await attendi(pg, "document.querySelectorAll('#fonti li').length === 2", 30000)
         await pg.fill("#richiesta", "Sintesi del ricovero di Mario Rossi"); await foto("1b_due_file"); await pg.click("#avanti")
         await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=90000); await pg.wait_for_timeout(800)
-        await pg.evaluate("document.querySelector('#opzioni').open = true"); await pg.click("#motori label:has([value=chatgpt])"); via = time.time(); await pg.click("#scrivi")
+        await motore(pg, "chatgpt"); via = time.time(); await pg.click("#scrivi")
         while not any("chatgpt.com" in x.url for x in ctx.pages): await asyncio.sleep(0.2)
         await next(x for x in ctx.pages if "chatgpt.com" in x.url).goto("https://chatgpt.com/")
         await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=120000)
@@ -357,7 +382,7 @@ async def main():
         assert scritto.count("CARTELLA AMBULATORIALE") == 1 and "Pag. 3/3" in scritto and scritto.count("Febbre assente") == 2, scritto[-1500:]
         assert "  " not in scritto.split("Prepari la bozza")[0], "spazi multipli nel materiale"
         assert "Bianchi" not in scritto and "04/05/2019" not in scritto
-        await pg.click("#nuovo-paziente")
+        await nuovo(pg)
         await pg.evaluate("chrome.storage.local.set({ lingua: 'de' })")
         await pg.emulate_media(color_scheme="dark"); await pg.wait_for_timeout(500); await foto("b_scuro_de"); await pg.emulate_media(color_scheme="light")
 
@@ -391,11 +416,8 @@ async def main():
         await pg.click("#apri-ia"); await pg.click("#conto-esci"); await pg.wait_for_selector("#conto-fuori:not([hidden])")
         assert not await pg.evaluate("chrome.storage.local.get('conto').then((x) => x.conto)")
         errori = [x for x in errori if "401" not in x]
-        # chiusura: avverte se c'e' del lavoro, poi si anima e si chiude
         await pg.click("#ia-chiudi")
-        await pg.click("#nuovo-paziente")
-        await pg.fill("#richiesta", "Sintesi"); await pg.click("#chiudi"); assert "premere di nuovo" in await pg.inner_text("#avviso")
-        async with pg.expect_event("close", timeout=3000): await pg.click("#chiudi")
+        await nuovo(pg)
         await asyncio.sleep(1); assert not any("chatgpt.com" in x.url for x in ctx.pages), "la finestra della chat resta aperta"
         print("errori:", errori, "\nscreenshot in", SP)
         assert not errori

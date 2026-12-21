@@ -1,7 +1,7 @@
 // Clin - barra laterale: raccoglie i dati dalle pagine aperte, li copre sul computer, li fa controllare al medico,
 // manda all'IA scelta il solo testo approvato e rimette i nomi nella bozza. Testi e nomi stanno solo nella memoria
 // di questa pagina: chiudendo la barra si cancellano.
-import { CHAT, TIPI, controlla, dividi, indirizzo, inLocale, modelli, mostraChat as apriChat, ordina, permesso, quantiPazienti, scrivi, scriviInChat, sistema } from "./ia.js";
+import { CHAT, TIPI, controlla, csv, dividi, indirizzo, inLocale, modelli, mostraChat as apriChat, ordina, permesso, quantiPazienti, scrivi, scriviInChat, sistema } from "./ia.js";
 import { leggiPagina } from "./pagina.js";
 
 const $ = (s) => document.querySelector(s);
@@ -35,13 +35,6 @@ function mostra(s, passo = PASSO[s]) {
   $("#copri-sel").hidden = true;
   avvisa("");
 }
-// chiude come la X di Chrome; se c'e' del lavoro avverte una volta, perche' chiudendo si cancella
-let avvertito = 0;
-$("#chiudi").addEventListener("click", () => {
-  if ((messaggi.length || fonti.length > 1 || $("#richiesta").value.trim()) && Date.now() - avvertito > 6000) { avvertito = Date.now(); avvisa("Chiudendo si cancellano pagine, richiesta e bozza. Per chiudere, premere di nuovo."); return; }
-  if (leggendo) $("#leggo-ferma").click();
-  window.close();
-});
 function avvisa(msg) { $("#avviso").textContent = msg; $("#avviso").hidden = !msg; }
 function attesa(titolo, sotto, scrive) {
   mostra("attesa", scrive ? 3 : 2);
@@ -57,22 +50,39 @@ function tappa(n, nomi) {
 }
 
 // ---------------------------------------------------------------- 1. raccogli
+const disegnate = new WeakSet();       // fonti gia' sullo schermo: solo le nuove entrano con l'animazione
 function disegnaFonti() {
+  // la X di Chrome chiude senza chiedere: lo si dice appena c'e' qualcosa da perdere
+  $("#resta-qui").textContent = fonti.length ? "Occhio: se chiudi la barra dovrai ricaricare fonti e pagine." : "Fin qui tutto resta su questo computer.";
   $("#fonti").replaceChildren(...fonti.map((f) => {
-    const li = el("li"), box = el("div"), b = el("b", "", f.titolo), x = el("button", "ib"), segno = el("span", "tondo");
-    segno.append($(f.sito ? "#piu-pagina svg" : "#piu-file svg").cloneNode(true));
-    b.translate = false; b.title = f.da || "";
+    const li = el("li", disegnate.has(f) ? "" : "nuova"), box = el("div"), b = el("b", "", f.titolo), x = el("button", "ib"), segno = el("span", "tondo");
+    if (f.incollato) segno.innerHTML = '<svg viewBox="0 0 24 24" class="i"><path d="M5 7h14M5 12h14M5 17h9"/></svg>';      // testo incollato: righe, non un link
+    else segno.append($(f.sito ? "#piu-pagina svg" : "#piu-file svg").cloneNode(true));
+    disegnate.add(f);
+    // il nome si cambia toccandolo (resta qui: all'IA arriva solo il contenuto); «Apri» lo mostra in una nuova scheda
+    b.translate = false; b.title = "Tocca per rinominare"; b.contentEditable = "plaintext-only"; b.spellcheck = false;
+    b.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); b.blur(); } if (e.key === "Escape") { b.textContent = f.titolo; b.blur(); } });
+    b.addEventListener("blur", () => { const n = b.textContent.trim(); if (n) f.titolo = n; b.textContent = f.titolo; b.scrollLeft = 0; });
+    const apri = el("button", "apri", "Apri"); apri.type = "button"; apri.title = "Apri in una nuova scheda";
+    for (const z of [segno, apri]) z.addEventListener("click", () => apriFonte(f));
     box.append(b, el("span", "", f.selezione ? "Solo il testo selezionato" : f.text ? `${f.text.length.toLocaleString()} caratteri` : "File"));
     x.type = "button"; x.title = "Togli"; x.setAttribute("aria-label", "Togli");
     x.innerHTML = '<svg viewBox="0 0 24 24" class="i"><path d="M7 7l10 10M17 7L7 17"/></svg>';
-    x.addEventListener("click", () => { fonti = fonti.filter((y) => y !== f); disegnaFonti(); });
+    x.addEventListener("click", () => { fonti = fonti.filter((y) => y !== f); li.classList.add("via"); setTimeout(disegnaFonti, 180); });      // tolta subito: «Avanti» non la manda piu'
     for (const m of [...(f.manca || []), ...[...(f.siti || [])].map((o) => `Riquadro di un altro sito non letto: ${new URL(o).hostname}`)]) box.append(el("small", "manca", m));
-    li.append(segno, box, x);
+    li.append(segno, box, apri, x);
     return li;
   }));
   $("#fonti-vuote").hidden = fonti.length > 0;
-  disegnaPaziente();
-  $("#piu-schede").hidden = !fonti.some((f) => f.sito);
+  disegnaPaziente(); disegnaSchede(); inVista().then(segnaPagina, () => {});
+}
+
+// il medico rivede che cosa ha messo: la pagina dal suo indirizzo, file e PDF dai loro dati, il testo incollato com'e'
+function apriFonte(f) {
+  if (f.sito && !f.data) { if (/^https?:/i.test(f.sito)) chrome.tabs.create({ url: f.sito }); return; }
+  const blob = f.data ? new Blob([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], { type: f.type || "application/octet-stream" })
+    : new Blob([f.text || ""], { type: "text/plain;charset=utf-8" });
+  chrome.tabs.create({ url: URL.createObjectURL(blob) });      // shortcut: l'URL resta finche' la barra e' aperta
 }
 
 // ---- lettura della pagina: fino in fondo, pagina dopo pagina, e poi le altre parti della cartella scelte dal medico
@@ -182,11 +192,22 @@ async function pdfDentro(tab, lista) {
     if (leggendo?.ferma || fonti.some((x) => x.da_url === p.url)) continue;
     leggo(p.nome);
     const data = await esegui(tab, [p.frame ?? 0], "pdf", p.url).catch(() => null) || await pdfDaQui(p.url);
-    if (data) fonti.push({ kind: "PDF", titolo: p.nome, name: `${p.nome}.pdf`, type: "application/pdf", data, da_url: p.url });
+    if (data) fonti.push({ kind: "PDF", titolo: nomeDelPdf(p.nome, data), name: `${p.nome}.pdf`, type: "application/pdf", data, da_url: p.url });
     else avvisa(`PDF nella pagina non scaricabile: ${p.nome}. Aggiungerlo come file.`);
   }
   if (lista.length) disegnaFonti();
 }
+// il titolo scritto dentro il PDF (/Title), se la pagina non ne da' uno vero
+function titoloPdf(data) {
+  const b = atob(data), pezzo = b.slice(0, 200000) + b.slice(-200000);
+  const m = pezzo.match(/\/Title\s*(\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]+>)/);
+  if (!m) return "";
+  let t = m[1].startsWith("(") ? m[1].slice(1, -1).replace(/\\([()\\])/g, "$1") : m[1].slice(1, -1).replace(/\s/g, "").replace(/../g, (h) => String.fromCharCode(parseInt(h, 16)));
+  if (t.startsWith("\xfe\xff")) t = [...t.slice(2).matchAll(/[\s\S]{2}/g)].map(([c]) => String.fromCharCode(c.charCodeAt(0) * 256 + c.charCodeAt(1))).join("");
+  t = t.replace(/^Microsoft (Word|Excel|PowerPoint) - /, "").replace(/\.(docx?|pdf|xlsx?)$/i, "").replace(/[\x00-\x1f]/g, "").trim();
+  return t.length > 2 && !/^(untitled|senza titolo|document\d*|documento\d*)$/i.test(t) ? t.slice(0, 80) : "";
+}
+const nomeDelPdf = (nome, data) => (nome === "PDF nella pagina" && titoloPdf(data)) || nome;
 async function pdfDaQui(url) {
   if (!/^https?:/.test(url)) return null;
   try {
@@ -217,7 +238,7 @@ function disegnaParti() {
     l.append(c, n); li.append(l);
     return li;
   }));
-  const bottone = () => { $("#leggi-sezioni").disabled = !parti.some((p) => p.on); };
+  const bottone = () => { const n = parti.filter((p) => p.on).length; $("#leggi-sezioni").disabled = !n; $("#leggi-sezioni").textContent = n ? `${t("Leggi anche queste")} (${n})` : t("Leggi anche queste"); };
   bottone();
 }
 async function lettura(tab, lavoro) {
@@ -233,6 +254,8 @@ async function lettura(tab, lavoro) {
     const sch = await chrome.tabs.get(tab).catch(() => null), prima = fonti.length;      // una scheda che e' un PDF: il visore di Chrome non si legge, il file si'
     if (sch?.url) { await pdfDentro(tab, [{ url: sch.url, nome: sch.title || "PDF", frame: -1 }]); if (fonti.length > prima) { avvisa(""); return; } }
     console.error("[Clin]", err);
+    // un PDF aperto in un'altra estensione (un visore PDF): Chrome non lascia leggerlo, il file scaricato si'
+    if (/^chrome-extension:/.test(sch?.url || "") && !sch.url.startsWith(location.origin)) { avvisa("Questo PDF è aperto in un’altra estensione e Clin non può leggerlo da lì: scaricarlo (freccia in alto nel visore) e trascinarlo qui, o usare «File»."); return; }
     avvisa("Questa pagina non si può leggere: è un PDF, una pagina del browser, oppure non risponde. Aggiungere il documento come file.");
   } finally {
     leggendo = null; riposo(true); setTimeout(aggiornaVista, 300); $("#avanti").disabled = $("#piu-pagina").disabled = false; $("#leggo").hidden = true; disegnaParti();
@@ -279,7 +302,7 @@ $("#leggi-sezioni").addEventListener("click", async () => {
         if (p.pdf) {
           const data = await esegui(tab, [p.frame], "pdf", p.pdf);
           if (!data) throw new Error("pdf");
-          fonti.push({ kind: "PDF", titolo: p.nome, name: `${p.nome}.pdf`, type: "application/pdf", data }); disegnaFonti();
+          fonti.push({ kind: "PDF", titolo: nomeDelPdf(p.nome, data), name: `${p.nome}.pdf`, type: "application/pdf", data }); disegnaFonti();
           continue;
         }
         if (!(await premi(tab, p, p.frame))) {        // non c'e' piu' nella pagina: si riparte dall'inizio e si rifa' la strada
@@ -318,9 +341,13 @@ async function leggiQuesta() {
 $("#piu-pagina").addEventListener("click", leggiQuesta);
 // il pulsante dice quale pagina leggera': segue la scheda in vista, senza leggerla
 // alcuni siti caricano le righe solo se la scheda e' in vista: una pagina letta in secondo piano si completa appena ci si torna
+function segnaPagina(tab) {
+  const letta = Boolean(tab && fonti.some((f) => f.tab === tab.id && f.sito === tab.url));
+  $("#pagina-ora").textContent = letta ? t("Già letta: toccare per rileggerla") : tab?.title || ""; $("#piu-pagina").classList.toggle("fatta", letta);
+}
 const aggiornaVista = async () => {
   const tab = await inVista().catch(() => null);
-  $("#pagina-ora").textContent = tab?.title || "";
+  segnaPagina(tab);
   mostraChat(tab);
   if (tab && !leggendo && schermo === "raccogli" && fonti.some((f) => f.dietro && !f.parte && f.tab === tab.id && f.sito === tab.url)) leggi(tab);
 };
@@ -337,7 +364,7 @@ async function mostraChat(tab) {
   const chat = tab && suChat(tab.url) ? tab.id : null;
   if (chat !== tabChat) { tabChat = chat; $("#chat-out").hidden = true; }
   $("#chat").hidden = !chat;
-  $("#piu-pagina").hidden = Boolean(chat);      // una chat non e' la cartella del paziente: da li' non si legge
+  $("#piu-pagina").parentElement.hidden = Boolean(chat);      // una chat non e' la cartella del paziente: da li' non si legge
   if (chat) disegnaChat((await chrome.storage.local.get("attivo")).attivo !== false);
 }
 const disegnaChat = (on) => { $("#chat-on").checked = on; $("#chat-stato").textContent = on ? "Copre testi e file prima dell’invio" : "In pausa: testi e file passano in chiaro"; };
@@ -359,20 +386,48 @@ $("#chat-dimentica").addEventListener("click", async () => {
   $("#chat-out").hidden = true; avvisa("Segnaposto dimenticati.");
 });
 
-// altre schede dello stesso sito
-$("#piu-schede").addEventListener("click", async () => {
-  const siti = [...new Set(fonti.filter((f) => f.sito).map((f) => permesso(f.sito)))];
-  if (!(await chrome.permissions.request({ origins: siti }).catch(() => false))) return;
-  const prese = new Set(fonti.map((f) => f.tab));
-  const tabs = (await chrome.tabs.query({ url: siti })).filter((x) => !prese.has(x.id));
-  $("#schede").hidden = false;
-  $("#schede").replaceChildren(...(tabs.length ? tabs.map((tab) => {
-    const li = el("li"), b = el("button"), n = el("b", "", tab.title);
-    n.translate = false; b.type = "button"; b.append(n);
-    b.addEventListener("click", async () => { li.remove(); await leggi(tab); });
-    li.append(b);
-    return li;
-  }) : [el("li", "nota", "Nessun’altra scheda aperta di questo sito.")]));
+// altre schede aperte dello stesso sito: proposte da sole, una riga ciascuna
+async function disegnaSchede() {
+  const siti = [...new Set(fonti.filter((f) => f.sito).map((f) => permesso(f.sito)))], prese = new Set(fonti.map((f) => f.tab));
+  const tabs = siti.length ? (await chrome.tabs.query({ url: siti }).catch(() => [])).filter((x) => !prese.has(x.id)).slice(0, 4) : [];
+  $("#schede").hidden = !tabs.length;
+  $("#schede").replaceChildren(...tabs.map((tab) => {
+    const b = el("button", "voce"), n = el("b", "", tab.title || tab.url), testo = el("span");
+    n.translate = false; b.type = "button"; testo.append(el("small", "", t("Altra scheda aperta")), n);
+    b.append($("#piu-pagina .tondo").cloneNode(true), testo, $("#piu-pagina .piu").cloneNode(true));
+    b.addEventListener("click", async () => { b.disabled = true; await leggi(tab); });
+    return b;
+  }));
+}
+
+// indirizzi o testo incollati: gli indirizzi si aprono in una scheda dietro e si leggono uno dopo l'altro, il testo e' una fonte
+const INDIRIZZO = /^https?:\/\/\S+$/i;
+async function incolla(testo, permessoChiesto) {
+  const parti = testo.trim().split(/\s+/), indirizzi = parti.every((x) => INDIRIZZO.test(x)) ? parti : [];
+  if (/^blob:/i.test(testo.trim())) { avvisa("È un collegamento temporaneo a un PDF: aprire la scheda del PDF e usare «Questa pagina», oppure scaricarlo e aggiungerlo come file."); return; }
+  if (!indirizzi.length) {
+    if (testo.trim().length < 20) { avvisa("Incollare un indirizzo che comincia con https:// oppure un testo più lungo."); return; }
+    avvisa(""); fonti.push({ kind: "testo", incollato: true, titolo: testo.trim().split("\n")[0].slice(0, 70), text: testo.trim() }); disegnaFonti();
+    return;
+  }
+  if (!(await permessoChiesto)) { avvisa("Senza il permesso del browser Clin non può leggere la pagina."); return; }
+  for (const url of indirizzi) {
+    while (leggendo) await dorme(300);
+    const tab = await chrome.tabs.create({ url, active: false }).catch(() => null);
+    if (!tab) { avvisa(`Indirizzo non valido: ${url}`); continue; }
+    await schedaPronta(tab.id); await leggi(await chrome.tabs.get(tab.id));
+  }
+}
+// la richiesta del permesso parte subito, durante il gesto: se c'e' gia', Chrome risponde si' e basta
+const chiediPagine = () => chrome.permissions.request(PAGINE).catch(() => chrome.permissions.contains(PAGINE));
+$("#indirizzo").addEventListener("paste", (e) => {
+  const testo = e.clipboardData.getData("text"), dentro = $("#indirizzo").value;
+  if (dentro.trim() || !testo.trim()) return;      // si sta scrivendo a mano: decide Invio
+  e.preventDefault(); incolla(testo, chiediPagine());
+});
+$("#indirizzo").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing || !$("#indirizzo").value.trim()) return;
+  e.preventDefault(); const testo = $("#indirizzo").value; $("#indirizzo").value = ""; incolla(testo, chiediPagine());
 });
 
 function tipoFile(f) {
@@ -403,9 +458,11 @@ addEventListener("dragover", (e) => { e.preventDefault(); document.body.classLis
 addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("trascina"); });
 addEventListener("drop", (e) => {
   e.preventDefault(); document.body.classList.remove("trascina");
-  if (schermo === "raccogli" && e.dataTransfer.files.length) aggiungiFile([...e.dataTransfer.files]);
+  if (schermo !== "raccogli") return;
+  if (e.dataTransfer.files.length) aggiungiFile([...e.dataTransfer.files]);
+  else if (e.dataTransfer.getData("text/uri-list")) incolla(e.dataTransfer.getData("text/uri-list").split("\n").filter((r) => r && !r.startsWith("#")).join("\n"), chiediPagine());      // un link trascinato da un'altra scheda
 });
-for (const b of document.querySelectorAll(".idee button")) b.addEventListener("click", () => { $("#richiesta").value = b.textContent; $("#richiesta").focus(); });
+for (const b of document.querySelectorAll(".idee button")) b.addEventListener("click", () => { $("#richiesta").value = b.textContent + (b.dataset.segue || ""); $("#richiesta").focus(); });
 
 let esempioFile = null;    // esempio di stile scelto da un file
 const conEsempio = () => $("#stile [value=si]").checked;
@@ -490,7 +547,7 @@ async function ricopri() {
   v.prima = false;
   // un elenco di pazienti non va all'IA per sbaglio: lo decide il medico
   const n = v.molti ? 0 : quantiPazienti(r.text);
-  $("#molti").hidden = n < 3; $("#molti-t").textContent = `Qui ci sono i dati di ${n} pazienti`;
+  $("#molti").hidden = n < 3; $("#molti-t").textContent = `Sembrano esserci ${n} pazienti`;
   $("#scrivi").disabled = n >= 3;
 }
 $("#molti-ok").addEventListener("click", () => { rev.molti = true; $("#molti").hidden = true; $("#scrivi").disabled = false; });
@@ -498,7 +555,7 @@ $("#molti-ok").addEventListener("click", () => { rev.molti = true; $("#molti").h
 function disegnaControllo() {
   const { r, prima: anima, chiari } = rev, gruppi = new Map();
   for (const [ph, vero] of r.found) gruppi.set(ph, (gruppi.get(ph) || new Set()).add(vero));
-  $("#conta").textContent = gruppi.size === 1 ? "1 dato coperto" : `${gruppi.size} dati coperti`;
+  $("#conta").textContent = gruppi.size === 1 ? "Ne ho coperto 1: un clic lo lascia in chiaro." : `Ne ho coperti ${gruppi.size}: un clic su uno lo lascia in chiaro.`;
   // il testo esatto che ricevera' l'IA
   const box = $("#testo"), fermo = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const alto = box.parentElement.scrollTop;
@@ -512,7 +569,8 @@ function disegnaControllo() {
     da = m.index + m[0].length;
     const b = el("button", "ph"), vero = gruppi.get(m[0])?.values().next().value;
     b.type = "button"; b.dataset.ph = m[0];
-    if (vero) b.title = `${vero} · ${t("clic per lasciarlo in chiaro")}`;
+    // passandoci sopra si vede subito che cosa c'e' sotto (la nuvoletta e' solo qui, nella barra)
+    if (vero) { b.dataset.vero = vero; b.setAttribute("aria-label", `${m[0]}: ${vero} · ${t("clic per lasciarlo in chiaro")}`); }
     if (anima && vero && !fermo && n < 60) {       // oltre i primi 60 non si vede: gia' coperti
       b.classList.add("anima"); b.style.setProperty("--d", `${0.25 + n++ * 0.05}s`);
       const s = el("span", "vero", vero); s.setAttribute("aria-hidden", "true");
@@ -572,6 +630,12 @@ $("#testo").addEventListener("mouseup", () => setTimeout(() => {
 }));
 $(".vista").addEventListener("scroll", () => { sel.hidden = true; });
 sel.addEventListener("click", () => { sel.hidden = true; aggiungi(sel.dataset.parola); getSelection().removeAllRanges(); });
+// doppio clic su una parola: la si copre subito, senza passare dal tasto
+$("#testo").addEventListener("dblclick", (e) => {
+  const testo = String(getSelection()).trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  if (e.target.closest(".ph") || testo.length < 2) return;
+  sel.hidden = true; aggiungi(testo); getSelection().removeAllRanges();
+});
 $("#aggiungi").addEventListener("submit", (e) => { e.preventDefault(); aggiungi($("#parola").value); $("#parola").value = ""; });
 for (const b of document.querySelectorAll(".seg button")) b.addEventListener("click", () => {
   for (const x of b.parentElement.children) {
@@ -587,6 +651,8 @@ $("#indietro").addEventListener("click", () => { lascia(); mostra(messaggi.lengt
 let chat = null, motore = localStorage.getItem("motore") || "";
 const inChat = () => !gestita && Boolean(CHAT[motore]);
 const sistemaUso = () => (inChat() ? motore : pronta() ? sistema(conf) : "nessuno");
+// la riga sotto l'invio e' solo un avviso: chi scrive si cambia dal badge sopra la richiesta
+$("#opzioni summary").addEventListener("click", (e) => e.preventDefault());
 function disegnaMotori() {
   if (!CHAT[motore] && motore !== "collegata") motore = conf ? "collegata" : "chatgpt";
   $("#motori").hidden = gestita;
@@ -605,12 +671,12 @@ function destinazione() {
   const riga = $("#destino");
   disegnaMotori();
   if (inChat()) {
-    riga.textContent = `Parte solo questo testo, con il tuo account. La conversazione resta, pseudonimizzata, nella cronologia dell’account.`;
+    riga.textContent = `Questo testo viene spedito all’IA che hai scelto (${CHAT[motore].nome}) per l’elaborazione. Verifica che non ci siano dati sensibili residui in vista.`;
     $("#scrivi").textContent = `Ok, può andare a ${CHAT[motore].nome}`;
     return;
   }
   riga.textContent = !pronta() ? "Prima scegliere l’IA che scrive."
-    : inLocale(conf.url) ? "Scrive un’IA su questo computer: il testo non esce." : `Parte solo questo testo, verso ${new URL(conf.url).hostname}`;
+    : inLocale(conf.url) ? "Scrive un’IA su questo computer: il testo non esce." : `Questo testo viene spedito all’IA che hai scelto (${nomeIA()}) per l’elaborazione. Verifica che non ci siano dati sensibili residui in vista.`;
   $("#scrivi").textContent = pronta() ? "Ok, può andare all’IA" : "Scegli l’IA";
 }
 // la lettera resta in vista, sbiadita, mentre l'IA la modifica
@@ -686,33 +752,15 @@ $("#ferma").addEventListener("click", () => {
   giro++; lascia(); mostra(messaggi.length ? "lettera" : "raccogli");
 });
 
-// quanti «[DA COMPLETARE…]» restano: si aggiorna mentre il medico scrive
-function resta() {
-  const n = ($("#lettera").textContent.match(/\[DA [A-Z]+[^\]]*\]/g) || []).length;
-  $("#resta").textContent = n === 1 ? "Resta un punto da completare: è evidenziato, basta toccarlo e scrivere."
-    : n ? `Restano ${n} punti da completare: sono evidenziati, basta toccarli e scrivere.` : "I nomi e i dati veri sono stati rimessi su questo computer.";
-}
+// sotto il titolo niente, tranne mentre l'IA lavora (lo scrive inCorso); i punti da completare restano evidenziati nel testo
+function resta() { $("#resta").textContent = ""; }
 $("#lettera").addEventListener("input", resta);
 $("#lettera").addEventListener("click", (e) => { const m = e.target.closest(".manca"); if (m) getSelection().selectAllChildren(m); });
 
 function disegnaLettera(testo, codici, voci, esito, avviso, punti) {
   mostra("lettera"); inCorso(false);
-  $("#parti-bozza button").click();
-  // punti in cui la cartella non torna: si verificano nella cartella e si toccano quando fatto, come un promemoria
-  const conto = $("#parti-bozza [data-v=punti]"), aperti = () => $("#punti ul").querySelectorAll("input:not(:checked)").length;
-  const conta = () => {
-    const n = aperti();
-    conto.querySelector("i")?.remove();
-    if (n) conto.append(el("i", "", String(n)));
-    $("#punti p").textContent = !punti.length ? "Nella cartella non ho trovato nulla che non torni."
-      : n ? "Qui la cartella non torna. Verificare e toccare ogni punto quando è fatto." : "Tutto verificato.";
-  };
-  $("#punti ul").replaceChildren(...punti.map((x) => {
-    const li = el("li"), l = el("label"), c = el("input"), t = el("span", "", x);
-    c.type = "checkbox"; c.addEventListener("change", conta); t.translate = false; l.append(c, t); li.append(l);
-    return li;
-  }));
-  conta();
+  // niente scheda «Da verificare»: le note dell'IA restano solo nel DOM, per le prove (shortcut: non si vedono, rimetterle se servono)
+  $("#punti ul").replaceChildren(...punti.map((x) => el("li", "", x)));
   const veri = voci.filter((v, i) => v && v !== codici[i]);
   const fuori = /[.*+?^${}()|[\]\\]/g, box = $("#lettera");
   // nomi rimessi (sottolineati) e numeri che nel materiale non ci sono (da verificare)
@@ -728,7 +776,7 @@ function disegnaLettera(testo, codici, voci, esito, avviso, punti) {
   }
   box.append(testo.slice(da));
   box.parentElement.scrollTop = 0;
-  bozza = box.innerText; resta();
+  bozza = box.innerText; resta(); $("#excel").hidden = !csv(testo);
   const righe = [];
   if (avviso) righe.push(avviso);
   if (esito.esempio.length) righe.push("Attenzione: contiene dati del paziente dell’esempio.");
@@ -750,6 +798,12 @@ $("#aggiungi-doc").addEventListener("click", () => {
   fonti = []; $("#richiesta").value = ""; disegnaFonti(); $("#torna-lettera").hidden = false; mostra("raccogli");
 });
 $("#torna-lettera").addEventListener("click", () => { $("#torna-lettera").hidden = true; mostra("lettera"); });
+$("#excel").addEventListener("click", () => {
+  const dati = csv($("#lettera").innerText);
+  if (!dati) { avvisa("Il testo non è più una tabella: righe con le colonne separate da «|»."); return; }
+  const a = el("a"); a.href = URL.createObjectURL(new Blob([dati], { type: "text/csv" })); a.download = "clin-tabella.csv"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
 $("#copia").addEventListener("click", async () => {
   await navigator.clipboard.writeText($("#lettera").innerText);
   $("#copia").textContent = "Copiato";
@@ -757,9 +811,12 @@ $("#copia").addEventListener("click", async () => {
 });
 // nuovo paziente: si dimentica tutto di questo (documenti, dati coperti, bozza, conversazione), dopo una conferma
 $("#nuovo-paziente").addEventListener("click", () => {
-  if (fonti.length || messaggi.length || bozza) { if (!confirm("Nuovo paziente? Clin dimentica tutto di questo: documenti, dati coperti e bozza.")) return; }
-  $("#nuova").click();
+  if (!(fonti.length || messaggi.length || bozza)) { $("#nuova").click(); return; }
+  $("#nuovo-chiedi").hidden = !$("#nuovo-chiedi").hidden; if (!$("#nuovo-chiedi").hidden) $("#nuovo-no").focus();
 });
+$("#nuovo-no").addEventListener("click", () => { $("#nuovo-chiedi").hidden = true; });
+$("#nuovo-si").addEventListener("click", () => { $("#nuovo-chiedi").hidden = true; $("#nuova").click(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#nuovo-chiedi").hidden = true; });
 $("#nuova").addEventListener("click", () => {
   fonti = []; pazienteMio = false; parti = []; messaggi = []; bozza = null; lascia(); $("#torna-lettera").hidden = true;
   $("#lettera").replaceChildren(); $("#testo").replaceChildren(); $("#dati").replaceChildren();

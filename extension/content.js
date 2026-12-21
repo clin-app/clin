@@ -625,12 +625,24 @@
       await pausa(300);
     }
     if (scritto(campo() || el)) throw new Error("campo-occupato");
-    insert(campo() || el, el.isContentEditable ? messaggio.replace(/\n\n/g, "\n") : messaggio);
-    // i campi lunghi si aggiornano a pezzi: si aspetta che il testo sia tutto, poi lo si confronta
-    const atteso = messaggio.replace(/\s+/g, "");
-    await aspetta(() => scritto(campo() || el).length >= atteso.length, 8000 + messaggio.length / 20, 300);
-    await pausa(400);
-    if (scritto(campo() || el) !== atteso) throw new Error("testo-diverso");
+    // si confrontano solo lettere, cifre e segnaposto: gli editor delle chat cambiano virgolette, trattini, elenchi e «###»,
+    // ma una parola in piu' o in meno resta un errore. Se non torna si cancella e si riscrive una volta, poi ci si ferma
+    const norma = (t) => t.normalize("NFKC").replace(/[^\p{L}\p{N}\[\]_]/gu, ""), atteso = norma(messaggio);
+    for (let giro = 0; ; giro++) {
+      const f = campo() || el;
+      if (giro) { f.focus(); if (f.isContentEditable) { document.execCommand("selectAll"); document.execCommand("delete"); } else { f.select(); insert(f, ""); } await pausa(300); }
+      insert(campo() || el, el.isContentEditable ? messaggio.replace(/\n\n/g, "\n") : messaggio);
+      // i campi lunghi si aggiornano a pezzi: si aspetta che il testo sia tutto, poi lo si confronta
+      await aspetta(() => norma(scritto(campo() || el)).length >= atteso.length, 8000 + messaggio.length / 20, 300);
+      await pausa(400);
+      const ora = norma(scritto(campo() || el));
+      if (ora === atteso) break;
+      if (giro) {      // non parte nulla e il campo si svuota: al prossimo tentativo si riparte puliti
+        console.warn("[Clin] testo diverso nel campo:", ora.length, "invece di", atteso.length);
+        f.focus(); if (f.isContentEditable) { document.execCommand("selectAll"); document.execCommand("delete"); } else { f.select(); insert(f, ""); }
+        throw new Error("testo-diverso");
+      }
+    }
     const prima = risposte(), ultimaPrima = prima.at(-1), quante = prima.length, blocchiPrima = blocchi().length, segniPrima = segni().length;
     const tasto = await aspetta(tastoInvio, 8000 + messaggio.length / 10);
     tasto?.click();
@@ -665,7 +677,7 @@
       if (ora !== testoR) { testoR = ora; fermo = Date.now(); }
       const quieta = Date.now() - fermo, chiusa = ora.trimEnd().replace(/`+$/, "").trimEnd().endsWith("=== FINE ===");
       // scritta fino in fondo e ferma: si prende anche se un tasto «Interrompi» resta in vista
-      return ora && quieta > (chiusa ? 600 : 3000) && (quieta > (chiusa ? 4000 : 30000) || !scrive);
+      return ora && quieta > (chiusa ? 600 : 8000) && (quieta > (chiusa ? 4000 : 30000) || !scrive);   // non chiusa: 8 s, nella finestra ridotta la chat si ferma a meta' frase
     }, 360000, 400);
     if (!testoR) { console.warn("[Clin] nessuna risposta riconosciuta:", ANSWERS.map((s) => `${s} ${document.querySelectorAll(s).length}`).join(" · "), "· blocchi", blocchi().length); throw new Error(finita ? "nessuna-risposta" : "tempo-scaduto"); }
     remember({ title: "Testo dalla barra di Clin", pages: [], text: testo, file: null, count: new Set(testo.match(/\[[A-Z_]+_\d+\]/g)).size, time: nowTime() });
