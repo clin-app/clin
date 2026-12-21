@@ -131,6 +131,7 @@
 "1 documento pronto": ["1 document ready", "1 document prêt", "1 Dokument bereit"],
 "{} documenti pronti": ["{} documents ready", "{} documents prêts", "{} Dokumente bereit"],
 "Togli": ["Remove", "Supprimer", "Entfernen"],
+"Già aggiunto: {}": ["Already added: {}", "Déjà ajouté : {}", "Bereits hinzugefügt: {}"],
 "Apri in una nuova scheda": ["Open in a new tab", "Ouvrir dans un nouvel onglet", "In neuem Tab öffnen"],
 "Togli {}": ["Remove {}", "Supprimer {}", "{} entfernen"],
 "Trascinare un documento o incollare un testo.": ["Drop a document or paste a text.", "Déposer un document ou coller un texte.", "Dokument hineinziehen oder Text einfügen."],
