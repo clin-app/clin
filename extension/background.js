@@ -209,12 +209,7 @@ chrome.runtime.onConnect.addListener((filo) => {
   filo.onDisconnect.addListener(() => { if (tab) chrome.tabs.remove(tab).catch(() => {}); });
 });
 
-// clic sull'icona: sempre e solo la barra laterale, che legge subito la pagina in primo piano.
-// Una chat non e' una cartella clinica: li' la barra si apre senza leggere nulla.
-const CHAT = chrome.runtime.getManifest().content_scripts[0].matches.map((m) => m.replace(/\*$/, ""));
-chrome.action.onClicked.addListener(async (tab) => {
-  if (!tab.id) return;
+// clic sull'icona: sempre e solo la barra laterale; non legge nulla finche' il medico non tocca «Questa pagina»
+chrome.action.onClicked.addListener((tab) => {
   chrome.sidePanel.open({ windowId: tab.windowId }).catch((err) => console.error(err));   // subito: vale solo durante il clic
-  if (CHAT.some((c) => tab.url?.startsWith(c))) return;
-  await chrome.storage.session.set({ scheda: { id: tab.id, url: tab.url || "", title: tab.title || "", t: Date.now() } });
 });

@@ -6,7 +6,7 @@ l'account della struttura, scrittura attraverso la piattaforma e conteggi ricevu
     python3 tools/prova_barra.py                                     con un'IA finta su questo computer
     python3 tools/prova_barra.py --ia http://localhost:11434/v1 MODELLO   con un modello vero (Ollama)
 
-Il clic sull'icona non si puo' simulare: si scrive la scheda che lascia in memoria. Gli screenshot restano nella cartella temporanea.
+La barra non legge nulla da sola: la prova porta in vista la scheda e tocca «Questa pagina». Gli screenshot restano nella cartella temporanea.
 """
 import asyncio, functools, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 from pathlib import Path
@@ -150,30 +150,30 @@ async def main():
           chrome.windows.update = (id, x) => { stati.push(x.state); return u(id, x); }; chrome.windows.create = (x) => { stati.push("nuova-" + x.state); return c(x); }; }"""
         finestra = """async (sito) => { const [t] = await chrome.tabs.query({ url: `https://${sito}/*` }); if (!t) return null;
           const w = await chrome.windows.get(t.windowId); return [t.id, w.type, w.state]; }"""
-        clic = """async (n) => { const [t] = await chrome.tabs.query({ url: `http://localhost/${n}.html*` });
-          await chrome.storage.session.set({ scheda: { id: t.id, url: t.url, title: t.title, t: Date.now() } }); }"""
-        await sw.evaluate(clic, "cartella")
         pg = await ctx.new_page(); errori = []
         pg.on("console", lambda x: errori.append(x.text) if x.type == "error" else None)
         pg.on("pageerror", lambda e: errori.append(str(e)))
         await pg.goto(base + "/lato.html")
         foto = lambda n: pg.screenshot(path=str(SP / f"{n}.png"))
+        async def leggi_scheda(n):      # come il medico: la scheda in vista, poi «Questa pagina»
+            await next(x for x in ctx.pages if f"/{n}" in x.url).bring_to_front(); await pg.click("#piu-pagina")
 
-        await pg.wait_for_selector("#fonti li")                       # la pagina in primo piano arriva da sola
+        await pg.wait_for_timeout(1500); assert await pg.locator("#fonti li").count() == 0      # aprendo la barra non si legge nulla da solo
+        await leggi_scheda("cartella"); await pg.wait_for_selector("#fonti li")
         # la scheda cambia pagina mentre Clin legge: si legge quella nuova, senza dire che e' vuota
         await attendi(pg, "document.querySelector('#leggo').hidden")
         ospite = next(x for x in ctx.pages if "cartella.html" in x.url)
         await pg.click("#fonti li button[title=Togli]"); await ospite.goto("http://localhost:8798/terapia.html?x=1"); await ospite.goto("http://localhost:8798/cartella.html?x=2")
-        await sw.evaluate(clic, "cartella"); await pg.wait_for_selector("#leggo:visible"); await ospite.goto("http://localhost:8798/cartella.html")
+        await leggi_scheda("cartella"); await pg.wait_for_selector("#leggo:visible"); await ospite.goto("http://localhost:8798/cartella.html")
         await attendi(pg, "document.querySelector('#leggo').hidden && document.querySelectorAll('#fonti li').length === 1")
         assert not await pg.is_visible("#avviso"), await pg.inner_text("#avviso")
         # pagine che si bloccano: la lettura finisce, e «Ferma» ferma sempre
         dura = await ctx.new_page(); pulita = "document.querySelector('#leggo').hidden"
         await dura.goto("http://localhost:8798/rotella.html", wait_until="commit"); await dura.wait_for_selector("iframe")
-        via = time.time(); await sw.evaluate(clic, "rotella"); await pg.wait_for_selector("#leggo:visible"); await attendi(pg, pulita, 90000); print(f"rotella fissa e riquadro lento: letta in {time.time() - via:.0f} s")
+        via = time.time(); await leggi_scheda("rotella"); await pg.wait_for_selector("#leggo:visible"); await attendi(pg, pulita, 90000); print(f"rotella fissa e riquadro lento: letta in {time.time() - via:.0f} s")
         assert "Giorno 200" in await pg.evaluate("document.querySelector('#fonti').textContent") or await pg.locator("#fonti li").count() == 2
         await pg.locator("#fonti li", has_text="Diario").locator("button[title=Togli]").click()
-        await dura.goto("http://localhost:8798/bloccata.html"); await sw.evaluate(clic, "bloccata"); await pg.wait_for_selector("#leggo:visible"); await pg.wait_for_timeout(2500)
+        await dura.goto("http://localhost:8798/bloccata.html"); await leggi_scheda("bloccata"); await pg.wait_for_selector("#leggo:visible"); await pg.wait_for_timeout(2500)
         via = time.time(); await pg.click("#leggo-ferma"); await attendi(pg, pulita, 5000); print(f"pagina bloccata: «Ferma» in {time.time() - via:.1f} s"); assert "fermata" in await pg.inner_text("#avviso")
         chiusa = asyncio.create_task(dura.close()); await asyncio.wait([chiusa], timeout=2)
         await pg.click("#schede button:has-text('Terapia')")
@@ -264,7 +264,7 @@ async def main():
         await nuovo(pg); assert await pg.input_value("#richiesta") == "" and await pg.locator("#fonti li").count() == 0
         # un elenco di pazienti non parte senza un sì, e una bozza vuota non e' una «bozza pronta»
         await pg.evaluate("chrome.storage.local.set({ lingua: 'it' })")
-        el = await ctx.new_page(); await el.goto("http://localhost:8798/elenco.html"); await sw.evaluate(clic, "elenco")
+        el = await ctx.new_page(); await el.goto("http://localhost:8798/elenco.html"); await leggi_scheda("elenco")
         await pg.wait_for_selector("#fonti li"); await attendi(pg, pulita); assert await pg.input_value("#paziente") == "" and "Non l’ho trovato" in await pg.inner_text("#chi-nota"); await foto("e_chi")
         await pg.click("#avanti"); await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(1500); await foto("e_elenco")
         print("ELENCO", (await pg.inner_text("#testo"))[:300]); assert await pg.is_visible("#molti") and await pg.is_disabled("#scrivi"), await pg.inner_text("#testo")
@@ -350,8 +350,7 @@ async def main():
         # PDF nelle pagine: incorporato, in un riquadro blob, scheda che e' un PDF
         for nome, quanti in (("visore", 2), ("blob", 1), ("eco.pdf", 1)):
             t = await ctx.new_page(); await t.goto(f"http://localhost:8798/{nome}" + ("" if "." in nome else ".html")); await t.wait_for_timeout(800)
-            via = time.time(); await sw.evaluate("""async (n) => { const [t] = await chrome.tabs.query({ url: `http://localhost/${n}*` });
-              await chrome.storage.session.set({ scheda: { id: t.id, url: t.url, title: t.title, t: Date.now() } }); }""", nome)
+            via = time.time(); await leggi_scheda(nome)
             try: await attendi(pg, f"document.querySelectorAll('#fonti li').length >= {quanti} && document.querySelector('#leggo').hidden", 30000)
             except TimeoutError: print("NON LETTO", nome, await pg.locator("#fonti li").all_inner_texts(), await pg.inner_text("#avviso"), await t.evaluate("[...document.querySelectorAll('iframe,embed')].map(n => [n.src, (() => { try { return n.contentDocument?.contentType } catch (e) { return String(e) } })()])")); raise
             voci = await pg.locator("#fonti li").all_inner_texts(); print(f"PDF {nome}: {time.time() - via:.1f} s", [v.replace(chr(10), ' ') for v in voci])
@@ -367,6 +366,8 @@ async def main():
         pagina = CHAT_FINTA.replace("TESTO", json.dumps(BOZZA.replace("```", "").strip())).replace("RESTA", "false").replace("false /*SORDO*/", "true")
         await ctx.route("https://chatgpt.com/**", (lambda p: lambda r: r.fulfill(content_type="text/html", body=p))(pagina))
         await pg.set_input_files("#file", [str(SP / "diario.txt"), str(SP / "ambulatorio.pdf")]); await attendi(pg, "document.querySelectorAll('#fonti li').length === 2", 30000)
+        await pg.set_input_files("#file", str(SP / "diario.txt")); await attendi(pg, "document.querySelector('#avviso').textContent.includes('diario.txt')")      # lo stesso file non entra due volte
+        assert await pg.locator("#fonti li").count() == 2
         await pg.fill("#richiesta", "Sintesi del ricovero di Mario Rossi"); await foto("1b_due_file"); await pg.click("#avanti")
         await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=90000); await pg.wait_for_timeout(800)
         await motore(pg, "chatgpt"); via = time.time(); await pg.click("#scrivi")
@@ -403,7 +404,7 @@ async def main():
         await pg.fill("#conto-password", "parola-di-prova-lunga"); await pg.click("#conto-entra")
         await pg.wait_for_selector("#conto-dentro:not([hidden])"); await foto("d_entrato"); await pg.click("#ia-salva")
         await pg.wait_for_selector("main[data-s=raccogli]:not([hidden])")
-        await sw.evaluate(clic, "cartella"); await pg.wait_for_selector("#fonti li"); await pg.click("#avanti")
+        await leggi_scheda("cartella"); await pg.wait_for_selector("#fonti li"); await pg.click("#avanti")
         await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(200)
         assert await pg.is_checked("#motori [value=collegata]")             # salvata un'IA nelle impostazioni, scrive lei
         await pg.click("#scrivi"); await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=30000)
@@ -418,8 +419,9 @@ async def main():
         errori = [x for x in errori if "401" not in x]
         await pg.click("#ia-chiudi")
         await nuovo(pg)
-        await asyncio.sleep(1); assert not any("chatgpt.com" in x.url for x in ctx.pages), "la finestra della chat resta aperta"
         print("errori:", errori, "\nscreenshot in", SP)
+        await pg.close(); await asyncio.sleep(1)      # chiudendo la barra si chiude anche la sua finestra della chat
+        assert not any("chatgpt.com" in x.url for x in ctx.pages), "la finestra della chat resta aperta"
         assert not errori
         await ctx.close()
 asyncio.run(main())

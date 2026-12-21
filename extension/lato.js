@@ -15,7 +15,7 @@ let fonti = [];        // { titolo, sito, kind, text | data, name, type }
 let messaggi = [];     // conversazione con l'IA, tutta pseudonimizzata
 let rev = null;        // controllo in corso: { job, items, keep, chiari, add, r, prima }
 let bozza = null;      // ultima bozza mostrata al medico, per capire se l'ha corretta
-let conf = null, conto = null, gestita = false, ferma = null, prossimo = null;
+let conf = null, conto = null, gestita = false, ferma = null;
 
 // ---------------------------------------------------------------- schermate
 const PASSO = { raccogli: 1, attesa: 2, controlla: 2, lettera: 3 };
@@ -330,7 +330,8 @@ $("#leggi-sezioni").addEventListener("click", async () => {
 
 // il permesso di leggere le pagine arriva con l'installazione; se il browser o l'ospedale l'ha tolto, lo si richiede qui
 const PAGINE = { origins: ["https://*/*", "http://*/*"] };
-const inVista = async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+// solo finestre normali: la finestra della chat nascosta (popup) non e' mai «la pagina in vista»
+const inVista = async () => { const w = await chrome.windows.getLastFocused({ windowTypes: ["normal"] }); return (await chrome.tabs.query({ active: true, windowId: w.id }))[0]; };
 async function leggiQuesta() {
   // la richiesta parte prima di qualsiasi await: Chrome la accetta solo durante il clic (se il permesso c'e' gia', risponde si' e basta)
   const permesso = chrome.permissions.request(PAGINE).catch(() => false);
@@ -448,7 +449,8 @@ async function aggiungiFile(lista) {
     const kind = tipoFile(f);
     if (!kind) { avvisa(`Formato non supportato qui: ${f.name}`); continue; }
     if (f.size > MAX_FILE) { avvisa(`File oltre 35 MB: ${f.name}`); continue; }
-    fonti.push({ kind, titolo: f.name, name: f.name, type: f.type, data: await base64(f) });
+    if (fonti.some((x) => x.name === f.name && x.peso === f.size)) { avvisa(`Già aggiunto: ${f.name}`); continue; }
+    fonti.push({ kind, titolo: f.name, name: f.name, type: f.type, peso: f.size, data: await base64(f) });
   }
   disegnaFonti();
 }
@@ -461,6 +463,14 @@ addEventListener("drop", (e) => {
   if (schermo !== "raccogli") return;
   if (e.dataTransfer.files.length) aggiungiFile([...e.dataTransfer.files]);
   else if (e.dataTransfer.getData("text/uri-list")) incolla(e.dataTransfer.getData("text/uri-list").split("\n").filter((r) => r && !r.startsWith("#")).join("\n"), chiediPagine());      // un link trascinato da un'altra scheda
+  else if (e.dataTransfer.getData("text/plain").trim()) incolla(e.dataTransfer.getData("text/plain"), chiediPagine());      // testo selezionato e trascinato
+});
+// Cmd+V fuori dai campi: file e foto copiati (anche una schermata) o testo vanno nel materiale del paziente
+addEventListener("paste", (e) => {
+  if (schermo !== "raccogli" || e.target.closest?.("input, textarea, [contenteditable]")) return;
+  const file = [...e.clipboardData.files], testo = e.clipboardData.getData("text");
+  if (file.length) { e.preventDefault(); aggiungiFile(file); }
+  else if (testo.trim()) { e.preventDefault(); incolla(testo, chiediPagine()); }
 });
 for (const b of document.querySelectorAll(".idee button")) b.addEventListener("click", () => { $("#richiesta").value = b.textContent + (b.dataset.segue || ""); $("#richiesta").focus(); });
 
@@ -1043,10 +1053,7 @@ async function annuncio() {
 }
 $("#annuncio button").addEventListener("click", async () => { await chrome.storage.local.set({ letto: $("#annuncio p").textContent }); annuncio(); });
 for (const come of ["crea", "accedi"]) $("#" + come).addEventListener("click", () => send({ op: "accedi", come }));
-// barra aperta dall'icona (background.js): si legge subito la pagina in primo piano
-const arrivo = (s) => { if (s && s.t !== prossimo) { prossimo = s.t; if (schermo === "raccogli") leggi(s); } };
 chrome.storage.onChanged.addListener((c, area) => {
-  if (area === "session" && c.scheda) arrivo(c.scheda.newValue);
   if (area === "local" && c.lingua) { clinLingua.set(c.lingua.newValue); $("#lingua").value = clinLingua.lang; }
   if (area === "local" && c.attivo && tabChat) disegnaChat(c.attivo.newValue !== false);
   if (area === "local" && c.conto) { conto = c.conto.newValue || null; if (conf?.tipo === "clin") collegaClin(); porta(); }   // uscito altrove o accesso scaduto
@@ -1059,4 +1066,3 @@ mostra("raccogli"); disegnaFonti();
 await porta();
 await carica();
 send({ op: "warmup" }).catch(() => {});
-arrivo((await chrome.storage.session.get("scheda")).scheda);
