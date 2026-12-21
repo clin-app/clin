@@ -193,6 +193,14 @@ class TestDocumentazione(unittest.TestCase):
             for doc in (HOME, GUIDA):
                 self.assertIn(f'href="modelli/clin-{nome}.docx"', read(doc), doc)
 
+    def test_chat_nascosta(self):
+        """La chat del browser lavora in una finestra ridotta a icona: guida, homepage, ospedali e README lo dicono."""
+        self.assertIn('state: "minimized"', read("extension/ia.js"))
+        for doc in (GUIDA, "README.md"):
+            self.assertIn("ridotta a", read(doc), doc)
+        for doc in (HOME, GUIDA, "docs/ospedali.html", "README.md"):
+            self.assertRegex(read(doc), r"pseudonimizzata,? nella cronologia", doc)
+
     def test_lingue_dell_interfaccia(self):
         langs = re.search(r"LANGS = \{(.*?)\}", read("clin_lingua.py")).group(1)
         self.assertEqual(re.findall(r'"(\w\w)"', langs), re.findall(r'"(\w\w)"', re.search(r"LINGUE = \[(.*?)\]", read("web/lingua.js")).group(1)))

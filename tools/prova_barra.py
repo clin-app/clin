@@ -133,6 +133,11 @@ async def main():
         base = sw.url.rsplit("/", 1)[0]
         for nome in ("cartella", "terapia"):
             await (await ctx.new_page()).goto(f"http://localhost:8798/{nome}.html")
+        # Playwright, emulando la misura della pagina, rimette «normale» ogni finestra: si guarda cio' che la barra chiede a Chrome
+        spia = """() => { window.stati = []; const u = chrome.windows.update.bind(chrome.windows), c = chrome.windows.create.bind(chrome.windows);
+          chrome.windows.update = (id, x) => { stati.push(x.state); return u(id, x); }; chrome.windows.create = (x) => { stati.push("nuova-" + x.state); return c(x); }; }"""
+        finestra = """async (sito) => { const [t] = await chrome.tabs.query({ url: `https://${sito}/*` }); if (!t) return null;
+          const w = await chrome.windows.get(t.windowId); return [t.id, w.type, w.state]; }"""
         clic = """async (n) => { const [t] = await chrome.tabs.query({ url: `http://localhost/${n}.html*` });
           await chrome.storage.session.set({ scheda: { id: t.id, url: t.url, title: t.title, t: Date.now() } }); }"""
         await sw.evaluate(clic, "cartella")
@@ -242,23 +247,60 @@ async def main():
                         else r.fulfill(content_type="text/html", body="<title>Accedi</title><input type=email>"))
         await pg.fill("#richiesta", "Sintesi per Mario Rossi, NSTEMI trattato con angioplastica. Troponina 1240 ng/L, dimesso in buone condizioni, terapia invariata."); await pg.click("#avanti")
         await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(1000)
-        await pg.click("#motori label:has([value=claude])"); await pg.click("#scrivi")
+        await pg.evaluate(spia); await pg.click("#motori label:has([value=claude])"); await pg.click("#scrivi")
         await attendi(pg, "document.querySelector('#attesa-t').textContent === 'Fare l’accesso a Claude'", 15000); await pg.wait_for_timeout(600); await foto("g_accesso")
+        assert (await sw.evaluate(finestra, "claude.ai"))[1] == "popup" and (await pg.evaluate("stati")).count("normal") == 1, await pg.evaluate("stati")   # mostrata per entrare
         dentro.append(1); await next(x for x in ctx.pages if "claude.ai" in x.url).goto("https://claude.ai/new")
-        await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=60000); print("Claude: accesso fatto, prosegue da solo"); await next(x for x in ctx.pages if "claude.ai" in x.url).close(); await pg.click("#nuova")
+        await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=60000); print("Claude: accesso fatto, prosegue da solo")
+        assert (await pg.evaluate("stati"))[-1] == "minimized", await pg.evaluate("stati")                                    # e poi di nuovo via
+        await next(x for x in ctx.pages if "claude.ai" in x.url).close(); await pg.click("#nuova")
+        # la chat lavora in una finestra ridotta a icona; le modifiche vanno nella stessa conversazione, un documento nuovo
+        # ne apre un'altra nella stessa finestra. Nella chat solo codici, i nomi veri restano nella barra
+        tab0 = None
         for resta in (False, True):
             pagina = CHAT_FINTA.replace("TESTO", json.dumps(BOZZA.replace("```", "").strip())).replace("RESTA", str(resta).lower())
             await ctx.route("https://chatgpt.com/**", (lambda p: lambda r: r.fulfill(content_type="text/html", body=p))(pagina))
             await pg.fill("#richiesta", "Sintesi per Mario Rossi, NSTEMI trattato con angioplastica. Visto da OperatoreSartori Anna. Troponina 1240 ng/L, dimesso in buone condizioni."); await pg.click("#avanti")
             await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(1000); assert "Sartori" not in await pg.inner_text("#testo")
-            await pg.click("#motori label:has([value=chatgpt])"); via = time.time(); await pg.click("#scrivi")
+            await pg.click("#motori label:has([value=chatgpt])"); assert "cronologia dell’account" in await pg.inner_text("#destino"); await pg.evaluate("stati.length = 0")
+            via = time.time(); await pg.click("#scrivi")
             while not any("chatgpt.com" in x.url for x in ctx.pages): await asyncio.sleep(0.2)
-            await next(x for x in ctx.pages if "chatgpt.com" in x.url).goto("https://chatgpt.com/")      # la prima richiesta di una scheda aperta dall'estensione sfugge alla copia
+            if tab0 is None: await next(x for x in ctx.pages if "chatgpt.com" in x.url).goto("https://chatgpt.com/")   # la prima richiesta di una scheda aperta dall'estensione sfugge alla copia
             await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=60000); print(f"ChatGPT senza account, tasto che resta {resta}: {time.time() - via:.0f} s")
             assert "Mario Rossi" in await pg.inner_text("#lettera"), (await pg.inner_text("#lettera"))[:300]
-            chat = next(x for x in ctx.pages if "chatgpt.com" in x.url); scritto = await chat.inner_text("[data-message-role=user]"); await chat.close()
+            chats = [x for x in ctx.pages if "chatgpt.com" in x.url]; chat = chats[0]
+            w = await sw.evaluate(finestra, "chatgpt.com"); print("finestra della chat", w)
+            assert len(chats) == 1 and w[1] == "popup" and (await pg.evaluate("stati"))[-1] == "minimized" and "normal" not in await pg.evaluate("stati"), (len(chats), w, await pg.evaluate("stati"))
+            assert await pg.evaluate("document.visibilityState === 'visible'")              # la barra resta davanti
+            assert not VERI.search(await chat.inner_text("body")), "nomi veri nella chat"
+            scritto = await chat.inner_text("[data-message-role=user]")
             assert "esempio" not in scritto.split("CONTENUTO")[0] and "Ora scrivi" in scritto, scritto[:600]
+            if tab0 is None:
+                tab0 = w[0]
+                # modifica: stessa conversazione, stessa finestra, solo la richiesta nuova
+                await pg.fill("#cambia", "Più breve, senza la troponina"); await pg.press("#cambia", "Enter")
+                await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(500); await pg.click("#scrivi")
+                await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=60000)
+                assert await chat.locator("[data-message-role=user]").count() == 2 and len([x for x in ctx.pages if "chatgpt.com" in x.url]) == 1
+                assert "Più breve" in await chat.locator("[data-message-role=user]").last.inner_text() and "Prepari la bozza" not in await chat.locator("[data-message-role=user]").last.inner_text()
+            else:
+                assert w[0] == tab0 and await chat.locator("[data-message-role=user]").count() == 1      # documento nuovo: conversazione nuova, stessa finestra
+                await chat.close()
             await pg.click("#nuova")
+        # il sito e' cambiato: la risposta non si riconosce. Messaggio chiaro e la chat si puo' guardare
+        pagina = CHAT_FINTA.replace("TESTO", json.dumps("Ecco la lettera, ma senza il formato chiesto.")).replace("RESTA", "false").replace("false /*SORDO*/", "true")
+        await ctx.route("https://chatgpt.com/**", (lambda p: lambda r: r.fulfill(content_type="text/html", body=p))(pagina))
+        await pg.fill("#richiesta", "Sintesi per Mario Rossi, NSTEMI trattato con angioplastica. Troponina 1240 ng/L, dimesso in buone condizioni."); await pg.click("#avanti")
+        try: await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000)
+        except Exception: await foto("h_fermo"); print("FERMO", await pg.evaluate("[document.querySelector('main:not([hidden])').dataset.s, document.querySelector('#avviso').textContent, document.querySelector('#avanti')?.disabled]")); raise
+        await pg.wait_for_timeout(500); await pg.evaluate("stati.length = 0"); via = time.time(); await pg.click("#scrivi")
+        while not any("chatgpt.com" in x.url for x in ctx.pages): await asyncio.sleep(0.2)
+        await next(x for x in ctx.pages if "chatgpt.com" in x.url).goto("https://chatgpt.com/")
+        await pg.wait_for_selector("#avviso:visible", timeout=90000); await foto("h_sito_cambiato")
+        print(f"sito cambiato: {time.time() - via:.0f} s"); assert "forse il sito è cambiato" in await pg.inner_text("#avviso") and await pg.is_visible("main[data-s=controlla]")
+        assert "normal" not in await pg.evaluate("stati")
+        await pg.click("#mostra-chat"); await pg.wait_for_timeout(500); assert (await pg.evaluate("stati"))[-1] == "normal"
+        await next(x for x in ctx.pages if "chatgpt.com" in x.url).close(); await pg.click("#indietro"); await pg.fill("#richiesta", "")
         assert "esempio di stile" not in json.dumps(RICEVUTI.pop(), ensure_ascii=False)
 
         # PDF nelle pagine: incorporato, in un riquadro blob, scheda che e' un PDF
@@ -287,7 +329,7 @@ async def main():
         while not any("chatgpt.com" in x.url for x in ctx.pages): await asyncio.sleep(0.2)
         await next(x for x in ctx.pages if "chatgpt.com" in x.url).goto("https://chatgpt.com/")
         await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=120000)
-        chat = next(x for x in ctx.pages if "chatgpt.com" in x.url); scritto = await chat.inner_text("[data-message-role=user]"); await chat.close()
+        chat = next(x for x in ctx.pages if "chatgpt.com" in x.url); scritto = await chat.inner_text("[data-message-role=user]")   # resta aperta: si chiude con la barra
         print(f"materiale lungo ({len(LUNGO)} caratteri): {time.time() - via:.0f} s, messaggio di {len(scritto)} caratteri")
         assert "FINE DEL DIARIO" in scritto and "Giorno 150:" in scritto and "allegato" not in scritto
         (SP / "messaggio_chat.txt").write_text(scritto, encoding="utf-8")
@@ -327,6 +369,7 @@ async def main():
         await pg.click("#nuova")
         await pg.fill("#richiesta", "Sintesi"); await pg.click("#chiudi"); assert "premere di nuovo" in await pg.inner_text("#avviso")
         async with pg.expect_event("close", timeout=3000): await pg.click("#chiudi")
+        await asyncio.sleep(1); assert not any("chatgpt.com" in x.url for x in ctx.pages), "la finestra della chat resta aperta"
         print("errori:", errori, "\nscreenshot in", SP)
         assert not errori
         await ctx.close()

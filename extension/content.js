@@ -551,7 +551,13 @@
   const INVIA = "button[data-testid='send-button'], #composer-submit-button, button.send-button, button[aria-label^='Invia' i], button[aria-label^='Send' i], button[aria-label^='Envoyer' i], button[aria-label$='senden' i]";
   const STOP = "button[data-testid='stop-button'], button.stop, button[aria-label*='nterrompi' i], button[aria-label*='top gener' i], button[aria-label*='top respon' i], button[aria-label*='top stream' i], button[aria-label*='nterromp' i]";
   let smetti = false;
-  const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  // la chat lavora in una finestra nascosta, dove Chrome rallenta i timer: la barra manda «batti» e sveglia le attese
+  // gia' scadute, senza mai accorciarle
+  const sveglie = new Set();
+  const pausa = (ms) => new Promise((ok) => {
+    const fine = Date.now() + ms, f = () => { if (Date.now() >= fine) { sveglie.delete(f); clearTimeout(t); ok(); } }, t = setTimeout(() => { sveglie.delete(f); ok(); }, ms);
+    sveglie.add(f);
+  });
   const aspetta = async (cosa, ms, passo = 200) => {
     for (const fine = Date.now() + ms; Date.now() < fine; await pausa(passo)) { if (smetti) throw new Error("annullato"); const x = cosa(); if (x) return x; }
     return null;
@@ -608,6 +614,7 @@
       (campo() || el).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }));
       if (!(await aspetta(partito, 3000))) {
         toast("Testo pronto e coperto: premere Invio nella chat.", false, 600000);
+        send({ op: "mostrami" }).catch(() => {});      // la finestra della chat era nascosta
         const ok = await aspetta(partito, 600000, 500);
         toastEl.hidden = true;
         if (!ok) throw new Error("invio-non-trovato");
@@ -620,15 +627,18 @@
       const b = blocchi();
       return b.length > blocchiPrima ? b.at(-1).innerText.trim() : "";
     };
-    let testoR = "", fermo = Date.now();
+    let testoR = "", fermo = Date.now(), ferma = Date.now();
     const finita = await aspetta(() => {
-      const ora = nuova();
+      const ora = nuova(), scrive = [...document.querySelectorAll(STOP)].some(inVista);
+      if (scrive) ferma = Date.now();
+      // finita da 30 s senza una risposta riconoscibile: il sito e' cambiato, inutile aspettare 6 minuti
+      if (!ora && Date.now() - ferma > 30000) return "muta";
       if (ora !== testoR) { testoR = ora; fermo = Date.now(); }
       const quieta = Date.now() - fermo, chiusa = ora.trimEnd().replace(/`+$/, "").trimEnd().endsWith("=== FINE ===");
       // scritta fino in fondo e ferma: si prende anche se un tasto «Interrompi» resta in vista
-      return ora && quieta > (chiusa ? 600 : 3000) && (quieta > (chiusa ? 4000 : 30000) || ![...document.querySelectorAll(STOP)].some(inVista));
+      return ora && quieta > (chiusa ? 600 : 3000) && (quieta > (chiusa ? 4000 : 30000) || !scrive);
     }, 360000, 400);
-    if (!testoR) { console.warn("[Clin] nessuna risposta riconosciuta:", ANSWERS.map((s) => `${s} ${document.querySelectorAll(s).length}`).join(" · "), "· blocchi", blocchi().length); throw new Error("nessuna-risposta"); }
+    if (!testoR) { console.warn("[Clin] nessuna risposta riconosciuta:", ANSWERS.map((s) => `${s} ${document.querySelectorAll(s).length}`).join(" · "), "· blocchi", blocchi().length); throw new Error(finita ? "nessuna-risposta" : "tempo-scaduto"); }
     remember({ title: "Testo dalla barra di Clin", pages: [], text: testo, file: null, count: new Set(testo.match(/\[[A-Z_]+_\d+\]/g)).size, time: nowTime() });
     return { testo: testoR, finita: Boolean(finita) };
   }
@@ -637,6 +647,7 @@
     if (!msg || msg.target !== "content") return;
     if (msg.op === "ci-sei") { reply({ ok: true, pronta: Boolean(campo()) && !/\/(login|log-in|signin|sign-in|auth|onboarding)\b/i.test(location.pathname) }); return; }
     if (msg.op === "smetti") { smetti = true; return; }
+    if (msg.op === "batti") { sveglie.forEach((f) => f()); return; }
     // la barra laterale chiede l'ultima risposta (la rimette in chiaro lei) o fa dimenticare i segnaposto
     if (msg.op === "ultima") { reply({ ok: true, testo: lastAnswer() }); return; }
     if (msg.op === "dimentica") { sentDocs.length = 0; Object.keys(labels).forEach((k) => delete labels[k]); reply({ ok: true }); return; }

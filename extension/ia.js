@@ -163,37 +163,62 @@ export const CHAT = {
   mistral: { nome: "Mistral", url: "https://chat.mistral.ai/chat" },
 };
 const NO = {
-  "serve-accesso-chat": "La chat non era pronta e non è stato inviato nulla. Fare l’accesso nella sua scheda, poi riprovare.",
+  "serve-accesso-chat": "La chat non era pronta e non è stato inviato nulla. Fare l’accesso nella sua finestra, poi riprovare.",
   "campo-occupato": "Nella chat c’è già un testo non inviato: cancellarlo, poi riprovare.",
-  "testo-diverso": "La chat ha cambiato il testo: non è stato inviato. Controllarlo nella scheda della chat.",
+  "testo-diverso": "La chat ha cambiato il testo: non è stato inviato. Controllarlo nella chat.",
   "invio-non-trovato": "Il testo è nella chat ma non è partito: premere Invio lì. La risposta con i nomi veri si legge poi qui, in «Risposta con i nomi veri».",
-  "nessuna-risposta": "La chat non ha risposto. Guardare la sua scheda, poi riprovare.",
+  "nessuna-risposta": "Non trovo la risposta nella chat: forse il sito è cambiato. Guardarla, poi riprovare.",
+  "tempo-scaduto": "La chat non ha finito di rispondere in 6 minuti. Guardarla, poi riprovare.",
 };
+// La chat lavora in una sua finestra ridotta a icona: il medico resta nella barra. Una scheda in secondo piano e una
+// finestra ridotta a icona Chrome le frena allo stesso modo (timer una volta al secondo, niente disegno), ma la finestra
+// non sta tra le schede del medico e si mostra da sola quando serve l'accesso. Su Mac va ridotta dopo averla creata.
+const finestra = async (chat) => (await chrome.tabs.get(chat.tab)).windowId;
+export const mostraChat = async (chat) => chrome.windows.update(await finestra(chat), { state: "normal", focused: true });
+const nascondi = async (chat) => chrome.windows.update(await finestra(chat), { state: "minimized" }).catch(() => {});
+const caricata = (tab) => new Promise((ok) => {
+  const f = (id, x) => { if (id === tab && x.status === "complete") { chrome.tabs.onUpdated.removeListener(f); ok(); } };
+  chrome.tabs.onUpdated.addListener(f); setTimeout(() => { chrome.tabs.onUpdated.removeListener(f); ok(); }, 30000);
+});
+
 // Scrive nella chat scelta e ne aspetta la risposta. chat: { tipo, tab, dove } resta per le modifiche successive;
-// se la conversazione non e' piu' quella (scheda chiusa o cambiata) se ne apre una nuova e si rimanda tutto.
+// se la conversazione non e' piu' quella (documento nuovo, scheda cambiata) se ne apre una nuova nella stessa finestra.
 export async function scriviInChat(chat, giri, signal, passo = () => {}) {
   const { url } = CHAT[chat.tipo], attendi = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const manda = (msg) => chrome.tabs.sendMessage(chat.tab, { target: "content", ...msg });
-  const primo = !chat.tab || !(await chrome.tabs.get(chat.tab).then((x) => x.url === chat.dove, () => false));
+  const viva = chat.tab && (await chrome.tabs.get(chat.tab).catch(() => null));
+  const primo = !viva || viva.url !== chat.dove;
   const testo = (primo ? giri : giri.slice(-1)).map((m) => (m.role === "user" ? m.content : `### Bozza precedente\n${m.content}`)).join("\n\n");
-  if (primo) chat.tab = (await chrome.tabs.create({ url, active: true })).id;
-  else await chrome.tabs.update(chat.tab, { active: true });
-  // senza campo in cui scrivere la chat chiede l'accesso (o una verifica): lo si dice, si aspetta la persona e poi si prosegue da soli
+  if (!viva) {
+    const w = await chrome.windows.create({ url, type: "popup", focused: false, state: "minimized" });
+    chat.tab = w.tabs[0].id;
+    await nascondi(chat);
+    chrome.tabs.update(chat.tab, { autoDiscardable: false }).catch(() => {});   // il risparmio di memoria non la chiude
+  } else if (primo) { const ok = caricata(chat.tab); await chrome.tabs.update(chat.tab, { url }); await ok; }
+  // senza campo in cui scrivere la chat chiede l'accesso (o una verifica): la finestra si mostra, si aspetta la persona,
+  // poi si richiude e si prosegue da soli
+  let mostrata = false;
   for (let i = 0; !(await manda({ op: "ci-sei" }).catch(() => null))?.pronta; i++) {
     if (signal.aborted) throw new DOMException("", "AbortError");
-    if (i === 12) passo("accesso");
+    if (i === 12) { passo("accesso"); mostrata = true; await mostraChat(chat).catch(() => {}); }
     const aperta = await chrome.tabs.get(chat.tab).then(() => true, () => false);
     if (!aperta || i > 1200) { chat.tab = null; throw new Error(NO["serve-accesso-chat"]); }
     await attendi(500);
   }
+  if (mostrata) await nascondi(chat);
   passo(1);
   const annulla = () => manda({ op: "smetti" }).catch(() => {});
   signal.addEventListener("abort", annulla);
+  // in una pagina nascosta Chrome fa scattare i timer al massimo una volta al secondo (dopo 5 minuti una al minuto):
+  // la barra, che e' in vista, sveglia la chat mentre aspetta
+  const batti = setInterval(() => manda({ op: "batti" }).catch(() => {}), 300);
   const r = await manda({ op: "scrivi", istruzioni: primo ? istruzioni(haStile(giri)) : "", testo, chiusura: FORMATO }).catch(() => null);
+  clearInterval(batti);
   signal.removeEventListener("abort", annulla);
   if (signal.aborted) throw new DOMException("", "AbortError");
-  if (!r?.ok) { if (primo) chat.tab = null; throw new Error(NO[r?.error] || "La chat si è chiusa o ricaricata prima della risposta."); }
+  if (!r?.ok) { if (primo) chat.dove = null; throw new Error(NO[r?.error] || "La chat si è chiusa o ricaricata prima della risposta."); }
   chat.dove = (await chrome.tabs.get(chat.tab)).url;
+  await nascondi(chat);   // mostrata per premere Invio a mano: torna via
   return { testo: r.testo.trim(), avviso: r.finita ? "" : "La lettera è stata interrotta prima della fine: è incompleta." };
 }
 

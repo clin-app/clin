@@ -187,6 +187,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         await chrome.storage.local.remove(["conto", "uso"]);
         if (conto) await piattaforma(conto, "/v1/esci", {}).catch(() => {});
         reply({ ok: true });
+      } else if (msg.op === "mostrami") {      // la chat nascosta chiede al medico di premere Invio
+        if (sender.tab) await chrome.windows.update(sender.tab.windowId, { state: "normal", focused: true });
+        reply({ ok: true });
       } else if (msg.op === "warmup") {
         await ensureEngine();
         reply({ ok: true });
@@ -196,6 +199,14 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     }
   })();
   return true;  // risposta asincrona
+});
+
+// la barra tiene aperto un filo: quando si chiude, si chiude anche la sua finestra della chat nascosta
+chrome.runtime.onConnect.addListener((filo) => {
+  if (filo.name !== "chat-nascosta" || filo.sender?.id !== chrome.runtime.id) return;
+  let tab = null;
+  filo.onMessage.addListener((x) => { tab = x; });
+  filo.onDisconnect.addListener(() => { if (tab) chrome.tabs.remove(tab).catch(() => {}); });
 });
 
 // clic sull'icona: sempre e solo la barra laterale, che legge subito la pagina in primo piano.

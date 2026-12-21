@@ -1,7 +1,7 @@
 // Clin - barra laterale: raccoglie i dati dalle pagine aperte, li copre sul computer, li fa controllare al medico,
 // manda all'IA scelta il solo testo approvato e rimette i nomi nella bozza. Testi e nomi stanno solo nella memoria
 // di questa pagina: chiudendo la barra si cancellano.
-import { CHAT, TIPI, controlla, dividi, indirizzo, inLocale, modelli, ordina, permesso, quantiPazienti, scrivi, scriviInChat, sistema } from "./ia.js";
+import { CHAT, TIPI, controlla, dividi, indirizzo, inLocale, modelli, mostraChat as apriChat, ordina, permesso, quantiPazienti, scrivi, scriviInChat, sistema } from "./ia.js";
 import { leggiPagina } from "./pagina.js";
 
 const $ = (s) => document.querySelector(s);
@@ -595,7 +595,7 @@ function destinazione() {
   const riga = $("#destino");
   disegnaMotori();
   if (inChat()) {
-    riga.textContent = `Si apre ${CHAT[motore].nome} con il proprio account e parte solo questo testo. Usare un account della struttura.`;
+    riga.textContent = `Parte solo questo testo, verso ${CHAT[motore].nome} con un account della struttura. La conversazione resta, pseudonimizzata, nella cronologia dell’account.`;
     $("#scrivi").textContent = `Ok, può andare a ${CHAT[motore].nome}`;
     return;
   }
@@ -608,16 +608,18 @@ $("#scrivi").addEventListener("click", async () => {
   if (!qui && !pronta()) { $("#apri-ia").click(); return; }
   if (!qui && !(await chrome.permissions.request({ origins: [permesso(conf.url)] }).catch(() => false))) return;
   const inizio = Date.now(), v = rev, giri = [...messaggi, { role: "user", content: v.r.text }];
+  $("#mostra-chat").hidden = true;
   ferma = new AbortController();
   const chi = qui ? CHAT[motore].nome : nomeIA();
   attesa(qui ? `Apro ${chi}` : `${chi} scrive…`, "Legge solo i codici, mai i nomi.", true);
   tappa(qui ? 0 : 1, [`Apro ${chi}`, "Scrive il documento", "Rimetto i nomi e i dati veri"]);
   try {
-    if (qui && (chat?.tipo !== motore || !messaggi.length)) chat = { tipo: motore };       // documento nuovo, conversazione nuova
+    if (qui && (chat?.tipo !== motore || !messaggi.length)) chat = { tipo: motore, tab: chat?.tab };   // documento nuovo, conversazione nuova, stessa finestra
     const { testo: risposta, avviso } = qui ? await scriviInChat(chat, giri, ferma.signal, (n) => {
+      filo.postMessage(chat.tab);
       const fuori = n === "accesso";
       $("#attesa-t").textContent = fuori ? `Fare l’accesso a ${chi}` : `${chi} scrive…`;
-      $("#attesa-s").textContent = fuori ? "Non è ancora partito nulla. Entrare nella scheda qui a fianco: poi Clin prosegue da solo." : "Legge solo i codici, mai i nomi.";
+      $("#attesa-s").textContent = fuori ? "Non è ancora partito nulla. Entrare nella finestra che si è aperta: poi Clin la richiude e prosegue da solo." : "Legge solo i codici, mai i nomi.";
       if (!fuori) tappa(n);
     })
       : await scrivi(conf, giri, ferma.signal);
@@ -638,9 +640,16 @@ $("#scrivi").addEventListener("click", async () => {
   } catch (err) {
     if (rev !== v) return;
     mostra("controlla");
-    if (err.name !== "AbortError") { conta(v, "errore"); avvisa(err.message); }
+    if (err.name !== "AbortError") { conta(v, "errore"); avvisa(err.message); $("#mostra-chat").hidden = !(qui && chat?.tab); }
   } finally { ferma = null; }
 });
+// la chat lavora nascosta: la si guarda solo se qualcosa non va
+$("#mostra-chat").addEventListener("click", () => apriChat(chat).catch(() => avvisa("La finestra della chat è stata chiusa: riprovare.")));
+// chiudendo la barra si chiude anche la sua finestra della chat (la conversazione resta nell'account): lo fa background.js
+// quando cade questo filo. Una chiamata nella chiusura della pagina non arriva a Chrome. Se dorme il service worker si ricollega
+let filo;
+const lega = () => { filo = chrome.runtime.connect({ name: "chat-nascosta" }); filo.onDisconnect.addListener(lega); if (chat?.tab) filo.postMessage(chat.tab); };
+lega();
 $("#ferma").addEventListener("click", () => {
   if (ferma) { ferma.abort(); return; }
   giro++; lascia(); mostra(messaggi.length ? "lettera" : "raccogli");
