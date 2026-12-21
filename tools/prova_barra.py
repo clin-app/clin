@@ -184,7 +184,7 @@ async def main():
         for atteso in ("dolore toracico da tre ore", "angioplastica", "iposodica", "Troponina 1240", "ticagrelor 90 mg"):
             assert atteso in testo, atteso
         assert "testo nascosto" not in testo
-        assert "(esempio di stile)" in testo and "in buon compenso" in testo, "esempio di stile dal file"
+        assert "ESEMPIO DI STILE" in testo and "###" not in testo and "in buon compenso" in testo, "esempio di stile dal file"
 
         fermo = "!document.querySelector('#testo').classList.contains('aggiorna') && !document.querySelector('#scrivi').disabled"
         await pg.evaluate("document.querySelector('#opzioni').open = true"); await pg.fill("#parola", "angioplastica"); await pg.press("#parola", "Enter")
@@ -198,6 +198,11 @@ async def main():
         await pg.evaluate("document.querySelector('#opzioni').open = true"); await pg.click("#motori label:has([value=collegata])")
         await pg.click("#scrivi")                                     # nessuna IA ancora: si apre la scelta
         await pg.click("#ia-tipo label:has([value=clin])"); await foto("6_ia_clin")
+        # una chiave API: si riconosce il fornitore e compare l'elenco dei modelli (chiave inventata, risposta finta)
+        await ctx.route("https://api.anthropic.com/**", lambda r: r.fulfill(content_type="application/json", body='{"data": [{"id": "claude-prova-1"}, {"id": "claude-prova-2"}]}'))
+        await pg.click("#ia-tipo label:has([value=chiave])"); await pg.fill("#ia-chiave", "sk-ant-chiave-inventata-per-la-prova")
+        await attendi(pg, "document.querySelector('#ia-nota').textContent.includes('Anthropic: 2 modelli')", 15000)
+        assert await pg.locator("#ia-modelli option").count() == 2 and await pg.is_hidden("#ia-r-url"); await foto("7a_ia_chiave")
         await pg.click("#ia-tipo label:has([value=locale])")
         await pg.fill("#ia-url", VERA[0] if VERA else "http://localhost:8798/v1")
         if VERA: await pg.fill("#ia-modello", VERA[1])
@@ -218,7 +223,7 @@ async def main():
             await pg.click("#parti-bozza [data-v=punti]"); await pg.locator("#punti input").first.check(); await foto("9b_punti"); await pg.click("#parti-bozza [data-v=lettera]")
             assert "un punto" in await pg.inner_text("#resta"), await pg.inner_text("#resta")
             inviato = RICEVUTI[0]["messages"]; assert "ALTRO paziente" in inviato[0]["content"]
-            assert inviato[1]["content"].startswith(approvato + "\n\nOra scrivi.") and not VERI.search(json.dumps(inviato, ensure_ascii=False))   # parte cio' che si e' visto
+            assert re.sub(r"^### Documento \d+ \((.+)\)\n?", lambda m: m[1][0].upper() + m[1][1:], inviato[1]["content"], flags=re.M).startswith(approvato + "\n\nOra scrivi.") and not VERI.search(json.dumps(inviato, ensure_ascii=False))   # parte cio' che si e' visto
             assert "25" in allarmi and await pg.locator("#lettera mark.dubbio").count() == 2, allarmi
             # il medico corregge la bozza e chiede una modifica: la correzione torna coperta; nomi gia' noti, nessun dato
             # nuovo: parte senza un altro controllo
@@ -358,7 +363,14 @@ async def main():
         # account della struttura: prima non e' partito nulla, poi solo conteggi
         assert not await pg.evaluate("chrome.storage.local.get('uso').then((x) => x.uso)")
         await pg.evaluate("chrome.storage.local.set({ lingua: 'it' })")
-        await pg.click("#apri-ia"); assert "Adesso scrive ChatGPT" in await pg.inner_text("#ia-ora")        # chi scrive davvero, prima di cambiarlo
+        await pg.click("#apri-ia"); assert await pg.is_checked("#ia-tipo [value=chat-chatgpt]") and "Usa ChatGPT" in await pg.inner_text("#ia-salva")        # chi scrive davvero, prima di cambiarlo
+        assert "ChatGPT" in await pg.inner_text("#ia-chat-stato")
+        # la chat si apre in una scheda per l'accesso; la barra dice quando e' collegata
+        await pg.click("#ia-chat-apri")
+        try: await attendi(pg, "document.querySelector('#ia-chat-stato').textContent.startsWith('Accesso fatto')", 20000)
+        except TimeoutError: print("STATO CHAT", await pg.inner_text("#ia-chat-stato"), await pg.evaluate("""async () => { const o = [];
+            for (const t of await chrome.tabs.query({})) o.push([t.url, await chrome.tabs.sendMessage(t.id, { target: 'content', op: 'ci-sei' }).catch(String)]); return o; }""")); raise
+        await foto("e_ia_chat"); await next(x for x in ctx.pages if "chatgpt.com" in x.url).close(); await pg.bring_to_front()
         await pg.click("#ia-tipo label:has([value=clin])")
         await pg.fill("#conto-url", "http://localhost:8799"); await pg.fill("#conto-email", "medico@clin.test"); await pg.fill("#conto-password", "sbagliata"); await pg.click("#conto-entra")
         await pg.wait_for_selector("#conto-esito:not([hidden])"); await foto("c_accesso")

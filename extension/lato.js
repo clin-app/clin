@@ -503,8 +503,11 @@ function disegnaControllo() {
   const alto = box.parentElement.scrollTop;
   box.replaceChildren();
   let da = 0, n = 0;
+  // «### Documento 2 (pagina)» serve all'IA per separare i documenti: qui si vede come un titoletto, «Pagina»
+  const testo = (x) => x.split(/^### Documento \d+ \((.+)\)\n?/m).forEach((p, i) =>
+    box.append(i % 2 ? el("b", "sezione", p[0].toUpperCase() + p.slice(1)) : p));
   for (const m of r.text.matchAll(CODICE)) {
-    box.append(r.text.slice(da, m.index));
+    testo(r.text.slice(da, m.index));
     da = m.index + m[0].length;
     const b = el("button", "ph"), vero = gruppi.get(m[0])?.values().next().value;
     b.type = "button"; b.dataset.ph = m[0];
@@ -517,7 +520,7 @@ function disegnaControllo() {
     } else b.textContent = m[0];
     box.append(b);
   }
-  box.append(r.text.slice(da));
+  testo(r.text.slice(da));
   box.parentElement.scrollTop = anima ? 0 : alto;
 
   const riga = (ph, veri, on) => {
@@ -764,42 +767,111 @@ async function carica() {
 // il servizio Clin non ha una chiave da copiare: indirizzo e accesso sono quelli dell'account
 function collegaClin() { conf = { ...conf, url: conto ? `${conto.url}/v1` : "", chiave: conto?.gettone || "" }; }
 const tipoIA = () => $("#ia-tipo :checked").value;
+// chiave API di un fornitore: lo si riconosce dalla chiave, poi si sceglie il modello dall'elenco
+const FORNITORI = [
+  [/^sk-ant-/, { tipo: "claude", url: "https://api.anthropic.com/v1", nome: "Anthropic" }],
+  [/^AIza/, { tipo: "compatibile", url: "https://generativelanguage.googleapis.com/v1beta/openai", nome: "Google Gemini" }],
+  [/^sk-/, { tipo: "compatibile", url: "https://api.openai.com/v1", nome: "OpenAI" }],
+  [/^[A-Za-z0-9]{32}$/, { tipo: "compatibile", url: "https://api.mistral.ai/v1", nome: "Mistral" }],
+];
+const fornitore = (k) => FORNITORI.find(([re]) => re.test(k))?.[1];
+let rilevato = null, attesaChiave;
+$("#ia-chiave").addEventListener("input", () => {
+  if (tipoIA() !== "chiave") return;
+  clearTimeout(attesaChiave);
+  attesaChiave = setTimeout(async () => {
+    const k = $("#ia-chiave").value.trim(), f = fornitore(k), nota = $("#ia-nota");
+    rilevato = f || null; $("#ia-modelli").replaceChildren();
+    if (!k) { nota.textContent = NOTE.chiave; return; }
+    if (!f) { nota.textContent = "Chiave non riconosciuta: per altri fornitori scegliere «IA dell’ospedale o servizio compatibile»."; return; }
+    $("#ia-url").value = f.url; nota.textContent = `Chiave ${f.nome}: cerco i modelli…`;
+    const nomi = await modelli({ tipo: f.tipo, url: f.url, chiave: k }).catch(() => null);
+    if ($("#ia-chiave").value.trim() !== k) return;
+    if (!nomi) { nota.textContent = `Chiave ${f.nome}, ma il fornitore non risponde o non la accetta.`; return; }
+    const lista = nomi.map((n) => n.replace(/^models\//, ""));
+    $("#ia-modelli").replaceChildren(...lista.map((n) => { const o = el("option"); o.value = n; return o; }));
+    if (!lista.includes($("#ia-modello").value)) $("#ia-modello").value = "";
+    nota.textContent = `Chiave ${f.nome}: ${lista.length} modelli. Sceglierne uno qui sotto.`; $("#ia-modello").focus();
+  }, 500);
+});
 const NOTE = {
+  chiave: "Incollare la chiave: Clin riconosce il fornitore e mostra i modelli. Serve un account professionale, non l’abbonamento alla chat.",
   clin: "Gemini su Google Cloud, con elaborazione solo nell’Unione europea. Serve l’account Clin della struttura.",
   claude: "Con la chiave API di un account professionale, non con l’abbonamento alla chat.",
   compatibile: "L’indirizzo finisce di solito con /v1. Va bene anche un modello installato in ospedale, se raggiungibile in https.",
   locale: "Il testo non esce dal computer. I modelli piccoli sbagliano di più: controllare con attenzione.",
 };
+// le chat del browser nella stessa scelta: «chat-gemini». Si apre il sito in una scheda per l'accesso, poi scrive
+// nella sua finestra ridotta a icona, con lo stesso accesso
+const SEGNO_CHAT = '<svg viewBox="0 0 24 24" class="i"><path d="M5 6.5A1.5 1.5 0 0 1 6.5 5h11A1.5 1.5 0 0 1 19 6.5v8a1.5 1.5 0 0 1-1.5 1.5H10l-4 3.5V16h0.5"/></svg>';
+$("#ia-tipo").prepend(el("p", "sotto", "Una chat nel browser, con l’account della struttura"), ...Object.entries(CHAT).map(([k, v]) => {
+  const l = el("label", "scelta"), i = el("input"), s = el("span", "tondo");
+  i.type = "radio"; i.name = "tipo"; i.value = `chat-${k}`; s.innerHTML = SEGNO_CHAT;
+  l.append(i, s, el("b", "", v.nome)); return l;
+}));
+let schedaChat = null, guardiaChat = null;
+async function statoChat(k, apri) {
+  const nome = CHAT[k].nome, stato = $("#ia-chat-stato");
+  clearInterval(guardiaChat);
+  if (apri) schedaChat = await chrome.tabs.create({ url: CHAT[k].url, active: true }).catch(() => null);
+  const prova = async () => {
+    if (schermo !== "ia" || tipoIA() !== `chat-${k}`) { clearInterval(guardiaChat); return; }
+    const t = schedaChat && await chrome.tabs.get(schedaChat.id).catch(() => null);
+    const ok = t && new URL(t.url || t.pendingUrl || CHAT[k].url).hostname === new URL(CHAT[k].url).hostname
+      && (await chrome.tabs.sendMessage(t.id, { target: "content", op: "ci-sei" }).catch(() => null))?.pronta;
+    stato.textContent = ok ? `Accesso fatto: ${nome} è collegato.` : t ? `Fare l’accesso a ${nome} nella scheda che si è aperta.` : `Aprire ${nome} e fare l’accesso con l’account della struttura.`;
+    stato.classList.toggle("bene", Boolean(ok));
+  };
+  $("#ia-chat-apri").textContent = `Apri ${nome}`;
+  await prova(); guardiaChat = setInterval(prova, 1500);
+}
+$("#ia-chat-apri").addEventListener("click", () => statoChat(tipoIA().slice(5), true));
 function disegnaIA(tipo, cambio) {
-  const c = conf && conf.tipo === tipo && !cambio ? conf : { ...TIPI[tipo], chiave: "" };
-  $(`#ia-tipo [value=${tipo}]`).checked = true; $("#ia-nota").textContent = NOTE[tipo];
+  if (tipo === "claude" || (tipo === "compatibile" && conf?.tipo === tipo && fornitore(conf.chiave || "")?.url === conf.url)) tipo = "chiave";      // salvata con una chiave
+  const chat = tipo.startsWith("chat-") && tipo.slice(5);
+  $(`#ia-tipo [value=${tipo}]`).checked = true;
+  $("#ia-r-chat").hidden = !chat; $("#ia-salva").textContent = chat ? `Usa ${CHAT[chat].nome}` : "Prova e salva";
+  if (chat) {
+    $("#ia-nota").textContent = "Clin scrive nella chat in una finestra ridotta a icona e mostra qui la risposta. La conversazione resta, pseudonimizzata, nella cronologia dell’account.";
+    for (const s of ["url", "chiave", "ricorda", "modello", "dpa"]) $(`#ia-r-${s}`).hidden = true;
+    $("#conto").open = Boolean(conto); $("#ia-campi").disabled = gestita; $("#ia-gestita").hidden = !gestita; $("#ia-esito").hidden = true;
+    statoChat(chat, cambio);
+    return;
+  }
+  const salvata = conf && (conf.tipo === tipo || (tipo === "chiave" && fornitore(conf.chiave || "")));
+  const c = salvata && !cambio ? conf : { ...(TIPI[tipo] || { url: "", modello: "" }), chiave: "" };
+  rilevato = tipo === "chiave" && salvata && !cambio ? fornitore(conf.chiave || "") : null;
+  $("#ia-nota").textContent = NOTE[tipo];
   $("#ia-url").value = c.url; $("#ia-modello").value = c.modello; $("#ia-chiave").value = c.chiave || "";
   $("#ia-ricorda").checked = Boolean(c.ricorda); $("#ia-dpa").checked = Boolean(c.dpa);
-  $("#ia-r-url").hidden = tipo === "claude" || tipo === "clin"; $("#ia-r-modello").hidden = tipo === "clin";
+  $("#ia-r-url").hidden = tipo === "chiave" || tipo === "clin"; $("#ia-r-modello").hidden = tipo === "clin";
   for (const s of ["chiave", "ricorda", "dpa"]) $(`#ia-r-${s}`).hidden = tipo === "locale" || tipo === "clin";
   $("#conto").open = tipo === "clin" || Boolean(conto);
   $("#conto-dentro").hidden = !conto; $("#conto-fuori").hidden = Boolean(conto);
   if (conto) $("#conto-chi").textContent = [conto.nome, conto.struttura].filter(Boolean).join(" · ");
   $("#ia-campi").disabled = gestita; $("#ia-gestita").hidden = !gestita;
-  // le chat del browser si scelgono all'invio: qui si dice chi scrive adesso, e che salvando si passa all'IA di questa pagina
-  $("#ia-ora").hidden = !inChat();
-  if (inChat()) $("#ia-ora").textContent = `Adesso scrive ${CHAT[motore].nome}, nella chat del browser. Salvando qui, scriverà l’IA scelta in questa pagina.`;
   $("#ia-esito").hidden = true;
 }
 $("#apri-ia").addEventListener("click", () => {
   if (schermo === "ia") { mostra(prima); return; }
   if (schermo === "attesa" || schermo === "accesso") return;
-  disegnaIA(conf?.tipo || "clin"); mostra("ia");
+  mostra("ia"); disegnaIA(inChat() ? `chat-${motore}` : conf?.tipo || "clin");
 });
-$("#ia-tipo").addEventListener("change", (e) => disegnaIA(e.target.value, conf?.tipo !== e.target.value));
+$("#ia-tipo").addEventListener("change", (e) => disegnaIA(e.target.value, e.target.value.startsWith("chat-") || conf?.tipo !== e.target.value));
 $("#ia-chiudi").addEventListener("click", () => mostra(prima));
 // salvata un'IA qui, e' lei che scrive (prima restava scelta la chat del browser e non si capiva chi scriveva)
 const collegata = () => { motore = "collegata"; localStorage.setItem("motore", motore); };
 $("#ia").addEventListener("submit", async (e) => {
   e.preventDefault();
   const esito = (msg, male) => { $("#ia-esito").textContent = msg; $("#ia-esito").classList.toggle("male", male); $("#ia-esito").hidden = false; };
-  const tipo = tipoIA(), chiave = gestita ? conf.chiave : $("#ia-chiave").value.trim();
+  const chiave = gestita ? conf.chiave : $("#ia-chiave").value.trim();
+  const tipo = tipoIA() === "chiave" ? rilevato?.tipo || "chiave" : tipoIA();
   let nuova;
+  if (tipo.startsWith("chat-")) {
+    clearInterval(guardiaChat); motore = tipo.slice(5); localStorage.setItem("motore", motore);
+    mostra(prima); if (rev?.r) destinazione();
+    return;
+  }
   try {
     if (tipo === "clin") {
       if (!conto) throw new Error("Prima fare l’accesso con l’account Clin, qui sotto.");
