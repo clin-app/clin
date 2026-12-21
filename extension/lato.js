@@ -601,7 +601,7 @@ function destinazione() {
   const riga = $("#destino");
   disegnaMotori();
   if (inChat()) {
-    riga.textContent = `Parte solo questo testo, verso ${CHAT[motore].nome} con un account della struttura. La conversazione resta, pseudonimizzata, nella cronologia dell’account.`;
+    riga.textContent = `Parte solo questo testo, con l’account della struttura. La conversazione resta, pseudonimizzata, nella cronologia dell’account.`;
     $("#scrivi").textContent = `Ok, può andare a ${CHAT[motore].nome}`;
     return;
   }

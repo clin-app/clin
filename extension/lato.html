@@ -95,7 +95,7 @@
 <main data-s="controlla" hidden>
   <div class="testa">
     <h1 id="conta"></h1>
-    <p class="nota">Manca qualcosa? Selezionarlo nel testo. Coperto per errore? Fare clic sul dato.</p>
+    <p class="nota">Clic su un dato per lasciarlo in chiaro; selezionare il testo per coprirne altri.</p>
     <div class="seg" role="tablist">
       <button type="button" role="tab" data-v="testo" aria-selected="true">Ciò che riceve l’IA</button><button type="button" role="tab" data-v="dati" aria-selected="false">Dati coperti</button>
     </div>
@@ -108,11 +108,13 @@
   </div>
   <button class="b pri" id="copri-sel" type="button" hidden>Copri la selezione</button>
   <footer>
-    <form id="aggiungi"><input id="parola" aria-label="Altro dato da coprire" placeholder="Altro dato da coprire"><button class="b" type="submit">Copri</button></form>
     <p class="nota" id="note-motore" hidden></p>
-    <fieldset class="scelta" id="motori"><legend>Completa con</legend></fieldset>
+    <!-- invio in primo piano: chi scrive e l'altro dato da coprire stanno sotto «Cambia» -->
     <div class="riga"><button class="b" id="indietro" type="button">Indietro</button><button class="b pri largo" id="scrivi" type="button">Ok, può andare all’IA</button></div>
-    <p class="nota centro" id="destino"></p>
+    <details id="opzioni"><summary><span id="destino"></span> <u>Cambia</u></summary>
+      <fieldset class="scelta" id="motori"><legend>Completa con</legend></fieldset>
+      <form id="aggiungi"><input id="parola" aria-label="Altro dato da coprire" placeholder="Altro dato da coprire"><button class="b" type="submit">Copri</button></form>
+    </details>
     <button class="b" id="mostra-chat" type="button" hidden>Mostra la chat</button>
   </footer>
 </main>

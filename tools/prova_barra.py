@@ -187,7 +187,7 @@ async def main():
         assert "(esempio di stile)" in testo and "in buon compenso" in testo, "esempio di stile dal file"
 
         fermo = "!document.querySelector('#testo').classList.contains('aggiorna') && !document.querySelector('#scrivi').disabled"
-        await pg.fill("#parola", "angioplastica"); await pg.press("#parola", "Enter")
+        await pg.evaluate("document.querySelector('#opzioni').open = true"); await pg.fill("#parola", "angioplastica"); await pg.press("#parola", "Enter")
         await attendi(pg, f"{fermo} && !document.querySelector('#testo').textContent.includes('angioplastica')", 60000)
         await pg.click("[data-v=dati]"); await foto("5_dati")
         await pg.locator("#dati label", has_text="angioplastica").locator("input").click()
@@ -195,7 +195,7 @@ async def main():
         await pg.click("[data-v=testo]")
 
         assert await pg.locator("#motori label").count() == 6 and "ChatGPT" in await pg.inner_text("#scrivi")      # le chat vere non si aprono da qui
-        await pg.click("#motori label:has([value=collegata])")
+        await pg.evaluate("document.querySelector('#opzioni').open = true"); await pg.click("#motori label:has([value=collegata])")
         await pg.click("#scrivi")                                     # nessuna IA ancora: si apre la scelta
         await pg.click("#ia-tipo label:has([value=clin])"); await foto("6_ia_clin")
         await pg.click("#ia-tipo label:has([value=locale])")
@@ -246,7 +246,7 @@ async def main():
                         else r.fulfill(content_type="text/html", body="<title>Accedi</title><input type=email>"))
         await pg.fill("#richiesta", "Sintesi per Mario Rossi, NSTEMI trattato con angioplastica. Troponina 1240 ng/L, dimesso in buone condizioni, terapia invariata."); await pg.click("#avanti")
         await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(1000)
-        await pg.evaluate(spia); await pg.click("#motori label:has([value=claude])"); await pg.click("#scrivi")
+        await pg.evaluate(spia); await pg.evaluate("document.querySelector('#opzioni').open = true"); await pg.click("#motori label:has([value=claude])"); await pg.click("#scrivi")
         await attendi(pg, "document.querySelector('#attesa-t').textContent === 'Fare l’accesso a Claude'", 15000); await pg.wait_for_timeout(600); await foto("g_accesso")
         assert (await sw.evaluate(finestra, "claude.ai"))[1] == "popup" and (await pg.evaluate("stati")).count("normal") == 1, await pg.evaluate("stati")   # mostrata per entrare
         dentro.append(1); await next(x for x in ctx.pages if "claude.ai" in x.url).goto("https://claude.ai/new")
@@ -261,7 +261,7 @@ async def main():
             await ctx.route("https://chatgpt.com/**", (lambda p: lambda r: r.fulfill(content_type="text/html", body=p))(pagina))
             await pg.fill("#richiesta", "Sintesi per Mario Rossi, NSTEMI trattato con angioplastica. Visto da OperatoreSartori Anna. Troponina 1240 ng/L, dimesso in buone condizioni."); await pg.click("#avanti")
             await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(1000); assert "Sartori" not in await pg.inner_text("#testo")
-            await pg.click("#motori label:has([value=chatgpt])"); assert "cronologia dell’account" in await pg.inner_text("#destino"); await pg.evaluate("stati.length = 0")
+            await pg.evaluate("document.querySelector('#opzioni').open = true"); await pg.click("#motori label:has([value=chatgpt])"); assert "cronologia dell’account" in await pg.inner_text("#destino"); await pg.evaluate("stati.length = 0")
             via = time.time(); await pg.click("#scrivi")
             while not any("chatgpt.com" in x.url for x in ctx.pages): await asyncio.sleep(0.2)
             if tab0 is None: await next(x for x in ctx.pages if "chatgpt.com" in x.url).goto("https://chatgpt.com/")   # la prima richiesta di una scheda aperta dall'estensione sfugge alla copia
@@ -338,7 +338,7 @@ async def main():
         await pg.set_input_files("#file", [str(SP / "diario.txt"), str(SP / "ambulatorio.pdf")]); await attendi(pg, "document.querySelectorAll('#fonti li').length === 2", 30000)
         await pg.fill("#richiesta", "Sintesi del ricovero di Mario Rossi"); await foto("1b_due_file"); await pg.click("#avanti")
         await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=90000); await pg.wait_for_timeout(800)
-        await pg.click("#motori label:has([value=chatgpt])"); via = time.time(); await pg.click("#scrivi")
+        await pg.evaluate("document.querySelector('#opzioni').open = true"); await pg.click("#motori label:has([value=chatgpt])"); via = time.time(); await pg.click("#scrivi")
         while not any("chatgpt.com" in x.url for x in ctx.pages): await asyncio.sleep(0.2)
         await next(x for x in ctx.pages if "chatgpt.com" in x.url).goto("https://chatgpt.com/")
         await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=120000)
