@@ -15,7 +15,7 @@
   ];
   const ANSWERS = [
     "[data-message-author-role='assistant']", "[data-message-role='assistant']", "[data-response-body]", "[data-testid='assistant-message']",
-    ".font-claude-response", "message-content", "model-response",
+    ".font-claude-response", ".font-claude-message", "[data-is-streaming]", "message-content", "model-response",
   ];
   const MARKDOWN = ".standard-markdown, .markdown, [data-assistant-markdown-root], [data-testid='chatgpt-writing-block']";
   const PH = /\[[A-Z_]+_\d+\]|\b[A-Z]{2,4}-\d{4}\b/;
@@ -317,6 +317,17 @@
       .go { height: 40px; padding: 0 12px 0 18px; }
       .selb { border-radius: 9px; padding: 0 14px; font-weight: 500; }
       .lb-b img { border-radius: 8px; }
+      /* Clin sta usando questa chat: cornice lime attorno alla pagina e cartello in alto */
+      .lavoro { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none; box-shadow: inset 0 0 0 3px #d4f06b, inset 0 0 40px rgba(212,240,107,.35); animation: alone 2.4s ease-in-out infinite; }
+      .lavoro[hidden] { display: none; }
+      .lv-c { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px;
+        border-radius: 999px; background: #101411; color: #fff; font: 500 13.5px/1.25 system-ui, -apple-system, sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.22); white-space: nowrap; }
+      .lv-c .mk { width: 28px; height: 28px; animation: gira 2.4s ease-in-out infinite; }
+      .lv-c b { background: #d4f06b; color: #101411; border-radius: 6px; padding: 1px 6px; font-weight: 600; }
+      .lv-c small { display: block; color: #b9bdb7; font-size: 11.5px; font-weight: 400; }
+      @keyframes alone { 50% { box-shadow: inset 0 0 0 3px #d4f06b, inset 0 0 70px rgba(212,240,107,.55); } }
+      @keyframes gira { 50% { transform: scale(.88) rotate(-8deg); } }
+      @media (prefers-reduced-motion: reduce) { .lavoro, .lv-c .mk { animation: none; } }
     </style>
 
     <div class="app">
@@ -324,6 +335,8 @@
         <span class="fab-m">${MARK}<span class="fab-d"></span><span class="fab-r"></span></span>
         <span class="fab-l">Clin attivo</span>
       </button>
+
+      <div class="lavoro" hidden><div class="lv-c" role="status">${MARK}<span><b>Clin</b> sta usando questa chat<small>Riceve solo il testo pseudonimizzato. Non scrivere qui finché non ha finito.</small></span></div></div>
 
       <div class="toast" role="status" hidden><span class="t-msg"></span><button class="t-act" type="button" hidden></button></div>
 
@@ -572,8 +585,22 @@
   };
   // il blocco con il formato chiesto da Clin, comunque il sito disegni il codice (Gemini non sempre usa <pre>)
   const CODICI = "pre, code, code-block, .code-block";
-  const blocchi = () => [...document.querySelectorAll(CODICI)].filter((e) => e.textContent.includes("=== DOCUMENTO ===") && !isUser(e)
+  const blocchi = () => [...document.querySelectorAll(CODICI)].filter((e) => /=== (DOCUMENTO|FINE) ===/.test(e.textContent) && !isUser(e)
     && !e.closest("[contenteditable='true'], textarea") && !e.parentElement?.closest(CODICI));
+  // ultima rete, se il sito ha cambiato tutto: ogni testo con «=== DOCUMENTO ===» fuori dal campo e dai messaggi del medico,
+  // allargato finche' contiene una sola bozza (non risale a tutta la conversazione)
+  const segni = () => {
+    const l = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) {
+      const e = n.parentElement;
+      if (!n.nodeValue.includes("=== DOCUMENTO ===") || !e || isUser(e) || e.closest("[contenteditable='true'], textarea")) continue;
+      let c = e;
+      while (c.parentElement && c.parentElement !== document.body && !isUser(c.parentElement)
+        && c.parentElement.textContent.split("=== DOCUMENTO ===").length === 2) c = c.parentElement;
+      l.push(c);
+    }
+    return l;
+  };
   // quello piu' vicino al campo: altrove un «Invia» puo' essere un feedback o altro
   const tastoInvio = () => {
     for (let n = campo()?.parentElement; n && n !== document.body; n = n.parentElement) {
@@ -604,7 +631,7 @@
     await aspetta(() => scritto(campo() || el).length >= atteso.length, 8000 + messaggio.length / 20, 300);
     await pausa(400);
     if (scritto(campo() || el) !== atteso) throw new Error("testo-diverso");
-    const prima = risposte(), ultimaPrima = prima.at(-1), quante = prima.length, blocchiPrima = blocchi().length;
+    const prima = risposte(), ultimaPrima = prima.at(-1), quante = prima.length, blocchiPrima = blocchi().length, segniPrima = segni().length;
     const tasto = await aspetta(tastoInvio, 8000 + messaggio.length / 10);
     tasto?.click();
     // partito davvero? il campo si svuota o la chat inizia a rispondere. Gemini a volte ignora il clic: si prova con Invio,
@@ -625,7 +652,9 @@
       const l = risposte(), u = l.at(-1), t = u && (l.length > quante || u !== ultimaPrima) ? answerText(u) : "";
       if (t) return t;
       const b = blocchi();
-      return b.length > blocchiPrima ? b.at(-1).innerText.trim() : "";
+      if (b.length > blocchiPrima) return b.at(-1).innerText.trim();
+      const g = segni();
+      return g.length > segniPrima ? answerText(g.at(-1)) : "";
     };
     let testoR = "", fermo = Date.now(), ferma = Date.now();
     const finita = await aspetta(() => {
@@ -652,7 +681,9 @@
     if (msg.op === "ultima") { reply({ ok: true, testo: lastAnswer() }); return; }
     if (msg.op === "dimentica") { sentDocs.length = 0; Object.keys(labels).forEach((k) => delete labels[k]); reply({ ok: true }); return; }
     if (msg.op === "scrivi") {
-      scriviQui(msg).then((x) => reply({ ok: true, ...x }), (e) => reply({ ok: false, error: String(e.message || e) }));
+      ensureMounted(); $(".lavoro").hidden = false;      // si vede che e' Clin a scrivere, anche aprendo la finestra della chat
+      scriviQui(msg).then((x) => reply({ ok: true, ...x }), (e) => reply({ ok: false, error: String(e.message || e) }))
+        .finally(() => { $(".lavoro").hidden = true; });
       return true;
     }
     else if (msg.op === "progress" && rv) setProgress(msg.step, msg.pct);

@@ -7,7 +7,7 @@
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
   "action": { "default_title": "Clin", "default_icon": { "16": "icons/16.png", "48": "icons/48.png" } },
   "background": { "service_worker": "background.js" },
-  "permissions": ["offscreen", "storage", "unlimitedStorage", "sidePanel", "scripting"],
+  "permissions": ["offscreen", "storage", "unlimitedStorage", "sidePanel", "scripting", "favicon"],
   "side_panel": { "default_path": "lato.html" },
   "storage": { "managed_schema": "criteri.json" },
   "host_permissions": [

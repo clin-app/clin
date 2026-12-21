@@ -604,7 +604,7 @@ function destinazione() {
   const riga = $("#destino");
   disegnaMotori();
   if (inChat()) {
-    riga.textContent = `Parte solo questo testo, con l’account della struttura. La conversazione resta, pseudonimizzata, nella cronologia dell’account.`;
+    riga.textContent = `Parte solo questo testo, con il tuo account. La conversazione resta, pseudonimizzata, nella cronologia dell’account.`;
     $("#scrivi").textContent = `Ok, può andare a ${CHAT[motore].nome}`;
     return;
   }
@@ -616,6 +616,10 @@ function destinazione() {
 function inCorso(si, chi = "") {
   $("#lettera").classList.toggle("aggiorna", si); $("#cambia").disabled = si;
   if (si) $("#resta").textContent = chi ? `${chi} modifica il documento…` : "Copro i dati personali…"; else resta();
+  // sopra la richiesta: chi sta lavorando adesso, con il segno della chat
+  const l = $("#lavora"); l.hidden = !si;
+  l.querySelector(".scritta").textContent = chi ? `Clin sta usando ${chi}` : "Clin copre i dati personali";
+  l.querySelector(".logo").innerHTML = chi && LOGO[motore] ? LOGO[motore] : "";
 }
 $("#scrivi").addEventListener("click", () => invia(false));
 async function invia(inLettera) {
@@ -631,7 +635,7 @@ async function invia(inLettera) {
   try {
     if (qui && (chat?.tipo !== motore || !messaggi.length)) chat = { tipo: motore, tab: chat?.tab };   // documento nuovo, conversazione nuova, stessa finestra
     const { testo: risposta, avviso } = qui ? await scriviInChat(chat, giri, ferma.signal, (n) => {
-      filo.postMessage(chat.tab);
+      try { filo.postMessage(chat.tab); } catch (_) {}      // filo caduto: lega() lo rimanda quando si ricollega
       const fuori = n === "accesso";
       if (fuori && inLettera) { inLettera = false; inCorso(false); aSchermo(); }      // serve l'accesso: lo si dice a schermo intero
       if (inLettera) return;
@@ -665,7 +669,7 @@ $("#mostra-chat").addEventListener("click", () => apriChat(chat).catch(() => avv
 // chiudendo la barra si chiude anche la sua finestra della chat (la conversazione resta nell'account): lo fa background.js
 // quando cade questo filo. Una chiamata nella chiusura della pagina non arriva a Chrome. Se dorme il service worker si ricollega
 let filo;
-const lega = () => { filo = chrome.runtime.connect({ name: "chat-nascosta" }); filo.onDisconnect.addListener(lega); if (chat?.tab) filo.postMessage(chat.tab); };
+const lega = () => { filo = chrome.runtime.connect({ name: "chat-nascosta" }); filo.onDisconnect.addListener(() => { void chrome.runtime.lastError; setTimeout(lega, 300); }); if (chat?.tab) filo.postMessage(chat.tab); };
 lega();
 $("#ferma").addEventListener("click", () => {
   if (ferma) { ferma.abort(); return; }
@@ -803,23 +807,40 @@ const NOTE = {
 };
 // le chat del browser nella stessa scelta: «chat-gemini». Si apre il sito in una scheda per l'accesso, poi scrive
 // nella sua finestra ridotta a icona, con lo stesso accesso
-const SEGNO_CHAT = '<svg viewBox="0 0 24 24" class="i"><path d="M5 6.5A1.5 1.5 0 0 1 6.5 5h11A1.5 1.5 0 0 1 19 6.5v8a1.5 1.5 0 0 1-1.5 1.5H10l-4 3.5V16h0.5"/></svg>';
-$("#ia-tipo").prepend(el("p", "sotto", "Una chat nel browser, con l’account della struttura"), ...Object.entries(CHAT).map(([k, v]) => {
-  const l = el("label", "scelta"), i = el("input"), s = el("span", "tondo");
-  i.type = "radio"; i.name = "tipo"; i.value = `chat-${k}`; s.innerHTML = SEGNO_CHAT;
+// segni semplici, nei colori di ciascun servizio (disegnati qui: nessuna immagine scaricata dai siti)
+const LOGO = {
+  chatgpt: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#0d0d0d"/><path d="M12 5.5l5.6 3.25v6.5L12 18.5l-5.6-3.25v-6.5z" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 5.5v6.5l5.6 3.25M12 12l-5.6 3.25" fill="none" stroke="#fff" stroke-width="1.6"/></svg>',
+  gemini: '<svg viewBox="0 0 24 24"><defs><linearGradient id="lg-gem" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#1c7ef6"/><stop offset=".55" stop-color="#7b6cf6"/><stop offset="1" stop-color="#e3708b"/></linearGradient></defs><path d="M12 1.5c.7 5.6 4.9 9.8 10.5 10.5-5.6.7-9.8 4.9-10.5 10.5C11.3 16.9 7.1 12.7 1.5 12 7.1 11.3 11.3 7.1 12 1.5z" fill="url(#lg-gem)"/></svg>',
+  claude: '<svg viewBox="0 0 24 24"><g stroke="#d97757" stroke-width="2.4" stroke-linecap="round"><path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3L5.3 18.7"/></g></svg>',
+  copilot: '<svg viewBox="0 0 24 24"><defs><linearGradient id="lg-cop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f8cf0"/><stop offset="1" stop-color="#18b9a3"/></linearGradient><linearGradient id="lg-cop2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6a93b"/><stop offset="1" stop-color="#e8467c"/></linearGradient></defs><rect x="2" y="3" width="12" height="18" rx="5" fill="url(#lg-cop)"/><rect x="10" y="3" width="12" height="18" rx="5" fill="url(#lg-cop2)" opacity=".92"/></svg>',
+  mistral: '<svg viewBox="0 0 24 24"><g><rect x="3" y="3" width="4" height="4" fill="#ffd800"/><rect x="17" y="3" width="4" height="4" fill="#ffd800"/><rect x="3" y="7" width="8" height="4" fill="#ffaf00"/><rect x="13" y="7" width="8" height="4" fill="#ffaf00"/><rect x="3" y="11" width="18" height="4" fill="#ff8205"/><rect x="3" y="15" width="4" height="4" fill="#fa500f"/><rect x="10" y="15" width="4" height="4" fill="#fa500f"/><rect x="17" y="15" width="4" height="4" fill="#fa500f"/><rect x="1" y="19" width="8" height="3" fill="#e10500"/><rect x="15" y="19" width="8" height="3" fill="#e10500"/></g></svg>',
+};
+// l'icona del sito come la conserva Chrome, se c'e': quella generica (il globo) non vale
+const favicon = (url) => new Promise((ok) => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 32; c.getContext("2d").drawImage(i, 0, 0, 32, 32); ok(c.toDataURL()); }; i.onerror = () => ok(null); i.src = `/_favicon/?pageUrl=${encodeURIComponent(url)}&size=64`; });
+const generica = favicon("https://clin.invalid/");
+const icona = async (url) => { const [f, g] = await Promise.all([favicon(url), generica]); return f && f !== g ? f : null; };
+const griglia = el("div", "griglia");
+griglia.append(...Object.entries(CHAT).map(([k, v]) => {
+  const l = el("label", "tessera-ia"), i = el("input"), s = el("span", "logo"); l.classList.add("scelta");
+  i.type = "radio"; i.name = "tipo"; i.value = `chat-${k}`;
+  // il logo vero: l'icona del sito che Chrome conserva gia' (nessun collegamento ai siti); se manca, il segno disegnato
+  s.innerHTML = LOGO[k];
+  icona(v.url).then((src) => { if (src) { const img = el("img"); img.alt = ""; img.src = src; s.replaceChildren(img); } });
   l.append(i, s, el("b", "", v.nome)); return l;
 }));
+$("#ia-tipo").prepend(el("p", "sotto", "Una chat nel browser, con il tuo account"), griglia);
 let schedaChat = null, guardiaChat = null;
 async function statoChat(k, apri) {
   const nome = CHAT[k].nome, stato = $("#ia-chat-stato");
   clearInterval(guardiaChat);
-  if (apri) schedaChat = await chrome.tabs.create({ url: CHAT[k].url, active: true }).catch(() => null);
+  // nella finestra della barra: altrimenti Chrome puo' aprirla in quella della chat, ridotta a icona
+  if (apri) schedaChat = await chrome.tabs.create({ url: CHAT[k].url, active: true, windowId: (await chrome.windows.getCurrent()).id }).catch(() => null);
   const prova = async () => {
     if (schermo !== "ia" || tipoIA() !== `chat-${k}`) { clearInterval(guardiaChat); return; }
     const t = schedaChat && await chrome.tabs.get(schedaChat.id).catch(() => null);
     const ok = t && new URL(t.url || t.pendingUrl || CHAT[k].url).hostname === new URL(CHAT[k].url).hostname
       && (await chrome.tabs.sendMessage(t.id, { target: "content", op: "ci-sei" }).catch(() => null))?.pronta;
-    stato.textContent = ok ? `Accesso fatto: ${nome} è collegato.` : t ? `Fare l’accesso a ${nome} nella scheda che si è aperta.` : `Aprire ${nome} e fare l’accesso con l’account della struttura.`;
+    stato.textContent = ok ? `Accesso fatto: ${nome} è collegato.` : t ? `Fai l’accesso a ${nome} nella scheda che si è aperta.` : `Apri ${nome} e fai l’accesso con il tuo account.`;
     stato.classList.toggle("bene", Boolean(ok));
   };
   $("#ia-chat-apri").textContent = `Apri ${nome}`;

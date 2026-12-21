@@ -226,3 +226,22 @@ fieldset { display: grid; gap: 12px; min-width: 0; margin: 6px 0; padding: 0; bo
 #ia-tipo .sotto { margin: 10px 0 0; font-size: 12.5px; color: var(--ink3); }
 #ia-r-chat { display: grid; gap: 8px; } #ia-r-chat[hidden] { display: none; }
 #ia-chat-stato.bene { color: var(--verde); }
+/* chat del browser: riquadri con il segno del servizio, tre per riga */
+#ia-tipo .griglia { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+#ia label.scelta { flex-wrap: nowrap; }
+#ia label.tessera-ia { flex-direction: column; justify-content: center; gap: 6px; min-height: 68px; padding: 10px 2px 8px; text-align: center; }
+#ia .tessera-ia .logo { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 0; background: none; }
+.tessera-ia .logo svg, .tessera-ia .logo img { width: 22px; height: 22px; border-radius: 5px; }
+.tessera-ia b { font-size: 11.5px; white-space: nowrap; }
+#ia-tipo .sotto:first-child { margin-top: 2px; }
+/* chi lavora mentre il documento si aggiorna: scritta che scorre e segno che pulsa */
+#lavora { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; font-size: 13px; font-weight: 500; }
+#lavora[hidden] { display: none; }
+#lavora .logo { display: grid; place-items: center; width: 18px; height: 18px; animation: pulsa 1.4s ease-in-out infinite; }
+#lavora .logo:empty { display: none; }
+#lavora .logo svg { width: 18px; height: 18px; }
+#lavora .scritta { background: linear-gradient(90deg, var(--ink3) 0%, var(--ink3) 40%, var(--ink) 50%, var(--ink3) 60%, var(--ink3) 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: scorre 1.8s linear infinite; }
+#lavora .scritta::after { content: "…"; }
+@keyframes scorre { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@keyframes pulsa { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.82); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { #lavora .logo, #lavora .scritta { animation: none; } #lavora .scritta { color: var(--ink2); } }

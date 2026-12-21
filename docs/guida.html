@@ -177,13 +177,15 @@
         <li>Il materiale parte sempre dentro il messaggio, mai come allegato: Clin aspetta che il campo contenga tutto e lo confronta parola per parola prima di premere Invia. Provato con ChatGPT, Gemini e Claude fino a circa 100.000 caratteri; oltre i limiti del proprio piano la chat può rifiutarlo.</li>
         <li>Se nel campo c’è già qualcosa, o la chat modifica il testo, Clin non invia nulla e lo dice.</li>
         <li>Le chat cambiano spesso aspetto: se il pulsante d’invio non si trova, il testo resta pronto e il medico preme Invio.</li>
+        <li>Mentre Clin lavora, la pagina della chat ha una cornice verde e il cartello «Clin sta usando questa chat»; nella barra, sopra la richiesta di modifica, compare «Clin sta usando …» con il segno della chat. Se la risposta non si trova con i contenitori noti del sito, Clin prende l’ultimo testo nuovo con «=== DOCUMENTO ===», fuori dal campo e dai messaggi del medico.</li>
+        <li>Nella scelta «Chi scrive» i segni delle chat sono le icone che Chrome conserva già per quei siti (permesso <code>favicon</code>): nessun collegamento ai siti; se l’icona manca resta un segno disegnato.</li>
       </ul>
       <div class="callout"><b>Account.</b> La conversazione resta, pseudonimizzata, nella cronologia dell’account della chat e segue le sue condizioni, che di solito non prevedono l’uso automatico: ogni invio parte comunque dall’ok del medico. Se il sito cambia, l’invio automatico può smettere di funzionare finché Clin non viene aggiornato. Il testo pseudonimizzato è ancora un dato personale: serve un account della struttura, con un accordo sul trattamento dei dati. Se la struttura impone la propria IA con i criteri di Chrome, la scelta delle chat non compare.</div>
       <h3 id="collegare-ia">Collegare un’IA</h3>
       <table>
         <thead><tr><th>Scelta</th><th>Che cosa serve</th><th>Dove va il testo pseudonimizzato</th></tr></thead>
         <tbody>
-          <tr><td>Chat nel browser: ChatGPT, Gemini, Claude, Copilot, Mistral</td><td>Accesso con l’account della struttura, nella scheda che Clin apre; la barra dice quando è collegata</td><td>Al sito della chat (<a href="#completa-con">come funziona</a>)</td></tr>
+          <tr><td>Chat nel browser: ChatGPT, Gemini, Claude, Copilot, Mistral</td><td>Accesso con il proprio account, nella scheda che Clin apre; la barra dice quando è collegata</td><td>Al sito della chat (<a href="#completa-con">come funziona</a>)</td></tr>
           <tr><td>Chiave API</td><td>Chiave di OpenAI, Anthropic, Google o Mistral: Clin riconosce il fornitore dalla chiave e mostra i modelli da scegliere; accordo con il fornitore</td><td>api.openai.com, api.anthropic.com, generativelanguage.googleapis.com, api.mistral.ai</td></tr>
           <tr><td>Servizio Clin</td><td>Account della struttura</td><td>Gemini su Vertex AI, elaborazione nell’UE (<a href="#gemini-ue">dettagli</a>)</td></tr>
           <tr><td>IA dell’ospedale o servizio compatibile (anche Azure)</td><td>Indirizzo https nel formato «chat completions», chiave, modello</td><td>All’indirizzo indicato</td></tr>

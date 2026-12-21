@@ -131,6 +131,7 @@
   </div>
   <div class="corpo vista"><div id="punti" hidden><p class="nota"></p><ul></ul></div><div id="lettera" translate="no" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Bozza"></div></div>
   <footer>
+    <p id="lavora" role="status" hidden><span class="logo"></span><span class="scritta"></span></p>
     <form id="modifica"><input id="cambia" aria-label="Chiedi una modifica" placeholder="Chiedi una modifica: più breve, aggiungi la terapia…"><button class="b" type="submit">Invia</button></form>
     <div class="riga"><button class="b" id="nuova" type="button">Nuovo documento</button><button class="b" id="aggiungi-doc" type="button">Aggiungi documenti</button><button class="b pri largo" id="copia" type="button">Copia</button></div>
     <p class="nota centro">Va letta, corretta e firmata dal medico. Chiudendo la barra il testo si cancella.</p>
@@ -147,7 +148,7 @@
     <fieldset id="ia-campi">
       <div class="scelte" id="ia-tipo" role="radiogroup" aria-label="IA">
         <p class="sotto" id="ia-oppure">Oppure</p>
-        <label class="scelta"><input type="radio" name="tipo" value="chiave"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><path d="M12 4.5l1.9 5.6 5.6 1.9-5.6 1.9L12 19.5l-1.9-5.6L4.5 12l5.6-1.9z"/></svg></span><b>Chiave API: OpenAI, Anthropic, Google, Mistral</b></label>
+        <label class="scelta"><input type="radio" name="tipo" value="chiave"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><path d="M12 4.5l1.9 5.6 5.6 1.9-5.6 1.9L12 19.5l-1.9-5.6L4.5 12l5.6-1.9z"/></svg></span><b>Chiave API di un fornitore</b></label>
         <label class="scelta"><input type="radio" name="tipo" value="compatibile"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><path d="M5 20V6a1.5 1.5 0 0 1 1.5-1.5h7A1.5 1.5 0 0 1 15 6v14M15 10h2.5A1.5 1.5 0 0 1 19 11.5V20M3 20h18M10 8v4M8 10h4"/></svg></span><b>IA dell’ospedale o servizio compatibile</b></label>
         <label class="scelta"><input type="radio" name="tipo" value="clin"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><path d="M12 4v16M5 8l14 8M19 8L5 16"/></svg></span><b>Servizio Clin: Gemini su server in UE</b></label>
         <label class="scelta"><input type="radio" name="tipo" value="locale"><span class="tondo"><svg viewBox="0 0 24 24" class="i"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 20h6M12 16v4"/></svg></span><b>IA su questo computer (Ollama)</b></label>
