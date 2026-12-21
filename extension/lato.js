@@ -63,7 +63,9 @@ function disegnaFonti() {
     if (f.incollato) segno.innerHTML = '<svg viewBox="0 0 24 24" class="i"><path d="M5 7h14M5 12h14M5 17h9"/></svg>';      // testo incollato: righe, non un link
     else segno.append($(f.sito ? "#piu-pagina svg" : "#piu-file svg").cloneNode(true));
     disegnate.add(f);
-    b.translate = false; b.title = f.da || "";
+    b.translate = false; b.title = f.da || ""; box.title = "Apri in una nuova scheda";
+    for (const z of [segno, box]) z.addEventListener("click", () => apriFonte(f));
+    box.tabIndex = 0; box.setAttribute("role", "button"); box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); apriFonte(f); } });
     box.append(b, el("span", "", f.selezione ? "Solo il testo selezionato" : f.text ? `${f.text.length.toLocaleString()} caratteri` : "File"));
     x.type = "button"; x.title = "Togli"; x.setAttribute("aria-label", "Togli");
     x.innerHTML = '<svg viewBox="0 0 24 24" class="i"><path d="M7 7l10 10M17 7L7 17"/></svg>';
@@ -74,6 +76,14 @@ function disegnaFonti() {
   }));
   $("#fonti-vuote").hidden = fonti.length > 0;
   disegnaPaziente(); disegnaSchede(); inVista().then(segnaPagina, () => {});
+}
+
+// il medico rivede che cosa ha messo: la pagina dal suo indirizzo, file e PDF dai loro dati, il testo incollato com'e'
+function apriFonte(f) {
+  if (f.sito && !f.data) { if (/^https?:/i.test(f.sito)) chrome.tabs.create({ url: f.sito }); return; }
+  const blob = f.data ? new Blob([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], { type: f.type || "application/octet-stream" })
+    : new Blob([f.text || ""], { type: "text/plain;charset=utf-8" });
+  chrome.tabs.create({ url: URL.createObjectURL(blob) });      // shortcut: l'URL resta finche' la barra e' aperta
 }
 
 // ---- lettura della pagina: fino in fondo, pagina dopo pagina, e poi le altre parti della cartella scelte dal medico
@@ -382,6 +392,7 @@ async function disegnaSchede() {
 const INDIRIZZO = /^https?:\/\/\S+$/i;
 async function incolla(testo, permessoChiesto) {
   const parti = testo.trim().split(/\s+/), indirizzi = parti.every((x) => INDIRIZZO.test(x)) ? parti : [];
+  if (/^blob:/i.test(testo.trim())) { avvisa("È un collegamento temporaneo a un PDF: aprire la scheda del PDF e usare «Questa pagina», oppure scaricarlo e aggiungerlo come file."); return; }
   if (!indirizzi.length) {
     if (testo.trim().length < 20) { avvisa("Incollare un indirizzo che comincia con https:// oppure un testo più lungo."); return; }
     avvisa(""); fonti.push({ kind: "testo", incollato: true, titolo: testo.trim().split("\n")[0].slice(0, 70), text: testo.trim() }); disegnaFonti();

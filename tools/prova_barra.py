@@ -166,6 +166,11 @@ async def main():
         await attendi(pg, "document.querySelectorAll('#fonti li').length === 3 && document.querySelector('#leggo').hidden", 30000)
         await pg.fill("#indirizzo", "Diario infermieristico: notte tranquilla, parametri stabili, nessun evento."); await pg.press("#indirizzo", "Enter")
         await attendi(pg, "document.querySelectorAll('#fonti li').length === 4"); await pg.wait_for_timeout(1500); await foto("1a_incollati")
+        # toccando una fonte la si rivede in una nuova scheda: il testo incollato com'e', la pagina dal suo indirizzo
+        async with ctx.expect_page() as nuova: await pg.locator("#fonti li").last.locator("div").first.click()
+        vista = await nuova.value; await vista.wait_for_load_state(); assert "notte tranquilla" in await vista.inner_text("body"), vista.url; await vista.close()
+        async with ctx.expect_page() as nuova: await pg.locator("#fonti li").nth(2).locator("div").first.click()
+        vista = await nuova.value; assert "da=indirizzo" in vista.url, vista.url; await vista.close()
         for _ in range(2): await pg.locator("#fonti li").last.locator("button[title=Togli]").click(); await pg.wait_for_timeout(400)
         await attendi(pg, "document.querySelectorAll('#fonti li').length === 2")
         await pg.fill("#richiesta", "Scrivimi la lettera di dimissione di Mario Rossi")

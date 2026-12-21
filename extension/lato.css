@@ -78,7 +78,7 @@ button.voce:active .piu { transform: scale(.88); }
 #piu-pagina.fatta .piu svg path { d: path("M7 12.5l3.2 3.2L17 9"); }
 .campo { grid-template-columns: auto minmax(0, 1fr); cursor: text; }
 .campo input { padding: 8px 0; background: transparent; outline: none; }
-.campo:focus-within { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--ink3); border-radius: 14px; }
+.campo:focus-within { background: var(--bg); }
 #schede { display: grid; } #schede .voce + .voce { box-shadow: 0 -1px 0 var(--line); }
 #schede .voce { animation: entra .3s; } #schede small { color: var(--ink3); } #schede b { font-weight: 500; }
 main:has(#stile [value=si]:checked) #piu-stile .piu { background: var(--acc-bg); color: var(--acc-l); transform: rotate(45deg); }
@@ -99,6 +99,8 @@ main[data-s=raccogli] .idee { margin: 0; } main[data-s=raccogli] .idee:has(~ .co
 #fonti b, #schede b { display: block; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fonti span { font-size: 12px; color: var(--ink3); }
 #fonti .ib:hover { background: var(--bg3); }
+#fonti .tondo, #fonti li > div { cursor: pointer; }
+#fonti li > div:hover b { text-decoration: underline; }
 #fonti .manca { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: #9a5b00; }
 #leggo { position: sticky; top: 0; z-index: 2; margin-bottom: 6px; animation: entra .3s; box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(16, 20, 17, .1); display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 11px 12px 11px 14px; border-radius: 13px; background: var(--bg2); }
 #leggo p { flex: 1; min-width: 0; margin: 0; } #leggo b { display: block; font-weight: 550; overflow-wrap: anywhere; } #leggo p span { font-size: 12px; color: var(--ink3); }
