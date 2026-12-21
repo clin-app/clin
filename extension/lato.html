@@ -39,6 +39,7 @@
       <button class="b" id="chat-risposta" type="button">Risposta con i nomi veri</button>
       <div id="chat-out" hidden><div class="chat-testo" translate="no"></div><div class="riga"><button class="b pri largo" id="chat-copia" type="button">Copia</button><button class="b" id="chat-dimentica" type="button">Dimentica</button></div></div>
     </section>
+    <button class="b" id="torna-lettera" type="button" hidden>Torna al documento</button>
     <h1>Da dove prendo i dati?</h1>
     <p class="nota" id="fonti-vuote">Aprire la cartella del paziente e leggerla da qui.</p>
     <div class="tessere">
@@ -129,7 +130,7 @@
   <div class="corpo vista"><div id="punti" hidden><p class="nota"></p><ul></ul></div><div id="lettera" translate="no" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Bozza"></div></div>
   <footer>
     <form id="modifica"><input id="cambia" aria-label="Chiedi una modifica" placeholder="Chiedi una modifica: più breve, aggiungi la terapia…"><button class="b" type="submit">Invia</button></form>
-    <div class="riga"><button class="b" id="nuova" type="button">Nuovo documento</button><button class="b pri largo" id="copia" type="button">Copia</button></div>
+    <div class="riga"><button class="b" id="nuova" type="button">Nuovo documento</button><button class="b" id="aggiungi-doc" type="button">Aggiungi documenti</button><button class="b pri largo" id="copia" type="button">Copia</button></div>
     <p class="nota centro">Va letta, corretta e firmata dal medico. Chiudendo la barra il testo si cancella.</p>
   </footer>
 </main>
@@ -140,6 +141,7 @@
   <form id="ia">
     <h1>Chi scrive il documento?</h1>
     <p class="nota">Riceve solo il testo con i dati coperti, dopo il controllo del medico.</p>
+    <p class="nota forte" id="ia-ora" hidden></p>
     <p class="nota forte" id="ia-gestita" hidden>Scelta dalla struttura: non si può cambiare.</p>
     <fieldset id="ia-campi">
       <div class="scelte" id="ia-tipo" role="radiogroup" aria-label="IA">

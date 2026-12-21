@@ -220,11 +220,10 @@ async def main():
             inviato = RICEVUTI[0]["messages"]; assert "ALTRO paziente" in inviato[0]["content"]
             assert inviato[1]["content"].startswith(approvato + "\n\nOra scrivi.") and not VERI.search(json.dumps(inviato, ensure_ascii=False))   # parte cio' che si e' visto
             assert "25" in allarmi and await pg.locator("#lettera mark.dubbio").count() == 2, allarmi
-            # il medico corregge la bozza e chiede una modifica: la correzione torna coperta
+            # il medico corregge la bozza e chiede una modifica: la correzione torna coperta; nomi gia' noti, nessun dato
+            # nuovo: parte senza un altro controllo
             await pg.evaluate("document.querySelector('#lettera').append('\\nSaluti, Giulia Bianchi')")
             await pg.fill("#cambia", "Più breve, per Mario Rossi"); await pg.press("#cambia", "Enter")
-            await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000)
-            await attendi(pg, "!document.querySelector('#scrivi').disabled"); await pg.click("#scrivi")
             await attendi(pg, "document.querySelector('#lettera').textContent.startsWith('Si dimette')", 60000)
             assert len(RICEVUTI[1]["messages"]) == 4 and not VERI.search(json.dumps(RICEVUTI[1], ensure_ascii=False))
         for lingua in ("en", "fr", "de"):
@@ -277,12 +276,26 @@ async def main():
             assert "esempio" not in scritto.split("CONTENUTO")[0] and "Ora scrivi" in scritto, scritto[:600]
             if tab0 is None:
                 tab0 = w[0]
-                # modifica: stessa conversazione, stessa finestra, solo la richiesta nuova
+                # modifica senza dati nuovi: parte subito, la lettera resta in vista e si aggiorna. Stessa conversazione e finestra
                 await pg.fill("#cambia", "Più breve, senza la troponina"); await pg.press("#cambia", "Enter")
-                await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(500); await pg.click("#scrivi")
-                await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=60000)
+                await attendi(pg, "document.querySelector('#lettera').classList.contains('aggiorna')", 15000)
+                assert await pg.is_visible("main[data-s=lettera]"); await foto("i_modifica")
+                await attendi(pg, "!document.querySelector('#lettera').classList.contains('aggiorna')", 60000)
+                assert await pg.is_visible("main[data-s=lettera]") and not await pg.is_visible("#avviso"), await pg.inner_text("#avviso")
                 assert await chat.locator("[data-message-role=user]").count() == 2 and len([x for x in ctx.pages if "chatgpt.com" in x.url]) == 1
                 assert "Più breve" in await chat.locator("[data-message-role=user]").last.inner_text() and "Prepari la bozza" not in await chat.locator("[data-message-role=user]").last.inner_text()
+                # una modifica con un nome nuovo si controlla prima
+                await pg.fill("#cambia", "Aggiungi il telefono del figlio: 347 9876543"); await pg.press("#cambia", "Enter")
+                await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(800); assert "9876543" not in await pg.inner_text("#testo"), await pg.inner_text("main[data-s=controlla]")
+                await pg.click("#indietro"); await pg.wait_for_selector("main[data-s=lettera]:not([hidden])")
+                # documenti in piu' per la stessa lettera: si raccolgono, si controllano e vanno nella stessa conversazione
+                await pg.click("#aggiungi-doc"); await pg.wait_for_selector("main[data-s=raccogli]:not([hidden])")
+                assert await pg.is_visible("#torna-lettera") and await pg.locator("#fonti li").count() == 0
+                await pg.set_input_files("#file", [str(SP / "diario.txt")]); await attendi(pg, "document.querySelectorAll('#fonti li').length === 1", 30000)
+                await pg.click("#avanti"); await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=90000); await pg.wait_for_timeout(500); await pg.click("#scrivi")
+                await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=90000)
+                assert await chat.locator("[data-message-role=user]").count() == 3 and len([x for x in ctx.pages if "chatgpt.com" in x.url]) == 1
+                assert "FINE DEL DIARIO" in await chat.locator("[data-message-role=user]").last.inner_text()
             else:
                 assert w[0] == tab0 and await chat.locator("[data-message-role=user]").count() == 1      # documento nuovo: conversazione nuova, stessa finestra
                 await chat.close()
@@ -345,7 +358,8 @@ async def main():
         # account della struttura: prima non e' partito nulla, poi solo conteggi
         assert not await pg.evaluate("chrome.storage.local.get('uso').then((x) => x.uso)")
         await pg.evaluate("chrome.storage.local.set({ lingua: 'it' })")
-        await pg.click("#apri-ia"); await pg.click("#ia-tipo label:has([value=clin])")
+        await pg.click("#apri-ia"); assert "Adesso scrive ChatGPT" in await pg.inner_text("#ia-ora")        # chi scrive davvero, prima di cambiarlo
+        await pg.click("#ia-tipo label:has([value=clin])")
         await pg.fill("#conto-url", "http://localhost:8799"); await pg.fill("#conto-email", "medico@clin.test"); await pg.fill("#conto-password", "sbagliata"); await pg.click("#conto-entra")
         await pg.wait_for_selector("#conto-esito:not([hidden])"); await foto("c_accesso")
         await pg.fill("#conto-password", "parola-di-prova-lunga"); await pg.click("#conto-entra")
@@ -353,7 +367,7 @@ async def main():
         await pg.wait_for_selector("main[data-s=raccogli]:not([hidden])")
         await sw.evaluate(clic, "cartella"); await pg.wait_for_selector("#fonti li"); await pg.click("#avanti")
         await pg.wait_for_selector("main[data-s=controlla]:not([hidden])", timeout=60000); await pg.wait_for_timeout(200)
-        await pg.click("#motori label:has([value=collegata])")             # la prova prima aveva scelto ChatGPT
+        assert await pg.is_checked("#motori [value=collegata]")             # salvata un'IA nelle impostazioni, scrive lei
         await pg.click("#scrivi"); await pg.wait_for_selector("main[data-s=lettera]:not([hidden])", timeout=30000)
         assert "Rossi" in await pg.inner_text("#lettera")
         await attendi(pg, "chrome.storage.local.get('uso').then((x) => !x.uso)"); await pg.wait_for_timeout(500)

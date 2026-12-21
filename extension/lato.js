@@ -428,22 +428,25 @@ $("#esempio-file").addEventListener("change", async (e) => {
 });
 
 $("#avanti").addEventListener("click", () => {
-  const richiesta = $("#richiesta").value.trim() || t("Lettera di dimissione"), esempio = $("#esempio").value.trim();
+  const aggiunta = !$("#torna-lettera").hidden;      // documenti in piu' per la lettera in corso: stessa conversazione
+  const richiesta = $("#richiesta").value.trim() || (aggiunta ? t("Aggiorna il documento con questi nuovi dati.") : t("Lettera di dimissione")), esempio = $("#esempio").value.trim();
   if (!fonti.length && richiesta.length < 80) { leggiQuesta(); return; }      // nessuna fonte: si parte dalla pagina in vista
-  if (conEsempio() && !esempioFile && !esempio) { avvisa("Incollare l’esempio di stile o sceglierne il file, oppure toglierlo."); $("#esempio").focus(); return; }
-  avvisa(""); messaggi = [];
+  if (!aggiunta && conEsempio() && !esempioFile && !esempio) { avvisa("Incollare l’esempio di stile o sceglierne il file, oppure toglierlo."); $("#esempio").focus(); return; }
+  avvisa(""); if (!aggiunta) messaggi = [];
+  $("#torna-lettera").hidden = true;
   // i ruoli scritti in testa valgono per tutto il materiale: il motore li riporta su ogni ricorrenza del nome
   const paziente = $("#chi").hidden ? "" : $("#paziente").value.trim(), utente = fonti.map((f) => f.utente).find((u) => u && persona(u) !== persona(paziente));
   copri([{ kind: "richiesta del medico", text: `${paziente && `Paziente: ${paziente}\n`}${utente ? `Operatore: ${utente}\n` : ""}\n${richiesta}`.trim() },
          ...fonti.map(({ kind, text, sezione, data, name, type }) => (text ? { kind, text: (sezione ? `Sezione: ${sezione}\n` : "") + text } : { kind, data, name, type })),
-         ...(!conEsempio() ? [] : esempioFile ? [esempioFile] : [{ kind: "esempio di stile", text: esempio }])]);
+         ...(aggiunta || !conEsempio() ? [] : esempioFile ? [esempioFile] : [{ kind: "esempio di stile", text: esempio }])]);
 });
 
 // ---------------------------------------------------------------- 2. copri e controlla
-async function copri(items) {
+// diretto: una modifica chiesta dalla lettera. Se non porta dati nuovi parte subito e la lettera resta in vista
+async function copri(items, diretto = false) {
   lascia();
-  rev = { job: crypto.randomUUID(), ms: 0, contato: false, items, keep: new Set(), chiari: new Map(), add: [], prima: true };
-  attesa("Copro i dati personali…", "Il lavoro avviene su questo computer.", false);
+  rev = { job: crypto.randomUUID(), ms: 0, contato: false, items, keep: new Set(), chiari: new Map(), add: [], prima: true, diretto };
+  if (diretto) inCorso(true); else attesa("Copro i dati personali…", "Il lavoro avviene su questo computer.", false);
   await ricopri();
 }
 // solo conteggi, e solo con l'account della struttura (decide background.js)
@@ -471,14 +474,17 @@ async function ricopri() {
     console.error("[Clin]", r?.error);
     const torna = messaggi.length ? "lettera" : "raccogli";
     conta(v, "errore"); v.contato = true;
-    lascia(); mostra(torna);
+    lascia(); inCorso(false); mostra(torna);
     avvisa("Non sono riuscito a leggere il materiale. Nulla è stato inviato.");
     porta();
     return;
   }
   r.text = ordina(r.text); v.r = r;
   if (v.prima) v.ms = Date.now() - inizio;
-  if (v.prima) mostra("controlla");
+  // modifica senza codici nuovi ne' frasi da guardare: l'ok e' l'invio della richiesta, nulla di nuovo da controllare
+  const gia = new Set(messaggi.map((m) => m.content).join("\n").match(CODICE));
+  if (v.prima && v.diretto && !(r.text.match(CODICE) || []).some((c) => !gia.has(c)) && !r.indizi?.length) { v.prima = false; invia(true); return; }
+  if (v.prima) { inCorso(false); mostra("controlla"); }
   disegnaControllo();
   v.prima = false;
   // un elenco di pazienti non va all'IA per sbaglio: lo decide il medico
@@ -603,7 +609,13 @@ function destinazione() {
     : inLocale(conf.url) ? "Scrive un’IA su questo computer: il testo non esce." : `Parte solo questo testo, verso ${new URL(conf.url).hostname}`;
   $("#scrivi").textContent = pronta() ? "Ok, può andare all’IA" : "Scegli l’IA";
 }
-$("#scrivi").addEventListener("click", async () => {
+// la lettera resta in vista, sbiadita, mentre l'IA la modifica
+function inCorso(si, chi = "") {
+  $("#lettera").classList.toggle("aggiorna", si); $("#cambia").disabled = si;
+  if (si) $("#resta").textContent = chi ? `${chi} modifica il documento…` : "Copro i dati personali…"; else resta();
+}
+$("#scrivi").addEventListener("click", () => invia(false));
+async function invia(inLettera) {
   const qui = inChat();
   if (!qui && !pronta()) { $("#apri-ia").click(); return; }
   if (!qui && !(await chrome.permissions.request({ origins: [permesso(conf.url)] }).catch(() => false))) return;
@@ -611,13 +623,15 @@ $("#scrivi").addEventListener("click", async () => {
   $("#mostra-chat").hidden = true;
   ferma = new AbortController();
   const chi = qui ? CHAT[motore].nome : nomeIA();
-  attesa(qui ? `Apro ${chi}` : `${chi} scrive…`, "Legge solo i codici, mai i nomi.", true);
-  tappa(qui ? 0 : 1, [`Apro ${chi}`, "Scrive il documento", "Rimetto i nomi e i dati veri"]);
+  const aSchermo = () => { attesa(qui ? `Apro ${chi}` : `${chi} scrive…`, "Legge solo i codici, mai i nomi.", true); tappa(qui ? 0 : 1, [`Apro ${chi}`, "Scrive il documento", "Rimetto i nomi e i dati veri"]); };
+  if (inLettera) inCorso(true, chi); else aSchermo();
   try {
     if (qui && (chat?.tipo !== motore || !messaggi.length)) chat = { tipo: motore, tab: chat?.tab };   // documento nuovo, conversazione nuova, stessa finestra
     const { testo: risposta, avviso } = qui ? await scriviInChat(chat, giri, ferma.signal, (n) => {
       filo.postMessage(chat.tab);
       const fuori = n === "accesso";
+      if (fuori && inLettera) { inLettera = false; inCorso(false); aSchermo(); }      // serve l'accesso: lo si dice a schermo intero
+      if (inLettera) return;
       $("#attesa-t").textContent = fuori ? `Fare l’accesso a ${chi}` : `${chi} scrive…`;
       $("#attesa-s").textContent = fuori ? "Non è ancora partito nulla. Entrare nella finestra che si è aperta: poi Clin la richiude e prosegue da solo." : "Legge solo i codici, mai i nomi.";
       if (!fuori) tappa(n);
@@ -639,10 +653,10 @@ $("#scrivi").addEventListener("click", async () => {
     disegnaLettera(r.text, codici, voci.text.split("\n"), esito, avviso || (intera ? "" : "La lettera è stata interrotta prima della fine: è incompleta."), punti.text.split("\n").filter(Boolean));
   } catch (err) {
     if (rev !== v) return;
-    mostra("controlla");
+    inCorso(false); disegnaControllo(); mostra("controlla");
     if (err.name !== "AbortError") { conta(v, "errore"); avvisa(err.message); $("#mostra-chat").hidden = !(qui && chat?.tab); }
   } finally { ferma = null; }
-});
+}
 // la chat lavora nascosta: la si guarda solo se qualcosa non va
 $("#mostra-chat").addEventListener("click", () => apriChat(chat).catch(() => avvisa("La finestra della chat è stata chiusa: riprovare.")));
 // chiudendo la barra si chiude anche la sua finestra della chat (la conversazione resta nell'account): lo fa background.js
@@ -665,7 +679,7 @@ $("#lettera").addEventListener("input", resta);
 $("#lettera").addEventListener("click", (e) => { const m = e.target.closest(".manca"); if (m) getSelection().selectAllChildren(m); });
 
 function disegnaLettera(testo, codici, voci, esito, avviso, punti) {
-  mostra("lettera");
+  mostra("lettera"); inCorso(false);
   $("#parti-bozza button").click();
   // punti in cui la cartella non torna: si verificano nella cartella e si toccano quando fatto, come un promemoria
   const conto = $("#parti-bozza [data-v=punti]"), aperti = () => $("#punti ul").querySelectorAll("input:not(:checked)").length;
@@ -712,15 +726,20 @@ $("#modifica").addEventListener("submit", (e) => {
   if (!testo) return;
   $("#cambia").value = "";
   // se il medico ha corretto la bozza, la versione corretta torna all'IA (di nuovo coperta e controllata)
-  copri([{ kind: "richiesta del medico", text: testo }, ...(ora !== bozza ? [{ kind: "bozza corretta dal medico", text: ora }] : [])]);
+  copri([{ kind: "richiesta del medico", text: testo }, ...(ora !== bozza ? [{ kind: "bozza corretta dal medico", text: ora }] : [])], true);
 });
+// altri documenti per la stessa lettera: la raccolta riparte vuota, la conversazione con l'IA resta
+$("#aggiungi-doc").addEventListener("click", () => {
+  fonti = []; $("#richiesta").value = ""; disegnaFonti(); $("#torna-lettera").hidden = false; mostra("raccogli");
+});
+$("#torna-lettera").addEventListener("click", () => { $("#torna-lettera").hidden = true; mostra("lettera"); });
 $("#copia").addEventListener("click", async () => {
   await navigator.clipboard.writeText($("#lettera").innerText);
   $("#copia").textContent = "Copiato";
   setTimeout(() => { $("#copia").textContent = "Copia"; }, 1600);
 });
 $("#nuova").addEventListener("click", () => {
-  fonti = []; pazienteMio = false; parti = []; messaggi = []; bozza = null; lascia();
+  fonti = []; pazienteMio = false; parti = []; messaggi = []; bozza = null; lascia(); $("#torna-lettera").hidden = true;
   $("#lettera").replaceChildren(); $("#testo").replaceChildren(); $("#dati").replaceChildren();
   $("#richiesta").value = $("#esempio").value = ""; esempioFile = null; disegnaEsempio(); $("#stile [value=no]").checked = true; $("#stile-si").hidden = true; $("#schede").hidden = true;
   disegnaFonti(); disegnaParti(); mostra("raccogli");
@@ -762,6 +781,9 @@ function disegnaIA(tipo, cambio) {
   $("#conto-dentro").hidden = !conto; $("#conto-fuori").hidden = Boolean(conto);
   if (conto) $("#conto-chi").textContent = [conto.nome, conto.struttura].filter(Boolean).join(" · ");
   $("#ia-campi").disabled = gestita; $("#ia-gestita").hidden = !gestita;
+  // le chat del browser si scelgono all'invio: qui si dice chi scrive adesso, e che salvando si passa all'IA di questa pagina
+  $("#ia-ora").hidden = !inChat();
+  if (inChat()) $("#ia-ora").textContent = `Adesso scrive ${CHAT[motore].nome}, nella chat del browser. Salvando qui, scriverà l’IA scelta in questa pagina.`;
   $("#ia-esito").hidden = true;
 }
 $("#apri-ia").addEventListener("click", () => {
@@ -771,6 +793,8 @@ $("#apri-ia").addEventListener("click", () => {
 });
 $("#ia-tipo").addEventListener("change", (e) => disegnaIA(e.target.value, conf?.tipo !== e.target.value));
 $("#ia-chiudi").addEventListener("click", () => mostra(prima));
+// salvata un'IA qui, e' lei che scrive (prima restava scelta la chat del browser e non si capiva chi scriveva)
+const collegata = () => { motore = "collegata"; localStorage.setItem("motore", motore); };
 $("#ia").addEventListener("submit", async (e) => {
   e.preventDefault();
   const esito = (msg, male) => { $("#ia-esito").textContent = msg; $("#ia-esito").classList.toggle("male", male); $("#ia-esito").hidden = false; };
@@ -783,7 +807,7 @@ $("#ia").addEventListener("submit", async (e) => {
       const prova = { tipo, url: `${conto.url}/v1`, chiave: conto.gettone }, [modello] = await modelli(prova);
       conf = { ...prova, modello };
       if (!gestita) localStorage.setItem("ia", JSON.stringify({ tipo, modello }));
-      mostra(prima); if (rev?.r) destinazione();
+      collegata(); mostra(prima); if (rev?.r) destinazione();
       return;
     }
     nuova = gestita ? conf : { tipo, url: indirizzo($("#ia-url").value), modello: $("#ia-modello").value.trim(), ricorda: $("#ia-ricorda").checked, dpa: $("#ia-dpa").checked };
@@ -806,7 +830,7 @@ $("#ia").addEventListener("submit", async (e) => {
       localStorage.setItem("ia", JSON.stringify(nuova.ricorda ? conf : nuova));
       await chrome.storage.session.set({ iaChiave: chiave });
     }
-    mostra(prima);
+    collegata(); mostra(prima);
     if (rev?.r) destinazione();
   } catch (err) { esito(err.message, true); } finally { $("#ia-salva").disabled = false; }
 });
