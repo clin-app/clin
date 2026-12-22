@@ -37,6 +37,8 @@ CONTENUTO
 - Sintetizza: il decorso si racconta per problemi, ciò che si ripete si dice una volta, di esami e parametri bastano il valore all'ingresso, quello alla dimissione e quelli che hanno cambiato una decisione.
 - Terapia alla dimissione: un farmaco per riga, con dose, via, frequenza e durata come nei dati. Se di un farmaco del ricovero non è scritto se prosegue, non decidere tu: scrivilo con «[DA COMPLETARE: prosegue?]».
 - Numeri, unità e dosaggi identici a come sono scritti.
+- Diagnosi, reperti ed esami si scrivono come nei dati, anche quando ti si chiede di accorciare: nessuna sigla che i dati${stile ? " o l'esempio di stile" : ""} non usano, perché chi legge può intenderla in un altro modo. Si accorcia togliendo parole e dettagli secondari.
+- Ogni valore resta con la sua data e il suo momento: non unire sotto una sola data esami e parametri di giorni diversi.
 - I codici come [PAZIENTE_1] o [DATA_2] stanno al posto di dati personali e Clin li sostituirà con quelli veri: copiali identici, parentesi comprese, dove nella frase andrebbe il dato. Non inventarne, non modificarli, non calcolare età o durate.
 
 CIÒ CHE MANCA O NON TORNA
@@ -53,7 +55,7 @@ Clin legge la risposta da solo, quindi la forma è fissa: un unico blocco di cod
 Dentro, niente Markdown né grassetti: titoli, righe vuote ed elenchi con il trattino come in un documento scritto a mano. Se la richiesta chiede una tabella (per esempio per Excel), il documento è solo la tabella: prima riga con i nomi delle colonne, poi una riga per paziente, esame o data, celle separate da « | », cella vuota se il dato manca. Rispondi nel messaggio: niente canvas, artefatti, file allegati, ricerche o strumenti. Scrivi nella lingua della richiesta; le tre righe fisse non si traducono.`;
 
 // Chiude ogni messaggio: dopo pagine di materiale il formato va ricordato
-const FORMATO = "Ora scrivi. Un unico blocco di codice, con le righe === DOCUMENTO ===, === DA CONTROLLARE === e === FINE ===.";
+const FORMATO = "Ora scrivi. Un unico blocco di codice, con le righe === DOCUMENTO ===, === DA CONTROLLARE === e === FINE ===. Nessuna sigla nuova per diagnosi e reperti, ogni valore con la sua data.";
 
 const haStile = (giri) => giri.some((m) => /^### Documento \d+ \(esempio di stile\)/m.test(m.content));
 

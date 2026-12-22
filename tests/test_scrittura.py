@@ -37,6 +37,7 @@ class TestControlli(unittest.TestCase):
         for parola in ("esempio di stile", "Senza esempio", "nell'esempio", "ALTRO paziente", "undefined"): self.assertNotIn(parola, senza)
         for frase in ("«esempio di stile»: un documento di un ALTRO paziente", "Dell'esempio copi la cornice"): self.assertIn(frase, con)
         self.assertIn("Per una lettera di dimissione: allergie", senza); self.assertIn("=== FINE ===", senza)
+        for testo in (senza, con): self.assertIn("nessuna sigla che i dati", testo); self.assertIn("Ogni valore resta con la sua data", testo)
 
     def test_elenco_di_pazienti(self):
         """Un elenco di pronto soccorso si riconosce; una cartella con medici, parenti ed esempio di stile no."""
