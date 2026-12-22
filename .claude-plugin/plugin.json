@@ -1,6 +1,6 @@
 {
   "name": "clin",
-  "version": "3.1.95",
+  "version": "3.2.97",
   "description": "Pseudonimizza in locale documenti sanitari e dati di ricerca prima che l'agente li legga: Skill /clin, guardia sugli originali, risultati ricondotti ai dati reali.",
   "author": {
     "name": "Clin",
@@ -31,7 +31,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Read|Bash|Grep|Glob|LS",
+        "matcher": "Read|Bash|Monitor|Grep|Glob|LS",
         "hooks": [
           {
             "type": "command",

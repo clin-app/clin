@@ -44,6 +44,8 @@ terminale (la prima volta `accedi --registrami EMAIL`). Non chiedere email o pas
    - l'output elenca i file su cui lavorare. I documenti non modificati dall'ultima
      volta non vengono rielaborati: ripetere `avvia` costa poco e va fatto ogni volta
      che l'utente aggiunge o modifica dei documenti.
+   Se l'utente ha abilitato la cartella dal Finder, i documenti nuovi si preparano da soli:
+   `avvia` va eseguito comunque, elenca le copie approvate.
 2. Riferire all'utente l'esito in una riga (quanti file, eventuali avvisi o file non
    elaborati) e che la protezione e' attiva.
    **Copie IN ATTESA**: niente arriva all'IA senza l'ok di una persona. Se l'output dice
@@ -135,6 +137,6 @@ normalmente, con i segnaposto al posto dei nomi.
    segnalarlo all'utente senza ripeterlo per intero.
 6. Se un comando di Clin fallisce o `/clin` non sembra attivo, eseguire `stato` e
    riferire all'utente che cosa manca, senza aggirare la protezione.
-7. `originale`, `ripristina`, `dimentica`, `disinstalla`, `escludi` e la modifica delle
+7. `originale`, `ripristina`, `dimentica`, `disinstalla`, `escludi`, `cartelle` e la modifica delle
    impostazioni sono riservati all'utente, nel suo terminale: se servono, indicargli
    il comando da eseguire.

@@ -20,7 +20,7 @@ import os
 import sys
 import traceback
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from clin_text import DEFAULT_LEVEL, SUPPORTED_SUFFIXES, anonymize_file, check_path
 
@@ -147,10 +147,40 @@ def _documents(target: Path) -> Dict[Path, List[Path]]:
     return groups
 
 
+def chiave(f: Path, base: Path) -> str:
+    """Impronta del percorso nell'indice delle copie: mai il nome, che puo' contenere quello del paziente."""
+    import hashlib
+    return hashlib.sha256(str(f.relative_to(base)).encode()).hexdigest()[:20]
+
+
+def firma(f: Path) -> list:
+    st = f.stat()
+    return [st.st_mtime_ns, st.st_size]
+
+
+def impronta_impostazioni() -> str:
+    """L'indice decade se cambiano le impostazioni. «nomi», «ok»: le copie fatte prima dei nomi neutri o
+    dell'approvazione vengono rifatte."""
+    import hashlib
+    import clin_settings
+    return hashlib.sha256(json.dumps({**clin_settings.load(), "nomi": "neutri", "ok": 1}, sort_keys=True,
+                                     default=str).encode()).hexdigest()[:16]
+
+
+def leggi_indice(out_dir: Path) -> tuple:
+    """(copie fatte, documenti non riusciti), se l'indice vale ancora: chiave -> firma, e per le copie il loro nome."""
+    try:
+        saved = json.loads((out_dir / INDEX_NAME).read_text(encoding="utf-8"))
+        return (saved["file"], saved.get("errori", {})) if saved["impostazioni"] == impronta_impostazioni() else ({}, {})
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}, {}
+
+
 def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None, parole: Optional[Dict[str, List[str]]] = None,
-                            secondi: float = ATTESA_MCP) -> str:
+                            secondi: float = ATTESA_MCP, solo: Optional[Set[Path]] = None) -> str:
     """Copie pseudonimizzate di un file o di una cartella: nascono nella zona d'attesa e arrivano in
-    Clin_anonimizzati solo con l'ok di una persona. `parole`: dati sfuggiti, da coprire rifacendo quel documento."""
+    Clin_anonimizzati solo con l'ok di una persona. `parole`: dati sfuggiti, da coprire rifacendo quel documento.
+    `solo`: i documenti da lavorare in questo giro (clin_cartelle), gli altri restano come sono."""
     import hashlib
     import clin_approva
     from anonymize_engine import BatchResult, process_batch_files
@@ -172,6 +202,8 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None,
         out_dir = Path(uscita).expanduser().resolve()
         if not any(out_dir.is_relative_to(r.expanduser().resolve()) for r in roots):
             raise ValueError("La cartella delle copie e' fuori da quelle autorizzate per Clin.")
+    if solo is not None:
+        groups = {d: [f for f in files if f in solo] for d, files in groups.items()}
     total = sum(len(f) for f in groups.values())
     from tabular_engine import _PseudonymBook
     level = DEFAULT_LEVEL
@@ -186,12 +218,8 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None,
     from clin_text import _Registry
     registry = _Registry.from_mapping(clin.load_mapping())
 
-    # Indice delle copie gia' fatte: un documento non modificato non viene rielaborato. La chiave e'
-    # l'impronta del percorso (mai il nome, che puo' contenere quello del paziente); l'indice decade
-    # se cambiano le impostazioni di anonimizzazione.
-    # «nomi», «ok»: le copie fatte prima dei nomi neutri o dell'approvazione vengono rifatte
-    settings_fp = hashlib.sha256(json.dumps({**clin_settings.load(), "nomi": "neutri", "ok": 1}, sort_keys=True,
-                                            default=str).encode()).hexdigest()[:16]
+    # Indice delle copie gia' fatte: un documento non modificato non viene rielaborato
+    settings_fp = impronta_impostazioni()
     index_path = out_dir / INDEX_NAME
     stage = clin_approva.deposito(out_dir)
 
@@ -215,13 +243,8 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None,
                     d.rmdir()
     except (OSError, ValueError, KeyError, AttributeError, TypeError, IndexError):
         index = {}
-
-    def key(f: Path) -> str:
-        return hashlib.sha256(str(f.relative_to(base)).encode()).hexdigest()[:20]
-
-    def sig(f: Path) -> list:
-        st = f.stat()
-        return [st.st_mtime_ns, st.st_size]
+    errori = leggi_indice(out_dir)[1]
+    key, sig = (lambda f: chiave(f, base)), firma
 
     # file in formati protetti che Clin non anonimizza direttamente: i dataset statistici vengono
     # convertiti, gli altri restano chiusi e l'agente lo riferisce all'utente
@@ -236,7 +259,7 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None,
                         and not n.startswith((".", "~$")) and not f.is_symlink()
                         and not _is_forbidden_path(f) and not clin_settings.is_excluded(f)):
                     closed_files.append(f)
-    stat_files = [f for f in closed_files if f.suffix.lower() in STAT_EXT]
+    stat_files = [f for f in closed_files if f.suffix.lower() in STAT_EXT and (solo is None or f in solo)]
     total += len(stat_files)
     if not total and not closed_files:
         return ("Nessun documento supportato (PDF, Word, PowerPoint, email, TXT, JPG, PNG, TIFF, CSV, TSV, Excel, SPSS, Stata, SAS) "
@@ -269,6 +292,7 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None,
         if not todo:
             continue
         done = BatchResult()
+        firme = {f: sig(f) for f in todo}    # prima di leggere: se il documento cambia nel frattempo, la copia e' da rifare
         # i fogli prima dei documenti: un paziente del registro citato in una lettera senza etichetta ha gia' il
         # suo PAZ; nei PDF ogni dato coperto porta il codice (etichette come «Paziente:» lasciate visibili)
         from tabular_engine import is_table_file
@@ -285,8 +309,11 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None,
         for r in done.results:
             if r.ok and r.output_path:
                 rel = Path(r.output_path).relative_to(stage).as_posix()
-                index[key(r.input_path)] = sig(r.input_path) + [rel]
+                index[key(r.input_path)] = firme[r.input_path] + [rel]
+                errori.pop(key(r.input_path), None)
                 nuove[rel] = str(r.input_path)
+            elif r.error:
+                errori[key(r.input_path)] = firme[r.input_path]
         batch.results.extend(done.results)
     missing_lib = False
     for f in stat_files:
@@ -298,6 +325,7 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None,
         if e:
             togli(e[2])
         import tempfile
+        errori[key(f)] = prima = sig(f)      # finche' non riesce
         with tempfile.TemporaryDirectory(prefix="clin-") as tmp:  # 0700: il CSV in chiaro vive solo qui
             csv_path = Path(tmp) / (f.stem + ".csv")
             try:
@@ -319,14 +347,15 @@ def tool_crea_copie_anonime(args: Dict[str, Any], uscita: Optional[Path] = None,
         for r in done.results:
             if r.ok and r.output_path:
                 rel = Path(r.output_path).relative_to(stage).as_posix()
-                index[key(f)] = sig(f) + [rel]
+                index[key(f)] = prima + [rel]
+                errori.pop(key(f), None)
                 nuove[rel] = str(f)
                 closed_files.remove(f)
         batch.results.extend(done.results)
     book.save(book_path)
     clin.save_mapping(registry.mapping)
     out_dir.mkdir(parents=True, exist_ok=True)
-    index_path.write_text(json.dumps({"impostazioni": settings_fp, "file": index}), encoding="utf-8")
+    index_path.write_text(json.dumps({"impostazioni": settings_fp, "file": index, "errori": errori}), encoding="utf-8")
 
     clin_approva.segna(stage, nuove, percorso=str(base), uso={p.relative_to(stage).as_posix(): u for p, u in clin_approva.uso_di(batch.results).items()})
     clin_approva.conta_errori(batch.results)
