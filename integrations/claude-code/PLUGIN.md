@@ -34,6 +34,10 @@ Si apre Claude Code nella cartella dei dati e si scrive `/clin`. Da quel momento
 
 `/clin stato` mostra che cosa è attivo, `/clin off` disattiva la protezione.
 
+Sul Mac si può fare lo stesso dal Finder: `~/.clin/bin/clin cartelle installa`, una volta, nel proprio terminale, e si accende
+l'interruttore che il Mac propone; poi tasto destro su una cartella, «Abilita Clin su questa cartella». I documenti che vi arrivano si preparano da soli e aspettano l'ok.
+Prima di togliere il plugin: `~/.clin/bin/clin cartelle rimuovi`.
+
 Per un ospedale, `~/.clin/bin/clin ospedale personale elenco.xlsx` (nel terminale, non nella chat) fa riconoscere tutto il
 personale; un profilo già preparato si installa con `~/.clin/bin/clin ospedale installa ospedale.clin`.
 I tipi di documento che la struttura insegna dal cruscotto arrivano da soli con l'account e valgono anche qui.
@@ -50,7 +54,7 @@ dal plugin.
   3.10 o successivo.
 - **Dati locali**: la tabella che collega segnaposto e pseudonimi ai dati reali sta
   in `~/.clin`, leggibile solo dall'utente. La guardia ne nega l'accesso all'agente.
-- **Hook**: intercetta `Read`, `Bash` e `Grep` sui documenti originali delle sole
+- **Hook**: intercetta `Read`, `Bash`, `Monitor`, `Grep`, `Glob` e `LS` sui documenti originali delle sole
   cartelle protette, ripulisce l'output dei comandi, ferma i messaggi che contengono
   dati personali e a fine risposta riconduce i risultati ai dati reali. Fuori dalle
   cartelle protette non interviene.

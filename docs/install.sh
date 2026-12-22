@@ -130,6 +130,8 @@ cat <<EOF
      (in una nuova sessione).
   2. Scrivere  /clin
   3. L'agente lavora solo sulle copie pseudonimizzate in Clin_anonimizzati/.
+  Sul Mac anche dal Finder: tasto destro su una cartella, «Abilita Clin su questa cartella».
+  La prima volta il Mac chiede di accendere la voce: nelle impostazioni, in fondo, Estensioni, ⓘ accanto a «Clin nel Finder».
 
   Disinstallare:  "$VPY" "$DEST/clin.py" disinstalla
 EOF

@@ -353,12 +353,31 @@
       <p class="intro">Con Claude Code, Codex e Antigravity la protezione non si affida alle istruzioni date al modello: gli hook dell’agente intercettano letture, comandi e messaggi prima che il contenuto venga inviato.</p>
       <h3 id="attivazione">Attivazione</h3>
       <p><code>/clin</code> nella cartella dei dati la protegge e crea le copie; dopo l’ok dell’utente passano in <code>Clin_anonimizzati/</code>, sottocartelle comprese; ripetuto, rielabora solo i file nuovi o cambiati. <code>/clin stato</code> mostra che cosa è attivo, <code>/clin off</code> disattiva la protezione. Articoli e linee guida si escludono con <code>clin escludi</code>.</p>
+      <h3 id="cartelle">Cartelle abilitate dal Finder</h3>
+      <p>Sul Mac, tasto destro (o clic con due dita) su una cartella: «Abilita Clin su questa cartella» sta direttamente nel menu. Su una cartella già abilitata compaiono invece «Disabilita Clin su questa cartella», che chiede conferma, e «Cartelle abilitate in Clin».</p>
+      <p>La voce la mette un’estensione del Finder, montata dall’installer sul computer; con il plugin si aggiunge una volta con <code>~/.clin/bin/clin cartelle installa</code>. <b>Il Mac chiede di accenderla</b>: nelle impostazioni che si aprono, scorrere fino a «Estensioni», in fondo, premere ⓘ accanto a «Clin nel Finder» e accendere l’interruttore, una volta sola. Per ritrovarlo: aprire «Clin nel Finder» dalla cartella Applicazioni dell’utente. L’estensione non può aprire i documenti: legge solo l’elenco delle cartelle abilitate. Il sorgente è in <code>finder/</code>.</p>
+      <p>Abilitare fa due cose: protegge la cartella con la guardia, come <code>/clin</code>, e prepara da soli i documenti presenti e quelli che arrivano dopo, sottocartelle comprese. <b>L’<a href="#approvazione">ok di una persona</a> resta obbligatorio</b>: le copie passano in <code>Clin_anonimizzati/</code> solo dopo.</p>
+      <table class="testo">
+        <thead><tr><th>Caso</th><th>Che cosa succede</th></tr></thead>
+        <tbody>
+          <tr><td>Originali</td><td>Mai modificati, spostati o cancellati</td></tr>
+          <tr><td>File ancora in copia</td><td>Aspetta che nessuno lo scriva da 10 secondi; il controllo parte ogni 30</td></tr>
+          <tr><td>File modificato</td><td>La copia vecchia viene tolta, la nuova chiede di nuovo l’ok</td></tr>
+          <tr><td>Copie di Clin, file prodotti dall’agente, percorsi esclusi</td><td>Non vengono rielaborati</td></tr>
+          <tr><td>File illeggibile, formato non supportato, collegamento</td><td>Risulta «non pronto», con un avviso; non si riprova finché il file non cambia</td></tr>
+          <tr><td>File che Clin non tratta come documenti (<code>.html</code>, <code>.zip</code>, <code>.json</code>…)</td><td>Contati a parte: non sono coperti e l’agente li legge così come sono</td></tr>
+          <tr><td>Account scaduto, cartella spostata, permesso negato dal Mac</td><td>La cartella risulta «Ferma», con il motivo; la protezione resta</td></tr>
+          <tr><td>Disabilitare</td><td>Gli originali tornano leggibili dagli agenti; le copie già fatte restano</td></tr>
+        </tbody>
+      </table>
+      <p>Il lavoro lo fa <code>launchd</code>, con un controllo breve (<code>io.github.clin-app.cartelle</code>) che esiste solo finché c’è almeno una cartella abilitata. La prima volta il Mac può chiedere il permesso di aprire Scrivania o Documenti. Su Windows e Linux il menu non c’è e i documenti nuovi non si preparano da soli: <code>clin cartelle abilita CARTELLA</code>, poi <code>clin cartelle aggiorna</code> a mano o da un’operazione pianificata.</p>
+      <div class="callout"><b>Che cosa è garantito, e con quale agente.</b> In Claude Code, Codex e Antigravity, dove la guardia è installata, letture e comandi sugli originali vengono fermati, anche partendo da una cartella più in alto. Non è una barriera assoluta: uno script può aprire un file senza che il comando lo riveli. Ogni altro programma con accesso al disco (Cursor, Claude Desktop con un server per i file, altri server MCP) <b>può leggere gli originali</b>: Clin non glielo impedisce. A quelli va data solo la cartella <code>Clin_anonimizzati/</code>.</div>
       <h3 id="guardia">Che cosa fa la guardia</h3>
       <table>
         <thead><tr><th>Evento</th><th>Effetto</th></tr></thead>
         <tbody>
           <tr><td>Lettura di un originale</td><td>L’agente riceve la copia con le etichette, dopo l’<a href="#approvazione">ok dell’utente</a>; se la pseudonimizzazione non riesce, la lettura viene negata</td></tr>
-          <tr><td>Comandi sugli originali</td><td><code>cat</code>, <code>head</code>, ricerche, script che li aprono: negati</td></tr>
+          <tr><td>Comandi sugli originali</td><td><code>cat</code>, <code>head</code>, ricerche, script che li nominano, copie e archivi dell’intera cartella (<code>cp -R</code>, <code>tar</code>, <code>zip</code>): negati, anche dopo un <code>cd</code></td></tr>
           <tr><td>Elenchi degli originali</td><td><code>ls</code>, <code>find</code>, <code>tree</code>, Glob su una cartella con documenti originali: negati, perché i nomi dei file possono contenere quelli dei pazienti; si elenca <code>Clin_anonimizzati/</code></td></tr>
           <tr><td>Output dei comandi</td><td>Ripulito dai dati personali (Claude Code)</td></tr>
           <tr><td>Messaggio dell’utente</td><td>Fermato se contiene codice fiscale, telefono o simili (Claude Code, Codex)</td></tr>
@@ -676,6 +695,7 @@ irm https://clin-app.github.io/clin/install.ps1 | iex                    # app d
           <tr><td><code>servizio</code> / <code>chiave</code></td><td>Servizio HTTP / nuova chiave di cifratura</td></tr>
           <tr><td><code>mcp</code> / <code>collega CLIENT</code></td><td>Server MCP / collegamento a Claude Desktop o Claude Code</td></tr>
           <tr><td><code>avvia</code> / <code>stato</code></td><td>Protegge la cartella e crea le copie (ciò che fa <code>/clin</code>) / mostra che cosa è attivo</td></tr>
+          <tr><td><code>cartelle [AZIONE]</code></td><td><a href="#cartelle">Cartelle abilitate</a>. Senza azione: elenco e stato. <code>abilita</code> / <code>disabilita CARTELLA</code>; <code>aggiorna</code>: un controllo adesso; <code>finestra</code>: elenco in una finestra del Mac; <code>installa</code> / <code>rimuovi</code>: voce del Finder</td></tr>
           <tr><td><code>escludi PERCORSO</code></td><td>Lascia fuori articoli e linee guida senza dati di pazienti</td></tr>
           <tr><td><code>proteggi</code> / <code>attiva</code> / <code>disattiva</code></td><td>Protezione della cartella, senza creare le copie</td></tr>
           <tr><td><code>ner installa</code> / <code>ner stato</code></td><td>Modello locale CLINER: scarica o aggiorna (impronta verificata) / mostra quello attivo</td></tr>

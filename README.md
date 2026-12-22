@@ -483,6 +483,24 @@ rapido → azione «Esegui script shell» con `python3 /percorso/clin/clin.py ap
 `python3 clin.py dimentica` cancella la tabella dei segnaposto (e le copie di
 lettura della guardia, che la usano).
 
+### Cartelle abilitate dal Finder
+
+Sul Mac: tasto destro su una cartella, **«Abilita Clin su questa cartella»**, direttamente nel menu. La cartella è protetta come
+con `/clin` e i documenti nuovi si preparano da soli; le copie arrivano in `Clin_anonimizzati/` solo dopo l'ok di una
+persona, e gli originali non si toccano. Su una cartella abilitata il menu permette di disabilitarla e di vedere le
+cartelle abilitate, con ciò che non è pronto. La voce è un'estensione del Finder (`finder/`): la aggiunge
+`python3 clin.py installa`, oppure il comando qui sotto, e il Mac chiede una volta di accenderla con un interruttore.
+
+```bash
+python3 clin.py cartelle installa            # voce nel Finder (rimuovi per toglierla)
+python3 clin.py cartelle                     # cartelle abilitate e stato
+python3 clin.py cartelle disabilita CARTELLA
+```
+
+Su Windows e Linux niente menu né preparazione automatica: `cartelle abilita`, poi `cartelle aggiorna`. Un programma
+con accesso al disco ma senza la guardia di Clin può comunque leggere gli originali
+([dettagli](https://clin-app.github.io/clin/guida.html#cartelle)).
+
 ### Guardia automatica per agenti: Claude Code, Codex, Antigravity
 
 Si installa una volta:

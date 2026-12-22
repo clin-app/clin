@@ -22,6 +22,7 @@ Clin - comando unico per l'uso con le IA.
     python3 clin.py ospedale AZIONE [X]  Clin su misura: personale, cartelle di esempio, adattamento di CLINER
     python3 clin.py escludi [PERCORSO]   file o cartelle senza dati di pazienti (articoli, linee guida)
     python3 clin.py attiva|disattiva     accende/spegne la guardia su una cartella
+    python3 clin.py cartelle [AZIONE]    cartelle abilitate: i documenti nuovi si preparano da soli (anche dal Finder)
     python3 clin.py proteggi [CARTELLA]  guardia solo per un progetto (anche --agente tutti)
 
 Flusso "appunti" (funziona con qualunque IA, anche dal browser):
@@ -406,7 +407,7 @@ def protect_claude_code(base: Optional[Path]) -> str:
     data = _load_json(path)
     hooks = data.setdefault("hooks", {})
     cmd = _guard_command()
-    _merge_event(hooks, "PreToolUse", {"matcher": "Read|Bash|Grep|Glob|LS",
+    _merge_event(hooks, "PreToolUse", {"matcher": "Read|Bash|Monitor|Grep|Glob|LS",
                                        "hooks": [{"type": "command", "command": cmd, "timeout": 900}]})
     _merge_event(hooks, "PostToolUse", {"matcher": "Bash",
                                         "hooks": [{"type": "command", "command": cmd, "timeout": 120}]})
@@ -491,6 +492,12 @@ def detect_agents() -> list:
 
 def cmd_installa(a) -> int:
     """Installazione una tantum: MCP, skill /clin e guardia dormiente."""
+    if platform.system() == "Darwin":
+        import clin_cartelle
+        try:
+            notify(clin_cartelle.installa())
+        except (ValueError, OSError) as e:      # senza la voce del Finder Clin si installa lo stesso
+            print(e, file=sys.stderr)
     agents = detect_agents() if a.agente == "auto" else list(GUARD_FNS) if a.agente == "tutti" else [a.agente]
     if not agents:
         raise ValueError("Nessun agente trovato (Claude Code, Codex, Antigravity): installarne uno e ripetere.")
@@ -529,6 +536,8 @@ def cmd_disinstalla(a) -> int:
     claude = shutil.which("claude")
     if claude:
         subprocess.run([claude, "mcp", "remove", "--scope", "user", "clin"], capture_output=True)
+    import clin_cartelle
+    clin_cartelle.rimuovi()
     if a.tutto:
         shutil.rmtree(MAP_DIR, ignore_errors=True)
     notify("Clin disinstallato dagli agenti." + (" Dati locali cancellati." if a.tutto else
@@ -611,11 +620,30 @@ def cmd_escludi(a) -> int:
     return 0
 
 
+def cmd_cartelle(a) -> int:
+    """Cartelle abilitate dal Finder o da qui: protette, e con i documenti nuovi preparati da soli."""
+    import clin_cartelle
+    if a.azione in ("abilita", "disabilita"):
+        if not a.cartella:
+            raise ValueError(f"Manca la cartella: clin cartelle {a.azione} CARTELLA")
+        for c in a.cartella:
+            notify(getattr(clin_cartelle, a.azione)(Path(c)))
+    elif a.azione == "elenco":     # i nomi dei documenti solo a una persona nel terminale, mai a un programma
+        print(clin_cartelle.riepilogo(nomi=sys.stdout.isatty()))
+    elif a.azione in ("installa", "rimuovi"):
+        notify(getattr(clin_cartelle, a.azione)())
+    else:
+        getattr(clin_cartelle, a.azione)()
+    return 0
+
+
 def cmd_disattiva(a) -> int:
     folder = Path(a.cartella).expanduser().resolve()
     for f in [folder, *folder.parents]:
         if (f / ".clin-protetto").is_file():
             (f / ".clin-protetto").unlink()
+            import clin_cartelle
+            clin_cartelle.togli(f)
             notify(f"Protezione Clin disattivata su {f}.")
             return 0
     notify("Nessuna cartella protetta da disattivare qui.")
@@ -882,6 +910,10 @@ def main(argv=None) -> int:
         p = sub.add_parser(name, help=hlp)
         p.add_argument("cartella", nargs="?", default=".")
         p.set_defaults(fn=fn)
+    p = sub.add_parser("cartelle", help="cartelle abilitate: protette, e con i documenti nuovi preparati da soli")
+    p.add_argument("azione", nargs="?", default="elenco", choices=["elenco", "abilita", "disabilita", "aggiorna", "finestra", "installa", "rimuovi"])
+    p.add_argument("cartella", nargs="*")
+    p.set_defaults(fn=cmd_cartelle)
     p = sub.add_parser("proteggi", help="installa la guardia (hook) e il comando /clin negli agenti IA")
     p.add_argument("cartella", nargs="?", default=".", help="progetto da proteggere (default: cartella corrente)")
     p.add_argument("--agente", choices=["claude-code", "codex", "antigravity", "tutti"], default="claude-code")

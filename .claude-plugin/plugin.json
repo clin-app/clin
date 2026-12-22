@@ -30,7 +30,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Read|Bash|Grep|Glob|LS",
+        "matcher": "Read|Bash|Monitor|Grep|Glob|LS",
         "hooks": [
           {
             "type": "command",

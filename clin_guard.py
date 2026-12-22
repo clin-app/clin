@@ -60,7 +60,7 @@ _SAFE_CMDS = {"ls", "find", "stat", "file", "du", "mkdir", "touch", "wc",
 _SEARCH_CMDS = {"grep", "egrep", "fgrep", "rg", "ripgrep", "ag", "ack"}
 _SHELL_WRAPPERS = {"sh", "bash", "zsh", "dash", "ksh"}
 # sottocomandi di clin.py riservati all'utente: rivelano dati reali o smontano la protezione
-_USER_ONLY = {"originale", "ripristina", "dimentica", "disinstalla", "escludi", "servizio", "chiave", "approva"}
+_USER_ONLY = {"originale", "ripristina", "dimentica", "disinstalla", "escludi", "servizio", "chiave", "approva", "cartelle"}
 
 
 def is_anonymized(path: Path) -> bool:
@@ -115,10 +115,20 @@ def _visual_text(path: Path) -> str:
     return "\n".join(parts)
 
 
-def agent_made_visual(path: Path) -> bool:
-    """PDF o immagine che l'agente ha prodotto dalle copie anonime (diapositive esportate, grafici,
-    relazioni): contiene segnaposto, pseudonimi o date spostate e nessun dato personale. Solo allora
-    l'agente puo' guardarlo com'e'. L'esito si conserva: l'OCR di un'immagine costa un secondo."""
+def _people_in_table(path: Path) -> bool:
+    """Una colonna di persone con nomi veri: nel testo di un CSV un nome senza etichetta non si riconosce."""
+    from tabular_engine import TableSettings, is_table_file, load_table, plan_sheet
+    if not is_table_file(path):
+        return False
+    return any(plan.new_value.startswith(("PAZ-", "PER-", "MED-", "OPE-")) for sheet in load_table(path, 500).sheets
+               for plan in plan_sheet(sheet, TableSettings()).values())
+
+
+def agent_made(path: Path, read=_visual_text) -> bool:
+    """File che l'agente ha prodotto dalle copie anonime (tabelle, relazioni, diapositive esportate, grafici):
+    contiene segnaposto, pseudonimi o date spostate e nessun dato personale. Solo allora l'agente puo'
+    aprirlo com'e'. Una sigla come «TC-2024» in un referto appena arrivato non basta a farlo passare.
+    L'esito si conserva: rileggere ogni file a ogni comando costerebbe troppo."""
     st = path.stat()
     key = hashlib.sha256(f"{path.resolve()}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest()[:24]
     cache = READS_DIR / "prodotti.json"
@@ -128,8 +138,9 @@ def agent_made_visual(path: Path) -> bool:
         known = {}
     if key not in known:
         try:
-            text = _visual_text(path)
-            known[key] = bool(_ANON_MARK.search(text)) and not personal_categories(text, _VISUAL_BLOCK)
+            text = read(path)
+            known[key] = bool(_ANON_MARK.search(text)) and not personal_categories(text, _VISUAL_BLOCK) \
+                and not _people_in_table(path)
         except Exception:
             known[key] = False
         try:
@@ -142,10 +153,29 @@ def agent_made_visual(path: Path) -> bool:
     return bool(known[key])
 
 
+def _document_text(path: Path) -> str:
+    """Testo di un documento (i primi 2 MB), senza i tag dei formati Office."""
+    if path.suffix.lower() not in {".xlsx", ".xlsm", ".docx", ".pptx"}:
+        with open(path, "rb") as fh:
+            return fh.read(2_000_000).decode("utf-8", "replace")
+    import zipfile
+    chunks, budget = [], 2_000_000
+    with zipfile.ZipFile(path) as z:
+        for n in z.namelist():
+            if budget > 0 and (n.endswith("sharedStrings.xml") or n.startswith(("xl/worksheets/", "word/", "ppt/slides/"))):
+                with z.open(n) as zf:
+                    part = zf.read(min(budget, 500_000))
+                chunks.append(part.decode("utf-8", "replace"))
+                budget -= len(part)
+    # fine paragrafo e fine cella separano; gli altri tag possono spezzare una parola a meta'
+    text = re.sub(r"</(?:w:p|a:p|si|c|row)>", "\n", "\n".join(chunks))
+    return re.sub(r"<[^>]+>", "", text)
+
+
 def is_agent_output(path: Path) -> bool:
     """
-    File prodotto dall'agente dopo /clin: creato dopo l'attivazione della cartella
-    e con segnaposto o pseudonimi al suo interno. Un originale non li contiene mai.
+    File prodotto dall'agente dopo /clin: creato dopo l'attivazione della cartella, con segnaposto o
+    pseudonimi di Clin al suo interno e senza dati personali.
     """
     try:
         if path.is_symlink():
@@ -154,27 +184,9 @@ def is_agent_output(path: Path) -> bool:
         if root is None or path.stat().st_mtime <= (root / MARKER).stat().st_mtime:
             return False
         if path.suffix.lower() in VISUAL:
-            return agent_made_visual(path)
-        if path.suffix.lower() in {".xlsx", ".xlsm", ".docx", ".pptx"}:
-            import zipfile
-            chunks = []
-            budget = 2_000_000
-            with zipfile.ZipFile(path) as z:
-                for n in z.namelist():
-                    if budget <= 0:
-                        break
-                    if n.endswith(("sharedStrings.xml",)) or n.startswith(("xl/worksheets/", "word/", "ppt/slides/")):
-                        with z.open(n) as zf:
-                            part = zf.read(min(budget, 500_000))
-                            chunks.append(part)
-                            budget -= len(part)
-            data = b"".join(chunks)
-        elif path.suffix.lower() in {".csv", ".tsv", ".txt", ".md", ".json"}:
-            with open(path, "rb") as fh:
-                data = fh.read(2_000_000)
-        else:
-            return False
-        return bool(_TOKEN.search(data))
+            return agent_made(path)
+        return path.suffix.lower() in {".xlsx", ".xlsm", ".docx", ".pptx", ".csv", ".tsv", ".txt", ".md", ".json"} \
+            and agent_made(path, _document_text)
     except Exception:  # archivio non valido o illeggibile: non e' un file dell'agente, resta protetto
         return False
 
@@ -347,11 +359,14 @@ def on_read(data: dict) -> None:
 def _segments(command: str, _depth: int = 0) -> Iterable[List[str]]:
     if _depth > 4:
         return
-    for seg in re.split(r"\|\||&&|[|;\n]", command):
+    for seg in re.split(r"\|\||&&|[|;\n`]|\$\(", command):
+        seg = seg.strip().lstrip("({ ")    # "(cd dati", "$(ls)": il comando e' quello dentro
         try:
             words = shlex.split(seg)
-        except ValueError:
-            words = seg.split()
+        except ValueError:      # virgolette divise dai separatori: "$(ls)", bash -c 'cd x && cat y'
+            words = [w.strip("'\"") for w in seg.split()]
+        words = [w.rstrip(")") if "(" not in w else w for w in words]
+        words = [w for w in words if w]
         if not words:
             continue
         yield words
@@ -359,8 +374,52 @@ def _segments(command: str, _depth: int = 0) -> Iterable[List[str]]:
         if Path(words[0]).name in _SHELL_WRAPPERS:
             for idx, w in enumerate(words[1:], 1):
                 if w.startswith("-") and "c" in w and idx + 1 < len(words):
-                    yield from _segments(words[idx + 1], _depth + 1)
+                    yield from _segments(" ".join(words[idx + 1:]), _depth + 1)
                     break
+
+
+def _steps(command: str, cwd: str) -> Iterable[tuple]:
+    """(parole, cartella in cui girano): «cd dati && cat referto.txt» legge dati/referto.txt."""
+    for words in _segments(command):
+        yield words, cwd
+        if words[0] in {"cd", "pushd"}:
+            to = next((w for w in words[1:] if not w.startswith("-")), "~")
+            if _abs(to, cwd).is_dir():
+                cwd = str(_abs(to, cwd))
+
+
+_COPY_CMDS = {"cp", "mv", "rsync", "ditto", "scp"}
+_PACK_CMDS = {"tar", "zip", "7z", "7zz", "bsdtar", "cpio", "pax"}
+_BRACES = re.compile(r"[^\s()'\"=]*\{[^\s()'\"]*,[^\s()'\"]*\}[^\s()'\"]*")
+
+
+def _whole_folders(words: List[str], cwd: str) -> List[str]:
+    """Cartelle con originali che il comando copia, sposta o archivia per intero: la copia non sarebbe protetta."""
+    name = Path(words[0]).name
+    args = [w for w in words[1:] if not w.startswith("-")]
+    if name in _COPY_CMDS:
+        args = args[:-1]          # l'ultima e' la destinazione
+    elif name not in _PACK_CMDS:
+        return []
+    return [a for a in args if named_entries(_abs(a, cwd))]
+
+
+def _recursive(words: List[str], cwd: str) -> List[Path]:
+    """Cartelle in cui il comando scende da solo (ricerche, elenchi, copie, archivi)."""
+    name, flags = Path(words[0]).name, "".join(w for w in words[1:] if re.match(r"-[a-zA-Z]+$", w))
+    if not (name in _COPY_CMDS | _PACK_CMDS or name in {"find", "tree", "fd", "du"}
+            or name in _SEARCH_CMDS and (not name.endswith("grep") or name == "ripgrep" or "r" in flags.lower())
+            or name in _LIST_CMDS and "R" in flags):
+        return []
+    dirs = [p for p in (_abs(w, cwd) for w in words[1:] if not w.startswith("-")) if p.is_dir()]
+    return dirs or [Path(cwd or os.getcwd())]
+
+
+def _holds_enabled(folder: Path) -> bool:
+    """Vero se dentro `folder` c'e' una cartella abilitata (clin_cartelle): lo si sa senza cercarla."""
+    import clin_cartelle
+    folder = folder.resolve()
+    return any(folder in c.parents for c in clin_cartelle.abilitate())
 
 
 _SEARCH_VAL_FLAGS = {"-e", "--regexp", "-f", "--file", "-m", "--max-count", "-A", "-B", "-C"}
@@ -421,7 +480,7 @@ def _risky_search(words: List[str], cwd: str) -> List[str]:
 def risky_paths(command: str, cwd: str) -> List[str]:
     """Documenti originali che il comando potrebbe mostrare, copiare o cercare."""
     found = []
-    for words in _segments(command):
+    for words, cwd in _steps(command, cwd):
         name = Path(words[0]).name
         if name in _SAFE_CMDS and not ({"-exec", "-execdir", "-ok"} & set(words)):
             continue
@@ -431,6 +490,9 @@ def risky_paths(command: str, cwd: str) -> List[str]:
             continue   # lanciatore del plugin
         if name in _SEARCH_CMDS:
             found.extend(_risky_search(words, cwd))
+        found.extend(_whole_folders(words, cwd))
+        found.extend(w for w in words[1:] if _BRACES.fullmatch(w) and _EXT_RX.search(w)
+                     and _contains_protected(_abs(w.split("{")[0] + "x", cwd).parent))
         seg = " ".join(words)
         for m in _EXT_RX.finditer(seg):
             token = m.group(0)
@@ -466,8 +528,8 @@ NAMES_DENIED = ("Clin: i nomi dei documenti originali (e delle loro cartelle) po
 def named_entries(folder: Path) -> bool:
     """Vero se elencare la cartella mostrerebbe i nomi di documenti originali (o di cartelle che ne
     contengono). Nessun riconoscimento dei nomi: in una cartella protetta non si elencano mai."""
-    return (folder.is_dir() and not is_anonymized(folder / "x") and protected_root(folder) is not None
-            and _contains_protected(folder))
+    return (folder.is_dir() and not is_anonymized(folder / "x")
+            and (protected_root(folder) is not None or _holds_enabled(folder)) and _contains_protected(folder))
 
 
 def _listing_reason(words: List[str], cwd: str) -> str:
@@ -505,17 +567,17 @@ def bash_reason(command: str, cwd: str) -> str:
                 if sub in _USER_ONLY or (sub == "impostazioni" and len(rest) >= 2):
                     return (f"Clin: `clin.py {sub}` mostra dati reali o cambia la protezione: puo' eseguirlo "
                             "solo l'utente, nel proprio terminale.")
-    for words in _segments(command):
+    for words, here in _steps(command, cwd):
         for w in words:
             if w.startswith("-"):
                 continue
-            cand = _abs(w.strip("'\"()"), cwd)
+            cand = _abs(w.strip("'\"()"), here)
             if in_results(cand, cwd):
                 return RESULTS_DENIED
             if in_data_dir(cand):
                 return DATA_DENIED
-    for words in _segments(command):
-        reason = _listing_reason(words, cwd)
+    for words, here in _steps(command, cwd):
+        reason = _listing_reason(words, here)
         if reason:
             return reason
     risky = risky_paths(command, cwd)
@@ -771,10 +833,28 @@ def is_active(data: dict) -> bool:
     if cmd:
         if any(tok in cmd for tok in (RESULTS_MARKER, "Clin_risultati", "segnaposto.json", "pseudonimi.json")):
             return True
-        for words in _segments(cmd):
-            for w in words:
-                if not w.startswith("-") and ("/" in w or "~" in w or "." in w):
-                    candidates.append(_abs(w.strip("'\"()"), ag_cwd))
+        for words, here in _steps(cmd, ag_cwd):
+            candidates.extend(_abs(w.strip("'\"()"), here) for w in words if not w.startswith("-"))
+            candidates.extend(_abs(m.group(0), here) for w in words for m in _EXT_RX.finditer(w))
+            if any(_holds_enabled(d) for d in _recursive(words, here)):
+                return True
+    # Grep e Glob lanciati da una cartella piu' in alto scendono in quella abilitata
+    pattern = ti.get("pattern") if isinstance(ti.get("pattern"), str) else ""
+    if data.get("tool_name") in {"Grep", "Glob"}:
+        top = _abs(ti.get("path") or base_cwd, base_cwd)
+        fixed = re.split(r"[*?\[{]", pattern, maxsplit=1)[0]
+        if data["tool_name"] == "Glob":
+            if "/" in fixed:
+                top = _abs(str(top / fixed.rsplit("/", 1)[0]), base_cwd)
+            candidates.append(top)
+            ext = re.search(r"\.(\w+)$", pattern)
+            deep = "**" in pattern and (ext is None or "." + ext.group(1).lower() in PROTECTED)
+        else:
+            deep = True
+        if deep and _holds_enabled(top):
+            return True
+    if data.get("prompt") and mentioned_originals(data["prompt"], base_cwd):
+        return True
     for p in candidates:
         start = p if p.is_dir() else p.parent
         if protected_root(start) or in_results(p, base_cwd) or in_data_dir(p):
@@ -827,7 +907,7 @@ def main() -> int:
         antigravity(data)
         return 0
     event, tool = data.get("hook_event_name"), data.get("tool_name")
-    if tool == "exec_command":  # Codex: stesso controllo della shell
+    if tool in {"exec_command", "Monitor"}:  # Codex, e i comandi in ascolto di Claude Code: stesso controllo della shell
         tool = "Bash"
     if event in {"PostToolUse", "UserPromptSubmit"} or tool in {"Bash", "Grep"}:
         os.environ["CLIN_LLM"] = "0"  # controlli rapidi: solo regole

@@ -187,6 +187,21 @@ class TestDocumentazione(unittest.TestCase):
         for tipo in re.findall(r'^    "([^"]+)": \[', read("clin_indizi.py"), re.M):
             self.assertIn(tipo.lower(), guida, "indizio da citare nella guida")
 
+    def test_cartelle_abilitate(self):
+        """Le voci del Finder sono scritte uguali ovunque; ogni azione e' nella guida, che dice anche che cosa non e' garantito."""
+        guida = read(GUIDA)
+        voci = re.findall(r'voce:@"([^"]+)" azione:', read("finder/clin_finder.m"))
+        self.assertEqual(len(voci), 3)
+        for voce in voci:
+            self.assertIn(f"«{voce}»", guida)
+        riga = next(r for r in guida.splitlines() if "<code>cartelle [AZIONE]" in r)
+        azioni = re.search(r'choices=\["elenco", (.*?)\]\)\n    p\.add_argument\("cartella", nargs="\*"', read("clin.py")).group(1)
+        for azione in re.findall(r'"(\w+)"', azioni):
+            self.assertIn(f"<code>{azione}", riga)
+        self.assertIn("può leggere gli originali", guida)
+        for doc in (HOME, "README.md", "integrations/claude-code/PLUGIN.md", "docs/install.sh"):
+            self.assertIn("«Abilita Clin su questa cartella»", read(doc), doc)
+
     def test_modelli_per_il_dpo(self):
         """Ogni modello generato da tools/modelli.py esiste ed e' raggiungibile da homepage e guida."""
         nomi = re.findall(r'"([\w-]+)"', re.search(r"^MODELLI = \{(.*?)\}", read("tools/modelli.py"), re.M).group(1))
