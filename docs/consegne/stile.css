@@ -17,7 +17,7 @@ body { font: 400 16px/1.5 var(--sans); -webkit-text-size-adjust: 100%; -webkit-t
 mark { background: var(--lime); color: var(--ink); border-radius: 7px; padding: 1px 7px; }
 
 .top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  background: rgba(245,245,244,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  background: var(--page);   /* pieno: la sfocatura sotto una testata fissa su iPhone si rompe scorrendo */
   padding: calc(10px + env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right)) 10px max(var(--pad), env(safe-area-inset-left)); }
 .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; min-width: 0; }
 .brand b { font-size: 21px; font-weight: 550; letter-spacing: -.02em; }

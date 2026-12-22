@@ -21,11 +21,18 @@ const deposito = {
     } catch { return undefined; }
   },
   async put(k, risposta) {
-    const d = await cartella(), n = nome(k), dati = new Uint8Array(await risposta.arrayBuffer());
+    const d = await cartella(), n = nome(k);
     const h = await (await d.getFileHandle(n, { create: true })).createSyncAccessHandle();
     try {
       h.truncate(0);
-      for (let i = 0; i < dati.length; i += 8 << 20) if (h.write(dati.subarray(i, i + (8 << 20)), { at: i }) !== Math.min(8 << 20, dati.length - i)) throw new Error("spazio finito");
+      // a pezzi, senza una seconda copia intera in memoria: sul telefono non ci sta
+      const lettore = risposta.body.getReader();
+      for (let at = 0; ;) {
+        const { done, value } = await lettore.read();
+        if (done) break;
+        if (h.write(value, { at }) !== value.length) throw new Error("spazio finito");
+        at += value.length;
+      }
       h.flush();
     } catch (e) { h.close(); await d.removeEntry(n).catch(() => {}); throw e; }
     h.close();
@@ -82,6 +89,11 @@ const azioni = {
     return { testo: llm.tok.decode(uscita.slice(null, [n, null])[0], { skip_special_tokens: true }) };
   },
   async libera({ cosa }) { await libera(cosa); return {}; },
+  // i modelli girano qui dentro: conta la scheda grafica che si vede da qui, non dalla pagina
+  async gpu() {
+    const a = navigator.gpu && await navigator.gpu.requestAdapter();
+    return { gpu: !!a, f16: !!a && a.features.has("shader-f16") };
+  },
   async mancanti() { return { mancanti: await mancanti() }; },
   async elenco() { return { file: [...scaricati] }; },
 };

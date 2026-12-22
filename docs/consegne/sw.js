@@ -1,6 +1,6 @@
 // Shifter - service worker: l'app si apre anche senza rete. I modelli stanno a parte, nella cartella privata dell'app (vedi motore.js).
 // Cambiare VERSIONE a ogni modifica dei file dell'app.
-const VERSIONE = "consegne-1.1.2";
+const VERSIONE = "consegne-1.1.3";
 const FILE = ["./", "index.html", "stile.css", "app.js", "logica.js", "motore.js", "cattura.js", "logo.svg",
   "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png",
   "fonts/AlbertSans.woff2", "vendor/transformers/transformers.min.js",

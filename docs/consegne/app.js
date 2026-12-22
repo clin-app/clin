@@ -53,7 +53,7 @@ function barra(elBarra, elTesto, etichetta, tot = 0, base = 0) {
   const passo = ({ file: f, fatto, totale }) => {
     file.set(f, [fatto, totale]);
     let a = 0, b = 0; for (const [x, y] of file.values()) { a += x; b += y; }
-    passo.fatti = a;
+    passo.fatti = a; passo.intero = b > 0 && a >= b;
     const ora = base + a, su = Math.max(tot, base + b);
     elBarra.firstElementChild.style.width = (100 * ora / su).toFixed(1) + "%";
     if (elTesto) elTesto.textContent = etichetta + " · " + (tot ? L.quanto(ora) + " di " + L.quanto(su) : Math.floor(100 * ora / su) + "%");
@@ -72,16 +72,17 @@ const LIVELLI = {
 };
 async function scegliModelli() {
   if (!dispositivo) {
-    let adattatore = null;
-    try { adattatore = navigator.gpu && await navigator.gpu.requestAdapter(); } catch { /* niente WebGPU */ }
+    let g = {};
+    try { g = await motore("gpu"); } catch { /* niente WebGPU */ }
     dispositivo = {
-      gpu: !!adattatore, f16: !!adattatore && adattatore.features.has("shader-f16"),
+      gpu: !!g.gpu, f16: !!g.f16,
       mobile: /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)),
       memoria: navigator.deviceMemory || 4,
     };
   }
   const voluto = localStorage.getItem("consegne-livello") || "";
-  modelli = voluto && dispositivo.gpu && LIVELLI[voluto] ? LIVELLI[voluto](dispositivo) : L.modelliPer(dispositivo);
+  const d = localStorage.getItem("consegne-senza-gpu") ? { ...dispositivo, gpu: false } : dispositivo;      // la voce migliore qui non è partita
+  modelli = voluto && d.gpu && LIVELLI[voluto] ? LIVELLI[voluto](d) : L.modelliPer(d);
   if (localStorage.getItem("consegne-solo-voce") === modelli.voce.id) modelli = { ...modelli, llm: null };      // la parte delle note non è entrata: si va a regole
   $("#livello").value = voluto;
   $("#dispositivo").textContent = voluto ? "" : "Scelta in base a questo dispositivo.";
@@ -119,21 +120,41 @@ async function prepara() {
     if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
     const tot = L.daScaricare(modelli), voce = barra($("#barra"), $("#stato"), "Scarico", tot);
     $("#stato").textContent = "Scarico · 0 MB di " + L.quanto(tot);
-    await motore("caricaVoce", { modello: modelli.voce }, voce);
+    // Un telefono può non reggere una parte: se è arrivata intera e non parte, o non riesce per la terza volta
+    // (errore, app chiusa dal sistema), si scende di un gradino invece di riscaricare all'infinito.
+    const tentativo = (fase) => {
+      const [f, n] = (localStorage.getItem("consegne-prova") || "").split(":"), k = f === fase ? +n + 1 : 1;
+      localStorage.setItem("consegne-prova", fase + ":" + k);
+      return k;
+    };
+    const gpu = modelli.voce.device === "webgpu";
+    const essenziale = async () => { localStorage.setItem("consegne-senza-gpu", "1"); localStorage.removeItem("consegne-prova"); await scegliModelli(); toast("Su questo telefono l’app usa la qualità essenziale."); return prepara(); };
+    if (gpu && tentativo("voce") > 2) return essenziale();
+    try { await motore("caricaVoce", { modello: modelli.voce }, voce); }
+    catch (e) { if (gpu && voce.intero) { console.error(e); return essenziale(); } throw e; }
     let { mancanti } = await motore("mancanti");
     if (mancanti.length) return poco();
+    let elenco = (await motore("elenco")).file;
     if (modelli.llm) {
-      await motore("caricaLlm", { modello: modelli.llm }, barra($("#barra"), $("#stato"), "Scarico", tot, voce.fatti));
-      await motore("libera", { cosa: "llm" });
-      ({ mancanti } = await motore("mancanti"));
+      const note = barra($("#barra"), $("#stato"), "Scarico", tot, voce.fatti);
+      let entra = tentativo("llm") <= 2;
+      if (entra) try {
+        await motore("caricaLlm", { modello: modelli.llm }, note);
+        await motore("libera", { cosa: "llm" });
+        ({ mancanti } = await motore("mancanti"));
+        elenco = (await motore("elenco")).file;
+        entra = !mancanti.length;
+      } catch (e) { if (!note.intero) throw e; console.error(e); entra = false; }
       // la parte che riscrive le note non entra: l'app funziona lo stesso, le note restano con le parole dette
-      if (mancanti.length) { localStorage.setItem("consegne-solo-voce", modelli.voce.id); await scegliModelli(); }
+      if (!entra) { localStorage.setItem("consegne-solo-voce", modelli.voce.id); await scegliModelli(); }
     }
-    const tutti = (await motore("elenco")).file.filter((f) => !mancanti.includes(f)).map(nomeFile);
-    localStorage.setItem(chiavePronti(), JSON.stringify(tutti));
+    localStorage.setItem(chiavePronti(), JSON.stringify(elenco.filter((f) => !mancanti.includes(f)).map(nomeFile)));
+    localStorage.removeItem("consegne-prova");
   } catch (e) {
     console.error(e);
-    toast(navigator.onLine ? "Preparazione non riuscita. Riprova." : "Serve la rete, solo questa volta.");
+    await statoCasa();
+    $("#stato").textContent = navigator.onLine ? "Preparazione non riuscita. Riprova. (" + String(e && e.message || e).slice(0, 160) + ")" : "Serve la rete, solo questa volta.";
+    return;
   }
   statoCasa();
 }
@@ -496,12 +517,12 @@ $("#elimina").onclick = async () => {
   }
   apriCasa();
 };
-$("#livello").onchange = () => { localStorage.setItem("consegne-livello", $("#livello").value); localStorage.removeItem("consegne-solo-voce"); statoCasa(); };
+$("#livello").onchange = () => { localStorage.setItem("consegne-livello", $("#livello").value); for (const k of ["consegne-solo-voce", "consegne-senza-gpu", "consegne-prova"]) localStorage.removeItem(k); statoCasa(); };
 $("#svuota").onclick = async () => {
   if (!confirm("Liberare spazio? L’app andrà preparata di nuovo. Le consegne salvate restano.")) return;
   await caches.delete("transformers-cache");
   await (await navigator.storage.getDirectory()).removeEntry("modelli", { recursive: true }).catch(() => {});
-  Object.keys(localStorage).filter((k) => k.startsWith("consegne-pronti:") || k === "consegne-solo-voce").forEach((k) => localStorage.removeItem(k));
+  Object.keys(localStorage).filter((k) => k.startsWith("consegne-pronti:") || ["consegne-solo-voce", "consegne-senza-gpu", "consegne-prova"].includes(k)).forEach((k) => localStorage.removeItem(k));
   statoCasa();
 };
 
