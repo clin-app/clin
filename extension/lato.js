@@ -139,9 +139,12 @@ $("#paziente").addEventListener("change", disegnaPaziente);
 
 async function unaPagina(tab) {
   const prima = await riquadri(tab), scelti = prima.filter((r) => r.result.scelto);
-  const leggine = (ids) => Promise.all(ids.map((id) => esegui(tab, [id], "leggi").then((r) => r && { ...r, frame: id }, () => null)));
+  let muta = false;
+  const leggine = (ids) => Promise.all(ids.map((id) => esegui(tab, [id], "leggi").then((r) => r && { ...r, frame: id }, (err) => { muta ||= err.message === "silenzio"; return null; })));
   if (scelti.length) return leggine(scelti.map((r) => r.frameId));
-  const capo = await leggine([0]);          // i riquadri possono comparire mentre la pagina scorre: si leggono dopo
+  let capo = await leggine([0]);          // i riquadri possono comparire mentre la pagina scorre: si leggono dopo
+  // la scheda ha cambiato pagina durante la lettura: si rilegge, o resterebbero solo i riquadri. Una pagina bloccata non si riprova
+  if (!capo[0] && !muta && !leggendo?.ferma) { await schedaPronta(tab); capo = await leggine([0]); }
   return [...capo, ...(await leggine((await riquadri(tab)).map((r) => r.frameId).filter(Boolean)))];
 }
 // legge cio' che e' aperto ora, comprese le pagine «successive», e ne fa una fonte

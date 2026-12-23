@@ -167,6 +167,13 @@ async def main():
         await leggi_scheda("cartella"); await pg.wait_for_selector("#leggo:visible"); await ospite.goto("http://localhost:8798/cartella.html")
         await attendi(pg, "document.querySelector('#leggo').hidden && document.querySelectorAll('#fonti li').length === 1")
         assert not await pg.is_visible("#avviso"), await pg.inner_text("#avviso")
+        # lo stesso con il riquadro interno gia' pronto: non deve restare solo quello, senza la cartella e il paziente
+        await pg.click("#fonti li button[title=Togli]")
+        await pg.evaluate("""() => { const vera = chrome.scripting.executeScript; window.interrotte = 0; chrome.scripting.executeScript = (x) => {
+          if (x.args?.[0] !== "leggi" || x.target.frameIds?.[0] !== 0) return vera.call(chrome.scripting, x);
+          chrome.scripting.executeScript = vera; window.interrotte++; return Promise.reject(new Error("Frame with ID 0 was removed.")); }; }""")
+        await leggi_scheda("cartella"); await attendi(pg, "window.interrotte === 1 && document.querySelector('#leggo').hidden && document.querySelectorAll('#fonti li').length === 1")
+        assert await pg.input_value("#paziente") == "Mario Rossi" and "incompleto" not in await pg.inner_text("#fonti"), await pg.inner_text("#fonti")
         # pagine che si bloccano: la lettura finisce, e «Ferma» ferma sempre
         dura = await ctx.new_page(); pulita = "document.querySelector('#leggo').hidden"
         await dura.goto("http://localhost:8798/rotella.html", wait_until="commit"); await dura.wait_for_selector("iframe")
