@@ -365,48 +365,6 @@ class NavItem(QPushButton):
         self.lbl_count.setText(str(n) if n else "")
 
 
-class StatCard(QFrame):
-    """Riquadro grigio: icona nel cerchio bianco, nome, numero grande e una nota."""
-
-    clicked = Signal()
-
-    def __init__(self, title: str, icon_name: str, color: str):
-        super().__init__()
-        self.setObjectName("stat")
-        self.setStyleSheet(f"QFrame#stat {{ background-color: {SOFT}; border: none; border-radius: 14px; }}")
-        box = QVBoxLayout(self)
-        box.setContentsMargins(14, 12, 14, 12)
-        box.setSpacing(8)
-        head = QHBoxLayout()
-        head.setSpacing(10)
-        mark = QLabel()
-        mark.setPixmap(icon(icon_name, color, 16).pixmap(16, 16))
-        mark.setFixedSize(30, 30)
-        mark.setAlignment(Qt.AlignCenter)
-        mark.setStyleSheet(f"background-color: {SURFACE}; border-radius: 15px;")
-        name = QLabel(title)
-        name.setStyleSheet(f"color: {INK}; font-size: 13px; font-weight: 500;")
-        head.addWidget(mark)
-        head.addWidget(name, 1)
-        box.addLayout(head)
-        foot = QHBoxLayout()
-        foot.setSpacing(8)
-        self.lbl_value = QLabel("0")
-        self.lbl_value.setStyleSheet(f"color: {INK}; font-size: 24px; font-weight: 600; letter-spacing: -0.6px;")
-        self.lbl_note = QLabel("")
-        self.lbl_note.setStyleSheet(f"color: {FAINT}; font-size: 12px; padding-top: 8px;")
-        foot.addWidget(self.lbl_value)
-        foot.addWidget(self.lbl_note, 1)
-        box.addLayout(foot)
-
-    def mouseReleaseEvent(self, event):
-        self.clicked.emit()
-
-    def set(self, value, note: str = ""):
-        self.lbl_value.setText(str(value))
-        self.lbl_note.setText(note)
-
-
 def section_label(text: str) -> QLabel:
     """Etichetta grigia maiuscola sopra un gruppo."""
     lbl = QLabel(t(text).upper())

@@ -56,7 +56,6 @@ class TablePreviewWidget(QWidget):
     add_to_whitelist_signal = Signal(str)
     status_signal = Signal(str)
     settings_changed = Signal()
-    found_signal = Signal(int)
 
     def __init__(self, settings: TableSettings):
         super().__init__()
@@ -272,7 +271,6 @@ class TablePreviewWidget(QWidget):
         return f"{t('Risultato')}: {plan.new_value}\n{t('Categoria')}: {t(plan.category)}"
 
     def update_legend(self):
-        self.found_signal.emit(len(self.plans))
         if self.sheet is None:
             self.lbl_count.setText("—")
             self.lbl_chips.setText("")

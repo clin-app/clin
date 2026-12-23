@@ -13,6 +13,7 @@ sys.path.insert(0, str(RADICE / "piattaforma"))
 import archivio as ar, licenze, server
 
 FUORI, TMP, SERVIZIO, PASSWORD = Path(sys.argv[1]), Path(tempfile.mkdtemp(prefix="clin-accesso-")), "http://localhost:8794", "una prova lunga e inventata"
+http.server.ThreadingHTTPServer.request_queue_size = 64      # con 5, il valore di Python, a computer carico un file della pagina viene rifiutato
 FUORI.mkdir(parents=True, exist_ok=True)
 os.environ.update(CLIN_ARCHIVIO=str(TMP / "p" / "prova.db"), CLIN_INDIRIZZO=SERVIZIO, CLIN_LIBERA="1")
 ar.prepara(server.ARCHIVIO())

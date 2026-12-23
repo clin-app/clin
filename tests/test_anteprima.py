@@ -94,6 +94,42 @@ class TestFinestra(unittest.TestCase):
         w.add_to_blacklist("Verdi")           # una scelta nuova cancella il «ripeti»
         self.assertEqual(w._future, [])
 
+    def test_cambio_lingua_subito(self):
+        """La lingua vale senza riaprire: finestra nuova, stessi documenti, stesse esclusioni e stesse regole del foglio."""
+        from unittest import mock
+        import clin_gui
+        w = self.window(**{"ui/lang": "it"})
+        self.addCleanup(clin_gui.clin_lingua.load, "it")
+        tmp = Path(tempfile.mkdtemp())
+        for n in ("a.txt", "b.txt"):
+            (tmp / n).write_text("Paziente: Mario Rossi")
+        w.add_files([tmp / "a.txt", tmp / "b.txt"])
+        w.input_tree.topLevelItem(0).child(1).setCheckState(0, clin_gui.Qt.Unchecked)
+        w.table_settings.set_column_mode("Foglio1", 2, "oscura")
+        w.show()
+
+        def salva(dlg):
+            dlg.cmb_lang.setCurrentIndex(dlg.cmb_lang.findData("de"))
+            return clin_gui.QDialog.Accepted
+        with mock.patch.object(clin_gui.SettingsDialog, "exec", salva):
+            w.worker = object()               # al lavoro: non si interrompe nulla, si avvisa
+            with mock.patch.object(clin_gui.QMessageBox, "information") as avviso:
+                w.open_settings()
+            avviso.assert_called_once()
+            self.assertFalse(w.isHidden())
+            w.worker = None
+            w.settings_store.setValue("ui/lang", "it")
+            w.open_settings()
+        nuova = self.app.finestra
+        self.addCleanup(nuova.deleteLater)
+        self.assertTrue(w.isHidden())
+        self.assertEqual(nuova.lbl_title.text(), "Dokumente")
+        self.assertEqual(nuova.settings_store.value("ui/lang"), "de")
+        self.assertEqual([p.name for p in nuova.checked_files()], ["a.txt"])
+        self.assertEqual(len(nuova.input_files), 2)
+        self.assertEqual(nuova.table_settings.column_mode("Foglio1", 2), "oscura")
+        nuova.close()
+
     def test_percorso_guidato(self):
         """Un solo passo alla volta: scegliere, controllare e avviare, aprire i risultati."""
         w = self.window()

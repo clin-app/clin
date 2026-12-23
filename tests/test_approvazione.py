@@ -162,6 +162,7 @@ class TestApprovazione(unittest.TestCase):
         self.assertEqual(chiama("voci", Host="sito.example")[0], 404)
         pagina = chiama("")[1].decode()
         self.assertNotIn("{{nonce}}", pagina)
+        self.assertEqual(chiama("font"), (200, (ROOT / "assets" / "AlbertSans.woff2").read_bytes()))
         v = json.loads(chiama("voci")[1])[0]
         d = json.loads(chiama("voce?id=" + urllib.parse.quote(v["id"]))[1])
         self.assertNotIn("BIANCHI", d["testo"])

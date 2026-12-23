@@ -395,7 +395,9 @@ def servi(browser: bool = True, inattivita: float = 240) -> None:
                 nonce = secrets.token_urlsafe(12)
                 html = (HERE / "assets" / "approva.html").read_text(encoding="utf-8").replace("{{nonce}}", nonce)
                 return self._manda(html.encode("utf-8"), "text/html; charset=utf-8",
-                                   csp=f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; img-src 'self'; connect-src 'self'; base-uri 'none'")
+                                   csp=f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'")
+            if via == "font" and (HERE / "assets" / "AlbertSans.woff2").is_file():
+                return self._manda((HERE / "assets" / "AlbertSans.woff2").read_bytes(), "font/woff2")
             if via == "voci":
                 return self._prova(lambda: [{k: v[k] for k in ("id", "nome", "stato")} for v in voci()])
             if via == "voce":

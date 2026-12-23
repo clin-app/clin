@@ -59,7 +59,7 @@ from ui_kit import (
     BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY, CANVAS, DANGER, DANGER_SOFT, FAINT,
     HAIRLINE, INK, INK_SOFT, MONO_STACK, MUTED, R_LG, R_MD, R_PILL, R_SM,
     SUCCESS, SURFACE, SURFACE_ALT, SURFACE_SUNK, WARNING, WARNING_SOFT,
-    SOFT, CardDialog, NavItem, Panel, Segmented, StatCard, ToggleRow, app_icon, app_stylesheet, caption, fade_in, hairline,
+    SOFT, CardDialog, NavItem, Panel, Segmented, ToggleRow, app_icon, app_stylesheet, caption, fade_in, hairline,
     load_brand_font,
     icon, make_button, pill, section_label,
 )
@@ -308,7 +308,7 @@ class SettingsDialog(CardDialog):
         for code, name in clin_lingua.LANGS.items():
             self.cmb_lang.addItem(name, code)
         self.cmb_lang.setCurrentIndex(max(0, self.cmb_lang.findData(parent_main.settings_store.value("ui/lang", ""))))
-        self._field("Lingua dell'interfaccia", self.cmb_lang, "La nuova lingua vale dalla prossima apertura di Clin.")
+        self._field("Lingua dell'interfaccia", self.cmb_lang, "La nuova lingua vale subito.")
 
         self.card_layout.addWidget(hairline())
         row = QHBoxLayout()
@@ -947,7 +947,6 @@ class PDFPreviewWidget(QWidget):
     add_to_blacklist_signal = Signal(str)
     add_to_whitelist_signal = Signal(str)
     status_signal = Signal(str)
-    found_signal = Signal(int)          # rilevamenti nella pagina mostrata
 
     def __init__(self):
         super().__init__()
@@ -1206,7 +1205,6 @@ class PDFPreviewWidget(QWidget):
         self._base_pixmap = None
         self.txt_selectable.clear()
         self.render_current_page()
-        self.found_signal.emit(0)
 
     # ---------------- rendering ----------------
     def to_screen(self) -> "fitz.Matrix":
@@ -1304,7 +1302,6 @@ class PDFPreviewWidget(QWidget):
         self.update_detection_label()
 
     def update_detection_label(self):
-        self.found_signal.emit(len(self.detections))
         if not self.has_document():
             self.lbl_det_count.setText("—")
             self.lbl_det_chips.setText("")
@@ -1588,7 +1585,8 @@ class PDFPreviewWidget(QWidget):
 # Finestra principale
 # --------------------------------------------------------------------------
 class ClinMainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, prima: Optional["ClinMainWindow"] = None):
+        """`prima`: la finestra da sostituire quando cambia la lingua; il lavoro in corso passa a questa."""
         super().__init__()
         self.setWindowTitle(f"{APP_NAME} · Clinical Data Pseudonymizer for AI")
         self.resize(1420, 900)
@@ -1614,8 +1612,14 @@ class ClinMainWindow(QMainWindow):
         self.overwrite: bool = True
         self.verify_output: bool = True
 
+        if prima:
+            for nome in ("input_files", "_unchecked_cache", "table_settings", "_a_mano", "_batch"):
+                setattr(self, nome, getattr(prima, nome))
+
         self.setStyleSheet(app_stylesheet())
         self.init_ui()
+        if prima:
+            self.log_console.setHtml(prima.log_console.toHtml())
         self.show_account()
         self.init_menu()
         self.load_preferences()
@@ -1798,22 +1802,6 @@ class ClinMainWindow(QMainWindow):
         col = QVBoxLayout(page)
         col.setContentsMargins(0, 0, 0, 0)
         col.setSpacing(14)
-        self.stats = QWidget()
-        stats = QHBoxLayout(self.stats)
-        stats.setContentsMargins(0, 0, 0, 0)
-        stats.setSpacing(12)
-        self.stat_files = StatCard("Documenti", "page", "#2a78d6")
-        self.stat_found = StatCard("Da coprire", "shield", "#6f8f12")
-        self.stat_terms = StatCard("Termini", "list", "#7b5cc4")
-        self.stat_done = StatCard("Risultati", "download", "#c2562d")
-        for card in (self.stat_files, self.stat_found, self.stat_terms, self.stat_done):
-            stats.addWidget(card, 1)
-        for card, index in ((self.stat_terms, 2), (self.stat_done, 1)):
-            card.setCursor(Qt.PointingHandCursor)
-            card.clicked.connect(lambda n=index: self.open_page(n))
-        self.stats.setVisible(False)
-        col.addWidget(self.stats)
-
         card = QFrame()
         card.setObjectName("split")
         card.setStyleSheet(f"QFrame#split {{ background-color: {SOFT}; border: 1px solid {HAIRLINE};"
@@ -2087,13 +2075,11 @@ class ClinMainWindow(QMainWindow):
         self.preview_widget.add_to_blacklist_signal.connect(self.add_to_blacklist)
         self.preview_widget.add_to_whitelist_signal.connect(self.add_to_whitelist)
         self.preview_widget.status_signal.connect(self.set_status)
-        self.preview_widget.found_signal.connect(lambda n: self.show_found(n, "in questa pagina"))
 
         self.table_preview = TablePreviewWidget(self.table_settings)
         self.table_preview.add_to_blacklist_signal.connect(self.add_to_blacklist)
         self.table_preview.add_to_whitelist_signal.connect(self.add_to_whitelist)
         self.table_preview.status_signal.connect(self.set_status)
-        self.table_preview.found_signal.connect(lambda n: self.show_found(n, "celle del foglio"))
 
         self.preview_stack = QStackedWidget()
         self.preview_stack.addWidget(self.preview_widget)
@@ -2537,7 +2523,6 @@ class ClinMainWindow(QMainWindow):
         self.preview_widget.search_dirs = [self.input_folder] + [
             p.parent for p in self.input_files
         ]
-        self.stat_done.set(len(attese) or done, "da controllare" if attese else "copie pronte" if done else "nessuna copia")
         self.nav[1].set_count(len(attese) or done)
         # il primo documento si apre da solo: il pannello di destra non resta vuoto
         if self._opened not in self.input_files and not self.preview_widget.has_document():
@@ -2584,12 +2569,10 @@ class ClinMainWindow(QMainWindow):
             self.lbl_selection.setText("Nessun documento")
         else:
             self.lbl_selection.setText(f"{len(files)} di {total} selezionati")
-        self.stat_files.set(total, f"{len(files)} selezionati" if total else "nessuno ancora")
         self.nav[0].set_count(total)
         # Il pulsante resta sempre premibile: se manca la selezione lo spiega.
         self.btn_start.setEnabled(self.worker is None)
         self.show_action()
-        self.stats.setVisible(bool(self.input_files))
         self.btn_start.setText(
             f"Avvia su {len(files)} documenti" if len(files) > 1
             else ("Avvia su 1 documento" if files else "Avvia pseudonimizzazione")
@@ -2656,9 +2639,6 @@ class ClinMainWindow(QMainWindow):
     def on_lists_changed(self):
         self.sync_preview_settings()
 
-    def show_found(self, count: int, where: str):
-        self.stat_found.set(count, where)
-
     def sync_preview_settings(self):
         explicit = parse_text_lines(self.txt_custom.toPlainText())
         whitelist = parse_lines_exact(self.txt_whitelist.toPlainText())
@@ -2679,7 +2659,6 @@ class ClinMainWindow(QMainWindow):
         self.table_settings.keep_labels = self.chk_keep_labels.isChecked()
         self.table_preview.request_refresh()
         covered, kept = len(self.txt_custom.lines()), len(self.txt_whitelist.lines())
-        self.stat_terms.set(covered + kept, f"{covered} coperti, {kept} in chiaro")
         self.nav[2].set_count(covered + kept)
 
     def add_to_blacklist(self, text: str):
@@ -2930,10 +2909,25 @@ class ClinMainWindow(QMainWindow):
             self.render_dpi = int(dlg.cmb_dpi.currentData())
             self.overwrite = bool(dlg.cmb_overwrite.currentData())
             self.verify_output = bool(dlg.cmb_verify.currentData())
+            cambiata = dlg.cmb_lang.currentData() != self.settings_store.value("ui/lang", "")
             self.settings_store.setValue("ui/lang", dlg.cmb_lang.currentData())
             self.sync_preview_settings()
             self.save_preferences()
             self.log("Impostazioni aggiornate.", "ok")
+            if cambiata:
+                self.cambia_lingua()
+
+    def cambia_lingua(self):
+        """I testi si traducono quando nascono i controlli: si apre una finestra nuova con lo stesso lavoro."""
+        if self.worker is not None or self.hospital.lavoro is not None:
+            QMessageBox.information(self, "Lingua dell'interfaccia", "Clin sta lavorando: la nuova lingua vale dalla prossima apertura.")
+            return
+        installa_lingua()
+        app = QApplication.instance()
+        app.finestra = ClinMainWindow(self)      # senza un riferimento la finestra sparirebbe
+        app.finestra.show()
+        self.close()
+        self.deleteLater()
 
     def open_how_it_works(self):
         HowItWorksDialog(self).exec()
@@ -3216,6 +3210,13 @@ def accesso(parent=None) -> bool:
     return not clin_accesso.serve() or bool(clin_accesso.licenza()) or AccountDialog(parent).exec() == QDialog.Accepted
 
 
+def installa_lingua():
+    import clin_accesso
+    lingua = QSettings(ORG_NAME, APP_NAME).value("ui/lang", "") or clin_lingua.system_lang()
+    clin_lingua.install(lingua)
+    clin_accesso.LINGUA = lingua
+
+
 def main():
     app = QApplication(sys.argv)
     # Lo stile nativo di macOS ridisegna i controlli ignorando parte del foglio
@@ -3227,10 +3228,7 @@ def main():
     app.setWindowIcon(app_icon("icona-app.svg" if sys.platform == "darwin" else "logo.svg"))
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(ORG_NAME)
-    lingua = QSettings(ORG_NAME, APP_NAME).value("ui/lang", "") or clin_lingua.system_lang()
-    clin_lingua.install(lingua)
-    import clin_accesso
-    clin_accesso.LINGUA = lingua
+    installa_lingua()
     if not accesso():
         return
     window = ClinMainWindow()

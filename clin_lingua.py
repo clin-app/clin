@@ -46,7 +46,7 @@ def t(text: str) -> str:
 
 def system_lang() -> str:
     from PySide6.QtCore import QLocale
-    code = QLocale.system().name()[:2].lower()
+    code = QLocale().name()[:2].lower()      # QLocale.system().name() su macOS puo' rispondere «C»
     return code if code in LANGS else "en"
 
 
